@@ -1,6 +1,6 @@
 import { enemyHp, towerStats, upgradeCost, waveSpawns, TOWERS } from '../src/game/balance.ts'
 import { PADS, BUILT_PATH, padClearance } from '../src/game/map.ts'
-import { createRun, placeTower, step, upgradeTower } from '../src/game/sim.ts'
+import { chooseSpec, createRun, placeTower, step, upgradeTower } from '../src/game/sim.ts'
 
 for (const pad of PADS) {
   const gap = padClearance(pad)
@@ -15,7 +15,8 @@ function dps(kind: keyof typeof TOWERS, level: number): number {
   return stats.damage / stats.cooldown
 }
 
-console.log('Bolt DPS by level', [1, 2, 3, 4].map((lv) => dps('bolt', lv).toFixed(1)).join(' / '))
+console.log('Bolt DPS by level', [1, 2, 3, 4, 8].map((lv) => dps('bolt', lv).toFixed(1)).join(' / '))
+console.log('Longbow range', towerStats('longbow', 1, null).range, 'damage', towerStats('longbow', 1, null).damage)
 console.log('Upgrade costs bolt', [1, 2, 3].map((lv) => upgradeCost('bolt', lv)).join(' / '))
 
 for (const wave of [1, 5, 10, 15, 20, 30]) {
@@ -30,16 +31,14 @@ for (const wave of [1, 5, 10, 15, 20, 30]) {
 // A simple player: fill pads with bolts, then upgrade the weakest tower when gold allows.
 const run = createRun()
 let guard = 0
-while (run.phase !== 'over' && run.wavesCleared < 25 && guard < 60 * 60 * 12) {
+while (run.phase !== 'over' && run.wavesCleared < 22 && guard < 60 * 60 * 12) {
   if (run.towers.length < PADS.length && run.gold >= TOWERS.bolt.cost) {
     const open = PADS.find((p) => !run.towers.some((t) => t.padId === p.id))
     if (open) placeTower(run, open.id, open.id % 3 === 0 ? 'cannon' : open.id % 3 === 1 ? 'frost' : 'bolt')
   } else {
     const tower = [...run.towers].sort((a, b) => a.level - b.level)[0]
-    if (tower && tower.level < 4) {
-      const spec = tower.level === 2 ? TOWERS[tower.kind].specs[0] : null
-      upgradeTower(run, tower.id, spec)
-    }
+    if (tower && tower.level >= 3 && !tower.spec) chooseSpec(run, tower.id, TOWERS[tower.kind].specs[0])
+    else if (tower && tower.level < 4) upgradeTower(run, tower.id)
   }
   step(run, 1 / 30)
   guard += 1
@@ -52,7 +51,7 @@ if (run.wavesCleared < 8) {
   console.error('Early difficulty is too steep for a basic build.')
   process.exitCode = 1
 }
-if (run.wavesCleared >= 25 && run.lives >= 18) {
-  console.error('Mid game is too soft: a basic build barely lost lives by wave 25.')
+if (run.wavesCleared >= 22 && run.lives >= 16) {
+  console.error('Mid game is too soft: a basic build barely lost lives by wave 22.')
   process.exitCode = 1
 }

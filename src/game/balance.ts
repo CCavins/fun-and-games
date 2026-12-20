@@ -1,4 +1,4 @@
-export type TowerKind = 'bolt' | 'cannon' | 'frost' | 'arc'
+export type TowerKind = 'bolt' | 'cannon' | 'frost' | 'arc' | 'longbow'
 export type SpecId =
   | 'marksman'
   | 'repeater'
@@ -8,14 +8,19 @@ export type SpecId =
   | 'shatter'
   | 'storm'
   | 'overload'
+  | 'pierce'
+  | 'hunter'
 export type EnemyKind = 'grunt' | 'runner' | 'armored' | 'flyer' | 'healer' | 'boss'
+export type PowerId = 'mine' | 'overcharge' | 'nova'
 
-export const START_GOLD = 170
-export const START_LIVES = 20
+export const START_GOLD = 175
+export const START_LIVES = 18
 export const SELL_RATIO = 0.6
-export const MAX_LEVEL = 4
+export const MAX_LEVEL = 8
+export const MAX_CHARGES = 3
+export const CHARGE_SECONDS = 11
 
-export const TOWER_ORDER: TowerKind[] = ['bolt', 'cannon', 'frost', 'arc']
+export const TOWER_ORDER: TowerKind[] = ['bolt', 'cannon', 'frost', 'arc', 'longbow']
 
 export interface TowerDef {
   kind: TowerKind
@@ -50,6 +55,8 @@ export const SPECS: Record<SpecId, SpecDef> = {
   shatter: { id: 'shatter', name: 'Shatter', blurb: 'Slowed foes take extra damage.' },
   storm: { id: 'storm', name: 'Storm', blurb: 'Arc jumps to more enemies.' },
   overload: { id: 'overload', name: 'Overload', blurb: 'Harder hits that can stun.' },
+  pierce: { id: 'pierce', name: 'Pierce', blurb: 'Even longer reach. Ignores armor.' },
+  hunter: { id: 'hunter', name: 'Hunter', blurb: 'Heavier shots against bosses and armor.' },
 }
 
 export const TOWERS: Record<TowerKind, TowerDef> = {
@@ -121,6 +128,23 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     color: '#c9a0ff',
     specs: ['storm', 'overload'],
   },
+  longbow: {
+    kind: 'longbow',
+    name: 'Longbow',
+    role: 'Very long, light shots',
+    cost: 95,
+    range: 156,
+    damage: 7,
+    cooldown: 1.28,
+    projectileSpeed: 520,
+    splash: 0,
+    slow: 0,
+    slowTime: 0,
+    chains: 0,
+    chainRange: 0,
+    color: '#d7e7a8',
+    specs: ['pierce', 'hunter'],
+  },
 }
 
 export interface TowerStats {
@@ -183,22 +207,31 @@ export function towerStats(kind: TowerKind, level: number, spec: SpecId | null):
     stats.damage *= 1.45
     stats.chains = Math.max(1, stats.chains - 1)
     stats.stunChance = 0.22
+  } else if (spec === 'pierce') {
+    stats.range += 28
+    stats.damage *= 1.12
+    stats.armorPierce = 0.7
+  } else if (spec === 'hunter') {
+    stats.damage *= 1.55
+    stats.cooldown *= 1.08
   }
 
   if (lv >= 4 && spec) {
-    stats.damage *= 1.16
-    stats.range += 4
+    const extra = lv - 3
+    stats.damage *= 1 + extra * 0.14
+    stats.range += extra * 3
+    stats.cooldown *= Math.pow(0.97, extra)
   }
 
   return stats
 }
 
 export function upgradeCost(kind: TowerKind, level: number): number {
+  if (level < 1 || level >= MAX_LEVEL) return 0
   const base = TOWERS[kind].cost
   if (level === 1) return Math.round(base * 0.75)
   if (level === 2) return Math.round(base * 1.2)
-  if (level === 3) return Math.round(base * 1.85)
-  return 0
+  return Math.round(base * (1.35 + (level - 2) * 0.48))
 }
 
 export interface EnemyDef {
@@ -214,32 +247,32 @@ export interface EnemyDef {
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  grunt: { kind: 'grunt', name: 'Grunt', hp: 28, speed: 44, gold: 7, leak: 1, radius: 11, armor: 0, flying: false },
-  runner: { kind: 'runner', name: 'Runner', hp: 16, speed: 76, gold: 8, leak: 1, radius: 9, armor: 0, flying: false },
-  armored: { kind: 'armored', name: 'Armored', hp: 74, speed: 36, gold: 13, leak: 2, radius: 13, armor: 0.38, flying: false },
-  flyer: { kind: 'flyer', name: 'Flyer', hp: 30, speed: 58, gold: 10, leak: 1, radius: 10, armor: 0, flying: true },
-  healer: { kind: 'healer', name: 'Healer', hp: 42, speed: 40, gold: 14, leak: 1, radius: 11, armor: 0.08, flying: false },
-  boss: { kind: 'boss', name: 'Boss', hp: 460, speed: 26, gold: 70, leak: 6, radius: 20, armor: 0.18, flying: false },
+  grunt: { kind: 'grunt', name: 'Grunt', hp: 30, speed: 45, gold: 6, leak: 1, radius: 11, armor: 0, flying: false },
+  runner: { kind: 'runner', name: 'Runner', hp: 18, speed: 80, gold: 7, leak: 1, radius: 9, armor: 0, flying: false },
+  armored: { kind: 'armored', name: 'Armored', hp: 82, speed: 38, gold: 12, leak: 2, radius: 13, armor: 0.42, flying: false },
+  flyer: { kind: 'flyer', name: 'Flyer', hp: 34, speed: 62, gold: 9, leak: 1, radius: 10, armor: 0, flying: true },
+  healer: { kind: 'healer', name: 'Healer', hp: 48, speed: 42, gold: 13, leak: 1, radius: 11, armor: 0.1, flying: false },
+  boss: { kind: 'boss', name: 'Boss', hp: 540, speed: 28, gold: 64, leak: 6, radius: 20, armor: 0.22, flying: false },
 }
 
 export function hpScale(wave: number): number {
   const w = Math.max(1, wave)
-  const curve = Math.pow(1.128, w - 1)
-  const bossStep = 1 + Math.floor((w - 1) / 10) * 0.06
+  const curve = Math.pow(1.136, w - 1)
+  const bossStep = 1 + Math.floor((w - 1) / 10) * 0.07
   return curve * bossStep
 }
 
 export function speedScale(wave: number): number {
-  return 1 + Math.min(0.42, (Math.max(1, wave) - 1) * 0.011)
+  return 1 + Math.min(0.5, (Math.max(1, wave) - 1) * 0.013)
 }
 
 export function goldScale(wave: number): number {
-  return 1 + (Math.max(1, wave) - 1) * 0.032
+  return 1 + (Math.max(1, wave) - 1) * 0.024
 }
 
 export function enemyHp(kind: EnemyKind, wave: number): number {
   const base = ENEMIES[kind].hp
-  if (kind === 'boss') return Math.round(base * Math.pow(1.142, wave - 1))
+  if (kind === 'boss') return Math.round(base * Math.pow(1.162, wave - 1))
   return Math.round(base * hpScale(wave))
 }
 
@@ -264,7 +297,7 @@ function pushGroup(out: Spawn[], kind: EnemyKind, count: number, gap: number, st
 export function waveSpawns(wave: number): Spawn[] {
   const w = Math.max(1, wave)
   const out: Spawn[] = []
-  const gap = Math.max(0.34, 0.7 - w * 0.008)
+  const gap = Math.max(0.3, 0.64 - w * 0.009)
 
   if (w % 10 === 0) {
     let t = 0.3
@@ -278,7 +311,7 @@ export function waveSpawns(wave: number): Spawn[] {
   }
 
   const mixed: EnemyKind[] = []
-  const grunts = 6 + Math.floor(w * 1.05)
+  const grunts = 6 + Math.floor(w * 1.12)
   for (let i = 0; i < grunts; i++) mixed.push('grunt')
   if (w >= 3) {
     const runners = 2 + Math.floor(w * 0.5)
@@ -313,7 +346,7 @@ function hashKind(kind: EnemyKind, wave: number): number {
 }
 
 export function waveClearBonus(wave: number): number {
-  return 16 + wave * 3
+  return 12 + wave * 2
 }
 
 export function scoreFor(wavesCleared: number, kills: number, lives: number): number {

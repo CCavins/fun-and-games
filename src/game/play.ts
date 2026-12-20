@@ -12,16 +12,23 @@ import { isMuted, setMuted, sfx } from './audio.ts'
 import { drawBoard, fitView, screenToBoard, type View } from './render.ts'
 import {
   callWave,
+  chooseSpec,
   createRun,
   livingEnemies,
+  placeMine,
   placeTower,
+  restoreRun,
   sellTower,
+  snapshotRun,
   statsOf,
   step,
   towerOnPad,
   upgradeTower,
+  usePower,
+  type SavedRun,
 } from './sim.ts'
-import { loadMuted, loadSeenHelp, saveBest, saveMuted, saveSeenHelp } from '../storage.ts'
+import { MAX_CHARGES } from './balance.ts'
+import { clearRun, loadMuted, loadRun, loadSeenHelp, saveBest, saveMuted, saveRun, saveSeenHelp } from '../storage.ts'
 
 export interface PlayHandle {
   destroy: () => void
@@ -32,37 +39,42 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   setMuted(loadMuted())
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  const saved = loadRun<SavedRun>()
+  const restored = saved ? restoreRun(saved) : null
+
   root.innerHTML = `
     <section class="play" aria-label="Siege Run">
       <header class="hud">
         <button class="icon-btn" data-act="leave" type="button" aria-label="Leave run">Back</button>
         <div class="hud-stats">
           <div><span>Wave</span><strong data-k="wave">1</strong></div>
-          <div><span>Lives</span><strong data-k="lives">20</strong></div>
+          <div><span>Lives</span><strong data-k="lives">18</strong></div>
           <div><span>Gold</span><strong data-k="gold">0</strong></div>
           <div><span>Score</span><strong data-k="score">0</strong></div>
         </div>
+        <button class="icon-btn" data-act="speed" type="button">1x</button>
         <button class="icon-btn" data-act="pause" type="button">Pause</button>
       </header>
-      <div class="subhud">
-        <button class="icon-btn" data-act="mute" type="button">${isMuted() ? 'Muted' : 'Sound'}</button>
-        <button class="icon-btn" data-act="speed" type="button">1x</button>
-        <span class="subhud-note">Tap a pad, then a tower</span>
-      </div>
       <div class="stage">
         <canvas class="board" aria-label="Battlefield"></canvas>
         <div class="banner" data-k="banner" hidden></div>
+        <button class="call-btn" data-act="call" type="button" hidden>Call</button>
       </div>
       <div class="dock">
-        <button class="call-btn" data-act="call" type="button" hidden>Call wave</button>
+        <div class="powers">
+          <button class="power" data-act="mine" type="button">Mine</button>
+          <button class="power" data-act="overcharge" type="button">Rush</button>
+          <button class="power" data-act="nova" type="button">Nova</button>
+          <span class="charge" data-k="charges">1/3</span>
+        </div>
         <div class="inspect" data-k="inspect"></div>
         <div class="shop" data-k="shop"></div>
       </div>
-      <div class="overlay" data-k="help" ${loadSeenHelp() ? 'hidden' : ''}>
+      <div class="overlay" data-k="help" ${loadSeenHelp() || restored ? 'hidden' : ''}>
         <div class="sheet">
           <p class="eyebrow">Siege Run</p>
           <h2>Hold the keep</h2>
-          <p>Tap a pad, then a tower. Waves never stop. Upgrade before the lane gets away from you. The run ends when lives hit zero.</p>
+          <p>Tap a pad, then a tower. Charges refill over time for mines, a fire-rate rush, or a frost nova. Level 3 opens a specialty, and towers can climb to level 8. The run is saved if you refresh.</p>
           <button class="primary" data-act="help" type="button">Start</button>
         </div>
       </div>
@@ -70,6 +82,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="sheet">
           <h2>Paused</h2>
           <button class="primary" data-act="resume" type="button">Resume</button>
+          <button class="ghost" data-act="mute" type="button">${isMuted() ? 'Unmute' : 'Mute'}</button>
           <button class="ghost" data-act="leave" type="button">Leave run</button>
         </div>
       </div>
@@ -97,9 +110,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   const stage = root.querySelector<HTMLElement>('.stage')!
   const ctx = canvas.getContext('2d')!
 
-  let run = createRun()
+  let run = restored ?? createRun()
   let selectedPad: number | null = null
-  let paused = false
+  let paused = Boolean(restored)
   let speed = 1
   let view: View = fitView(1, 1, 1)
   let raf = 0
@@ -108,6 +121,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   let lastKills = 0
   let lastLives = run.lives
   let lastWave = run.wave
+  let lastShots = 0
+  let lastShotSound = 0
   let ended = false
   let destroyed = false
   let dockKey = ''
@@ -127,6 +142,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     help: root.querySelector<HTMLElement>('[data-k="help"]')!,
     speed: root.querySelector<HTMLButtonElement>('[data-act="speed"]')!,
     mute: root.querySelector<HTMLButtonElement>('[data-act="mute"]')!,
+    charges: root.querySelector('[data-k="charges"]')!,
   }
 
   function resize(): void {
@@ -149,7 +165,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     hud.banner.textContent = run.banner
     const canCall = run.phase === 'prep' && run.countdown > 0.15 && !paused && run.towers.length > 0
     hud.call.hidden = !canCall
-    hud.call.textContent = `Call wave · +${Math.ceil(Math.max(0, run.countdown) * 5)}`
+    hud.call.textContent = `Call +${Math.ceil(Math.max(0, run.countdown) * 5)}`
+    hud.charges.textContent = `${run.charges}/${MAX_CHARGES}`
     renderDock()
   }
 
@@ -161,7 +178,10 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       tower?.id ?? 0,
       tower?.level ?? 0,
       tower?.spec ?? '',
+      tower && tower.level >= 3 && !tower.spec ? 'pick' : '',
       run.phase,
+      run.mineMode ? 'mine' : '',
+      run.charges,
       run.phase === 'prep' ? Math.ceil(run.countdown) : livingEnemies(run),
     ].join('|')
     if (key === dockKey) return
@@ -172,15 +192,17 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       const nextCost = upgradeCost(tower.kind, tower.level)
       const specName = tower.spec ? SPECS[tower.spec].name : 'No specialty yet'
       let actions = ''
-      if (tower.level < MAX_LEVEL && tower.level !== 2) {
+      if (tower.level < 3) {
         actions = `<button class="primary" data-act="upgrade" type="button" ${run.gold < nextCost ? 'disabled' : ''}>Upgrade · ${nextCost}</button>`
-      } else if (tower.level === 2) {
+      } else if (tower.level >= 3 && !tower.spec) {
         actions = def.specs
           .map((id) => {
             const spec = SPECS[id]
-            return `<button class="spec" data-act="spec" data-spec="${id}" type="button" ${run.gold < nextCost ? 'disabled' : ''}><strong>${spec.name}</strong><span>${spec.blurb}</span><em>${nextCost}</em></button>`
+            return `<button class="spec" data-act="spec" data-spec="${id}" type="button"><strong>${spec.name}</strong><span>${spec.blurb}</span></button>`
           })
           .join('')
+      } else if (tower.level < MAX_LEVEL) {
+        actions = `<button class="primary" data-act="upgrade" type="button" ${run.gold < nextCost ? 'disabled' : ''}>Upgrade · ${nextCost}</button>`
       } else {
         actions = `<p class="muted">Max level</p>`
       }
@@ -195,11 +217,13 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <p class="stats">Dmg ${stats.damage.toFixed(0)} · Rng ${stats.range.toFixed(0)} · ${ (1 / stats.cooldown).toFixed(1)}/s</p>
         <div class="spec-row">${actions}</div>
       `
+    } else if (run.mineMode) {
+      hud.inspect.innerHTML = `<p class="hint">Tap the path to plant a mine.</p>`
     } else if (selectedPad !== null) {
       hud.inspect.innerHTML = `<p class="hint">Empty pad. Pick a tower below.</p>`
     } else {
       const waiting = run.phase === 'prep' ? `Next wave in ${Math.max(0, run.countdown).toFixed(1)}s` : `${livingEnemies(run)} on the path`
-      hud.inspect.innerHTML = `<p class="hint">${waiting}. Tap a pad to build or inspect.</p>`
+      hud.inspect.innerHTML = `<p class="hint">${waiting}</p>`
     }
 
     hud.shop.innerHTML = TOWER_ORDER.map((kind) => {
@@ -216,6 +240,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   function finishRun(): void {
     if (ended) return
     ended = true
+    clearRun()
     const best = saveBest(run.score, run.wavesCleared)
     const scoreEl = root.querySelector('[data-k="final-score"]')!
     const detail = root.querySelector('[data-k="final-detail"]')!
@@ -239,9 +264,14 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (run.kills > lastKills) sfx('kill')
       if (run.lives < lastLives) sfx('leak')
       if (run.wave !== lastWave && run.phase === 'prep') sfx('wave')
+      if (run.shots > lastShots && now - lastShotSound > 70) {
+        sfx('shot')
+        lastShotSound = now
+      }
       lastKills = run.kills
       lastLives = run.lives
       lastWave = run.wave
+      lastShots = run.shots
     }
     drawBoard(ctx, run, view, selectedPad, reducedMotion)
     syncHud()
@@ -249,10 +279,23 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     raf = requestAnimationFrame(frame)
   }
 
+  function persist(): void {
+    if (run.phase === 'over' || run.time < 0.4) return
+    saveRun(snapshotRun(run))
+  }
+
   function onPointer(ev: PointerEvent): void {
     if (run.phase === 'over' || paused) return
     const rect = canvas.getBoundingClientRect()
     const board = screenToBoard(view, ev.clientX - rect.left, ev.clientY - rect.top)
+    if (run.mineMode) {
+      if (placeMine(run, board.x, board.y)) sfx('place')
+      else sfx('deny')
+      dockKey = ''
+      renderDock()
+      persist()
+      return
+    }
     let best: number | null = null
     let bestD = 22
     for (const pad of PADS) {
@@ -288,7 +331,11 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       const next = !isMuted()
       setMuted(next)
       saveMuted(next)
-      hud.mute.textContent = next ? 'Muted' : 'Sound'
+      hud.mute.textContent = next ? 'Unmute' : 'Mute'
+    } else if (act === 'mine' || act === 'overcharge' || act === 'nova') {
+      if (usePower(run, act)) sfx('upgrade')
+      else sfx('deny')
+      dockKey = ''
     } else if (act === 'call') {
       if (callWave(run)) sfx('wave')
     } else if (act === 'buy') {
@@ -298,17 +345,18 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       else sfx('deny')
     } else if (act === 'upgrade') {
       const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
-      if (tower && upgradeTower(run, tower.id, null)) sfx('upgrade')
+      if (tower && upgradeTower(run, tower.id)) sfx('upgrade')
       else sfx('deny')
     } else if (act === 'spec') {
       const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
       const spec = btn.dataset.spec as SpecId
-      if (tower && upgradeTower(run, tower.id, spec)) sfx('upgrade')
+      if (tower && chooseSpec(run, tower.id, spec)) sfx('upgrade')
       else sfx('deny')
     } else if (act === 'sell') {
       const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
       if (tower && sellTower(run, tower.id)) sfx('place')
     } else if (act === 'again') {
+      clearRun()
       run = createRun()
       selectedPad = null
       paused = false
@@ -316,6 +364,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       lastKills = 0
       lastLives = run.lives
       lastWave = run.wave
+      lastShots = 0
       hud.over.hidden = true
       hud.help.hidden = true
     } else if (act === 'leave') {
@@ -328,6 +377,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       paused = false
       last = performance.now()
     } else if (act === 'quit' || act === 'home') {
+      clearRun()
       onLeave()
     }
   }
@@ -336,7 +386,12 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     if (document.hidden && run.phase !== 'over') {
       paused = true
       hud.pause.hidden = false
+      persist()
     }
+  }
+
+  function onHide(): void {
+    persist()
   }
 
   function onKey(ev: KeyboardEvent): void {
@@ -360,14 +415,19 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   window.addEventListener('resize', resize)
   document.addEventListener('visibilitychange', onVis)
   window.addEventListener('keydown', onKey)
+  window.addEventListener('pagehide', onHide)
+  if (restored) hud.pause.hidden = false
   resize()
   syncHud()
   raf = requestAnimationFrame(frame)
+  const saveTimer = window.setInterval(persist, 1000)
 
   return {
     isActive: () => run.phase !== 'over' && run.time > 0.2,
     destroy: () => {
       destroyed = true
+      persist()
+      window.clearInterval(saveTimer)
       cancelAnimationFrame(raf)
       stageObserver.disconnect()
       canvas.removeEventListener('pointerdown', onPointer)
@@ -375,6 +435,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       window.removeEventListener('resize', resize)
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pagehide', onHide)
     },
   }
 }

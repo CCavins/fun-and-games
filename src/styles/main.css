@@ -21,6 +21,11 @@ body { min-height: 100dvh; }
 button, a { font: inherit; }
 button { cursor: pointer; }
 #app { min-height: 100dvh; }
+body.route-in #app { animation: route-in 220ms ease; }
+@keyframes route-in {
+  from { opacity: 0.4; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
 
 .shell {
   width: min(440px, 100%);
@@ -168,21 +173,13 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 .play {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
   background: #0b0d12;
   overflow: hidden;
 }
-.subhud {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 10px 8px;
-}
-.subhud .icon-btn { min-height: 36px; }
-.subhud-note { color: var(--muted); font-size: 12px; }
 .hud {
-  padding: calc(8px + var(--safe-t)) 10px 8px;
-  gap: 8px;
+  padding: calc(6px + var(--safe-t)) 8px 6px;
+  gap: 6px;
   align-items: center;
 }
 .hud-stats {
@@ -201,21 +198,21 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 .hud-stats strong { font-size: 14px; }
 .hud-actions { gap: 4px; }
 .icon-btn {
-  min-width: 48px;
+  min-width: 44px;
   min-height: 44px;
   background: var(--card);
   color: var(--ink);
   border: 1px solid var(--line);
-  padding: 4px 8px;
+  padding: 4px 6px;
   font-size: 12px;
 }
 
 .stage {
   position: relative;
   min-height: 0;
-  margin: 0 8px;
+  margin: 0 4px;
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 16px;
 }
 .board {
   position: absolute;
@@ -239,25 +236,44 @@ h3 { font-size: 18px; margin-bottom: 10px; }
   pointer-events: none;
 }
 .call-btn {
-  display: block;
-  width: 100%;
-  margin-bottom: 8px;
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
   background: #f0c27a;
   color: #1a100c;
   font-weight: 750;
-  padding: 10px 14px;
-  min-height: 44px;
+  padding: 8px 12px;
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
 }
 .call-btn[hidden] { display: none; }
 
 .dock {
   position: relative;
   z-index: 2;
-  padding: 8px 10px calc(10px + var(--safe-b));
+  padding: 6px 8px calc(8px + var(--safe-b));
   background: #10151e;
   border-top: 1px solid var(--line);
 }
-.inspect { min-height: 108px; }
+.powers {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.power {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #1b2330;
+  color: var(--ink);
+  font-weight: 750;
+}
+.charge { color: var(--accent-2); font-weight: 750; font-size: 13px; min-width: 36px; text-align: right; }
+.inspect { min-height: 72px; }
 .hint, .muted, .stats, .inspect span { color: var(--muted); margin: 0; }
 .inspect-head strong { display: block; }
 .spec-row { display: flex; gap: 8px; margin-top: 8px; }
@@ -273,20 +289,22 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 .spec span { color: var(--muted); font-size: 12px; }
 .spec em { font-style: normal; color: var(--accent-2); margin-top: 4px; }
 .shop {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 8px;
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 .tower-btn {
+  flex: 1 0 64px;
   background: #1b2330;
   color: var(--ink);
-  min-height: 64px;
-  padding: 8px 4px;
+  min-height: 56px;
+  padding: 6px 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
 }
 .tower-btn i {
   width: 12px;
@@ -331,7 +349,7 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .turret, .banner, .sheet, .hero-card { animation: none; transition: none; }
+  .turret, .banner, .sheet, .hero-card, body.route-in #app { animation: none; transition: none; }
 }
 
 @media (min-width: 720px) {

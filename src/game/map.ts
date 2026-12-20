@@ -100,3 +100,22 @@ export function padClearance(pad: Pad, path: BuiltPath = BUILT_PATH): number {
   for (const s of path.segs) min = Math.min(min, distToSegment(pad.x, pad.y, s))
   return min
 }
+
+export function closestPathDist(px: number, py: number, path: BuiltPath = BUILT_PATH): { dist: number; gap: number } {
+  let bestGap = Infinity
+  let bestDist = 0
+  for (const s of path.segs) {
+    const dx = s.bx - s.ax
+    const dy = s.by - s.ay
+    const len2 = dx * dx + dy * dy
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - s.ax) * dx + (py - s.ay) * dy) / len2))
+    const x = s.ax + dx * t
+    const y = s.ay + dy * t
+    const gap = Math.hypot(px - x, py - y)
+    if (gap < bestGap) {
+      bestGap = gap
+      bestDist = s.start + s.len * t
+    }
+  }
+  return { dist: bestDist, gap: bestGap }
+}

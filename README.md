@@ -1,6 +1,6 @@
 # Fun & Games
 
-A portrait-first game shelf. The first playable game is **Siege Run**, an endless tower defense. Waves keep coming and get harder. The run ends when the keep falls, and the best score stays on this device.
+A portrait-first game shelf. The first playable game is **Siege Run**, an endless tower defense. Waves keep coming and get harder. The run ends when the keep falls. The current run and the best score stay on this device, including across a refresh.
 
 ## Play locally
 
@@ -32,4 +32,4 @@ Asset paths are relative, so the game works from that project path.
 
 ## Adding a game
 
-Add a card on the lobby in `src/main.ts`, a detail route, and a play route. Siege Run lives under `src/game/`.
+Add a card on the lobby in `src/main.ts`, a detail route in `src/router.ts`, and a play route. Siege Run lives under `src/game/`. Styles live in `src/styles/`.
