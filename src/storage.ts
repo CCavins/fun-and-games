@@ -2,6 +2,7 @@ const BEST_KEY = 'fag.siege.best'
 const WAVE_KEY = 'fag.siege.bestWave'
 const MUTE_KEY = 'fag.mute'
 const SEEN_KEY = 'fag.siege.seenHelp'
+const RUN_KEY = 'fag.siege.run'
 
 export interface BestRun {
   score: number
@@ -42,4 +43,26 @@ export function loadSeenHelp(): boolean {
 
 export function saveSeenHelp(): void {
   localStorage.setItem(SEEN_KEY, '1')
+}
+
+export function saveRun(data: unknown): void {
+  localStorage.setItem(RUN_KEY, JSON.stringify(data))
+}
+
+export function loadRun<T>(): T | null {
+  const raw = localStorage.getItem(RUN_KEY)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return null
+  }
+}
+
+export function clearRun(): void {
+  localStorage.removeItem(RUN_KEY)
+}
+
+export function hasSavedRun(): boolean {
+  return localStorage.getItem(RUN_KEY) !== null
 }

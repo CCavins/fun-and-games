@@ -1,5 +1,7 @@
 import {
   ENEMIES,
+  CHARGE_SECONDS,
+  MAX_CHARGES,
   MAX_LEVEL,
   SELL_RATIO,
   START_GOLD,
@@ -15,11 +17,12 @@ import {
   waveSpawns,
   type EnemyKind,
   type Spawn,
+  type PowerId,
   type SpecId,
   type TowerKind,
   type TowerStats,
 } from './balance.ts'
-import { BUILT_PATH, PADS, pointAt, type Pad } from './map.ts'
+import { BUILT_PATH, PADS, closestPathDist, pointAt, type Pad } from './map.ts'
 
 export interface Enemy {
   id: number
@@ -37,6 +40,7 @@ export interface Enemy {
   slowFactor: number
   stunUntil: number
   hitFlash: number
+  born: number
   alive: boolean
 }
 
@@ -64,8 +68,16 @@ export interface Projectile {
   slowTime: number
   armorPierce: number
   shatter: number
+  hunter: boolean
   kind: TowerKind
   ttl: number
+}
+
+export interface Mine {
+  id: number
+  dist: number
+  x: number
+  y: number
 }
 
 export interface Beam {
@@ -118,6 +130,13 @@ export interface Run {
   banner: string
   bannerLife: number
   calledEarly: boolean
+  shots: number
+  burstPool: Burst[]
+  charges: number
+  chargeClock: number
+  overchargeUntil: number
+  mines: Mine[]
+  mineMode: boolean
 }
 
 const PATH = BUILT_PATH
@@ -147,6 +166,13 @@ export function createRun(): Run {
     banner: 'Wave 1',
     bannerLife: 1.6,
     calledEarly: false,
+    shots: 0,
+    burstPool: [],
+    charges: 1,
+    chargeClock: 0,
+    overchargeUntil: 0,
+    mines: [],
+    mineMode: false,
   }
 }
 
@@ -183,20 +209,26 @@ export function placeTower(run: Run, padId: number, kind: TowerKind): boolean {
   return true
 }
 
-export function upgradeTower(run: Run, towerId: number, spec: SpecId | null): boolean {
+export function upgradeTower(run: Run, towerId: number): boolean {
   const tower = run.towers.find((t) => t.id === towerId)
   if (!tower || run.phase === 'over') return false
   if (tower.level >= MAX_LEVEL) return false
-  if (tower.level === 2) {
-    const allowed = TOWERS[tower.kind].specs
-    if (!spec || (spec !== allowed[0] && spec !== allowed[1])) return false
-  }
+  if (tower.level === 3 && !tower.spec) return false
   const cost = upgradeCost(tower.kind, tower.level)
   if (run.gold < cost) return false
   run.gold -= cost
   tower.spent += cost
   tower.level += 1
-  if (tower.level === 3 && spec) tower.spec = spec
+  return true
+}
+
+export function chooseSpec(run: Run, towerId: number, spec: SpecId): boolean {
+  const tower = run.towers.find((t) => t.id === towerId)
+  if (!tower || run.phase === 'over') return false
+  if (tower.level < 3 || tower.spec) return false
+  const allowed = TOWERS[tower.kind].specs
+  if (spec !== allowed[0] && spec !== allowed[1]) return false
+  tower.spec = spec
   return true
 }
 
@@ -206,6 +238,42 @@ export function sellTower(run: Run, towerId: number): boolean {
   const tower = run.towers[index]
   run.gold += Math.round(tower.spent * SELL_RATIO)
   run.towers.splice(index, 1)
+  return true
+}
+
+export function usePower(run: Run, power: PowerId): boolean {
+  if (run.phase === 'over' || run.charges < 1) return false
+  if (power === 'mine') {
+    run.mineMode = !run.mineMode
+    return true
+  }
+  run.charges -= 1
+  run.mineMode = false
+  if (power === 'overcharge') {
+    run.overchargeUntil = run.time + 8
+    run.banner = 'Overcharge'
+    run.bannerLife = 1.1
+  } else {
+    for (const enemy of run.enemies) {
+      if (!enemy.alive) continue
+      enemy.slowFactor = Math.min(enemy.slowFactor, 0.4)
+      enemy.slowUntil = Math.max(enemy.slowUntil, run.time + 2.8)
+    }
+    run.banner = 'Frost nova'
+    run.bannerLife = 1.1
+  }
+  return true
+}
+
+export function placeMine(run: Run, x: number, y: number): boolean {
+  if (!run.mineMode || run.charges < 1 || run.phase === 'over') return false
+  const hit = closestPathDist(x, y)
+  if (hit.gap > 34) return false
+  if (run.mines.length >= 8) return false
+  const p = pointAt(PATH, hit.dist)
+  run.mines.push({ id: run.nextId++, dist: hit.dist, x: p.x, y: p.y })
+  run.charges -= 1
+  run.mineMode = false
   return true
 }
 
@@ -241,6 +309,13 @@ export function step(run: Run, dt: number): void {
   run.time += dt
   run.shake = Math.max(0, run.shake - dt * 8)
   run.bannerLife = Math.max(0, run.bannerLife - dt)
+  run.chargeClock += dt
+  if (run.chargeClock >= CHARGE_SECONDS && run.charges < MAX_CHARGES) {
+    run.chargeClock = 0
+    run.charges += 1
+  } else if (run.charges >= MAX_CHARGES) {
+    run.chargeClock = 0
+  }
 
   if (run.phase === 'prep') {
     run.countdown -= dt
@@ -256,6 +331,7 @@ export function step(run: Run, dt: number): void {
   }
 
   moveEnemies(run, dt)
+  triggerMines(run)
   healEnemies(run, dt)
   fireTowers(run, dt)
   moveProjectiles(run, dt)
@@ -306,8 +382,14 @@ function spawnEnemy(run: Run, kind: EnemyKind): void {
     slowFactor: 1,
     stunUntil: 0,
     hitFlash: 0,
+    born: run.time,
     alive: true,
   })
+  if (kind === 'boss') {
+    run.banner = 'Boss incoming'
+    run.bannerLife = 1.8
+    run.shake = Math.min(1, run.shake + 0.35)
+  }
 }
 
 function enemyPos(enemy: Enemy): { x: number; y: number } {
@@ -334,6 +416,33 @@ function moveEnemies(run: Run, dt: number): void {
   }
 }
 
+function triggerMines(run: Run): void {
+  if (run.mines.length === 0) return
+  const kept: Mine[] = []
+  for (const mine of run.mines) {
+    let hit = false
+    for (const enemy of run.enemies) {
+      if (!enemy.alive || enemy.flying) continue
+      if (Math.abs(enemy.dist - mine.dist) > 16) continue
+      hit = true
+      break
+    }
+    if (!hit) {
+      kept.push(mine)
+      continue
+    }
+    const damage = 34 + run.wave * 5
+    for (const enemy of run.enemies) {
+      if (!enemy.alive || enemy.flying) continue
+      if (Math.abs(enemy.dist - mine.dist) > 42) continue
+      applyDamage(run, enemy, damage, 0.2, 0, true)
+    }
+    pushBurst(run, mine.x, mine.y, '#f0c27a', 28)
+    run.shake = Math.min(1, run.shake + 0.2)
+  }
+  run.mines = kept
+}
+
 function healEnemies(run: Run, dt: number): void {
   const healers = run.enemies.filter((e) => e.alive && e.kind === 'healer')
   if (healers.length === 0) return
@@ -352,7 +461,7 @@ function healEnemies(run: Run, dt: number): void {
 
 function fireTowers(run: Run, dt: number): void {
   for (const tower of run.towers) {
-    tower.cooldown -= dt
+    tower.cooldown -= dt * (run.time < run.overchargeUntil ? 1.4 : 1)
     tower.recoil = Math.max(0, tower.recoil - dt * 6)
     const pad = padById(tower.padId)
     if (!pad) continue
@@ -365,6 +474,7 @@ function fireTowers(run: Run, dt: number): void {
     if (tower.cooldown > 0 || !target) continue
     tower.cooldown = stats.cooldown
     tower.recoil = 1
+    run.shots += 1
     if (tower.kind === 'arc') {
       fireArc(run, tower, pad, stats, target)
     } else {
@@ -380,6 +490,7 @@ function fireTowers(run: Run, dt: number): void {
         slowTime: stats.slowTime,
         armorPierce: stats.armorPierce,
         shatter: stats.shatter,
+        hunter: tower.spec === 'hunter',
         kind: tower.kind,
         ttl: 1.6,
       })
@@ -483,7 +594,9 @@ function impact(run: Run, shot: Projectile, target: Enemy): void {
     }
     pushBurst(run, origin.x, origin.y, '#ef7a4a', shot.splash)
   } else {
-    applyDamage(run, target, shot.damage, shot.armorPierce, shot.shatter, false)
+    let damage = shot.damage
+    if (shot.hunter && (target.kind === 'boss' || target.kind === 'armored')) damage *= 1.45
+    applyDamage(run, target, damage, shot.armorPierce, shot.shatter, false)
     if (shot.slow > 0 && target.alive) {
       target.slowFactor = Math.min(target.slowFactor, 1 - shot.slow)
       target.slowUntil = Math.max(target.slowUntil, run.time + shot.slowTime)
@@ -507,6 +620,7 @@ function applyDamage(
   else if (isShattered(run, enemy)) damage *= 1.28
   enemy.hp -= damage
   enemy.hitFlash = 0.08
+  if (enemy.kind === 'boss') run.shake = Math.min(1, run.shake + 0.08)
   if (run.floats.length < 28) {
     const p = enemyPos(enemy)
     run.floats.push({
@@ -541,8 +655,18 @@ function isShattered(run: Run, enemy: Enemy): boolean {
 }
 
 function pushBurst(run: Run, x: number, y: number, color: string, size: number): void {
-  if (run.bursts.length > 40) run.bursts.shift()
-  run.bursts.push({ x, y, life: 0.35, max: 0.35, color, size })
+  const burst = run.burstPool.pop() ?? { x, y, life: 0.35, max: 0.35, color, size }
+  burst.x = x
+  burst.y = y
+  burst.life = 0.35
+  burst.max = 0.35
+  burst.color = color
+  burst.size = size
+  if (run.bursts.length >= 40) {
+    const old = run.bursts.shift()
+    if (old) run.burstPool.push(old)
+  }
+  run.bursts.push(burst)
 }
 
 function decayFx(run: Run, dt: number): void {
@@ -553,7 +677,12 @@ function decayFx(run: Run, dt: number): void {
     text.y -= 18 * dt
   }
   run.beams = run.beams.filter((b) => b.life > 0)
-  run.bursts = run.bursts.filter((b) => b.life > 0)
+  const liveBursts: Burst[] = []
+  for (const burst of run.bursts) {
+    if (burst.life > 0) liveBursts.push(burst)
+    else run.burstPool.push(burst)
+  }
+  run.bursts = liveBursts
   run.floats = run.floats.filter((f) => f.life > 0)
   if (run.enemies.length > 60) run.enemies = run.enemies.filter((e) => e.alive)
 }
@@ -562,4 +691,82 @@ export function livingEnemies(run: Run): number {
   let n = 0
   for (const enemy of run.enemies) if (enemy.alive) n += 1
   return n
+}
+
+export interface SavedRun {
+  v: 2
+  time: number
+  gold: number
+  lives: number
+  wave: number
+  wavesCleared: number
+  kills: number
+  score: number
+  phase: Run['phase']
+  countdown: number
+  spawnQueue: Run['spawnQueue']
+  spawnIndex: number
+  waveClock: number
+  enemies: Enemy[]
+  towers: Tower[]
+  mines: Mine[]
+  nextId: number
+  charges: number
+  chargeClock: number
+  overchargeUntil: number
+  calledEarly: boolean
+}
+
+export function snapshotRun(run: Run): SavedRun {
+  return {
+    v: 2,
+    time: run.time,
+    gold: run.gold,
+    lives: run.lives,
+    wave: run.wave,
+    wavesCleared: run.wavesCleared,
+    kills: run.kills,
+    score: run.score,
+    phase: run.phase,
+    countdown: run.countdown,
+    spawnQueue: run.spawnQueue,
+    spawnIndex: run.spawnIndex,
+    waveClock: run.waveClock,
+    enemies: run.enemies.filter((e) => e.alive),
+    towers: run.towers,
+    mines: run.mines,
+    nextId: run.nextId,
+    charges: run.charges,
+    chargeClock: run.chargeClock,
+    overchargeUntil: run.overchargeUntil,
+    calledEarly: run.calledEarly,
+  }
+}
+
+export function restoreRun(saved: SavedRun): Run | null {
+  if (!saved || saved.v !== 2 || saved.phase === 'over') return null
+  const run = createRun()
+  run.time = saved.time
+  run.gold = saved.gold
+  run.lives = saved.lives
+  run.wave = saved.wave
+  run.wavesCleared = saved.wavesCleared
+  run.kills = saved.kills
+  run.score = saved.score
+  run.phase = saved.phase
+  run.countdown = saved.countdown
+  run.spawnQueue = saved.spawnQueue ?? []
+  run.spawnIndex = saved.spawnIndex
+  run.waveClock = saved.waveClock
+  run.enemies = saved.enemies ?? []
+  run.towers = saved.towers ?? []
+  run.mines = saved.mines ?? []
+  run.nextId = saved.nextId
+  run.charges = saved.charges
+  run.chargeClock = saved.chargeClock
+  run.overchargeUntil = saved.overchargeUntil
+  run.calledEarly = saved.calledEarly
+  run.banner = 'Run restored'
+  run.bannerLife = 1.6
+  return run
 }

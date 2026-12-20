@@ -51,6 +51,7 @@ export function drawBoard(
   drawKeep(ctx, run)
   drawSpawn(ctx, run.time)
 
+  for (const mine of run.mines) drawMine(ctx, mine.x, mine.y)
   for (const tower of run.towers) drawTower(ctx, tower, selectedPad === tower.padId)
   for (const enemy of run.enemies) {
     if (enemy.alive) drawEnemy(ctx, enemy, run.time)
@@ -193,6 +194,16 @@ function drawTower(ctx: CanvasRenderingContext2D, tower: Run['towers'][number], 
     ctx.fill()
     ctx.fillStyle = '#2a211c'
     ctx.fillRect(10, -3, 8, 6)
+  } else if (tower.kind === 'longbow') {
+    ctx.strokeStyle = def.color
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.arc(-2, 0, 9, -1.1, 1.1)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(2, 0)
+    ctx.lineTo(16, 0)
+    ctx.stroke()
   } else if (tower.kind === 'frost') {
     ctx.fillStyle = def.color
     ctx.beginPath()
@@ -232,8 +243,10 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Run['enemies'][number],
   const p = pointAt(BUILT_PATH, enemy.dist)
   const y = enemy.flying ? p.y - 8 : p.y
   const flash = enemy.hitFlash > 0
+  const entrance = enemy.kind === 'boss' ? Math.min(1, (time - enemy.born) / 0.45) : 1
   ctx.save()
   ctx.translate(p.x, y)
+  ctx.scale(0.55 + entrance * 0.45, 0.55 + entrance * 0.45)
   if (enemy.flying) {
     ctx.rotate(Math.sin(time * 8 + enemy.id) * 0.15)
   }
@@ -306,6 +319,22 @@ function enemyColor(kind: Run['enemies'][number]['kind']): string {
   if (kind === 'healer') return '#7dcea0'
   if (kind === 'boss') return '#e35d4f'
   return '#e7b089'
+}
+
+function drawMine(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.beginPath()
+  ctx.arc(0, 0, 9, 0, Math.PI * 2)
+  ctx.fillStyle = '#2a2118'
+  ctx.fill()
+  ctx.strokeStyle = '#ffe08a'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.rotate(Math.PI / 4)
+  ctx.fillStyle = '#f0c27a'
+  ctx.fillRect(-4, -4, 8, 8)
+  ctx.restore()
 }
 
 function drawShot(ctx: CanvasRenderingContext2D, shot: Run['projectiles'][number]): void {

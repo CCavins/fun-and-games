@@ -1,14 +1,10 @@
-import './style.css'
-import { loadBest } from './storage.ts'
+import './styles/main.css'
+import { currentRoute, go } from './router.ts'
+import { hasSavedRun, loadBest } from './storage.ts'
 import { mountPlay, type PlayHandle } from './game/play.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 let play: PlayHandle | null = null
-
-function route(): string {
-  const hash = location.hash.replace(/^#/, '') || '/'
-  return hash.startsWith('/') ? hash : `/${hash}`
-}
 
 function renderLobby(): void {
   const best = loadBest()
@@ -32,7 +28,7 @@ function renderLobby(): void {
           <p class="eyebrow">Endless defense</p>
           <h2>Siege Run</h2>
           <p>Build on the pads, upgrade as the lane thickens, and chase a higher score. There is no last wave.</p>
-          <span class="play-link">Play</span>
+          <span class="play-link">${hasSavedRun() ? 'Continue' : 'Play'}</span>
         </div>
       </a>
       <section class="shelf">
@@ -66,15 +62,16 @@ function renderDetail(): void {
       <p class="lede">Enemies pour down a fixed lane toward the keep. Place Bolt, Cannon, Frost, and Arc towers on the pads, then upgrade and specialize them as the waves get heavier.</p>
       <ul class="rules">
         <li>Tap a pad, then a tower in the tray.</li>
-        <li>Tap a built tower to upgrade. At level 2, pick a specialty to reach level 3. Sell for part of the gold back.</li>
-        <li>Call the next wave early for bonus gold.</li>
+        <li>Tap a built tower to upgrade. Level 3 opens a specialty, and towers can reach level 8. Sell for part of the gold back.</li>
+        <li>Longbow reaches far and hits lightly. Charges refill for mines, a fire-rate rush, and a frost nova.</li>
+        <li>Call the next wave early for bonus gold. A refresh keeps the current run.</li>
         <li>A boss arrives every 10 waves. The run ends at zero lives.</li>
       </ul>
       <div class="best-row">
         <div><span>Best score</span><strong>${best.score || 0}</strong></div>
         <div><span>Best wave</span><strong>${best.wave || 0}</strong></div>
       </div>
-      <a class="primary wide" href="#/play/siege">Play Siege Run</a>
+      <a class="primary wide" href="#/play/siege">${hasSavedRun() ? 'Continue run' : 'Play Siege Run'}</a>
     </main>
   `
 }
@@ -82,11 +79,14 @@ function renderDetail(): void {
 function render(): void {
   play?.destroy()
   play = null
-  const path = route()
+  const path = currentRoute()
   document.body.dataset.route = path
+  document.body.classList.remove('route-in')
+  void document.body.offsetWidth
+  document.body.classList.add('route-in')
   if (path === '/play/siege') {
     play = mountPlay(app, () => {
-      location.hash = '#/games/siege'
+      go('/games/siege')
     })
     return
   }
