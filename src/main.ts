@@ -65,7 +65,7 @@ function renderDetail(): void {
         <li>Tap a built tower to upgrade. Level 3 opens a specialty, and towers can reach level 30. Upgrades past level 8 cost much more.</li>
         <li>Mine plants up to 6 traps on the path. Rush makes towers fire faster for 8 seconds. Nova slows every enemy for 3 seconds.</li>
         <li>Each power spends a charge. Charges refill over time, up to 3. Rush and Nova also have a short cooldown.</li>
-        <li>Call the next wave early for bonus gold. A refresh keeps the current run. Start over abandons it, and your best score stays.</li>
+        <li>Between waves, tap the gold Call wave button to start early and earn bonus gold. A refresh keeps the current run. Start over abandons it, and your best score stays.</li>
         <li>A boss arrives every 10 waves. The run ends at zero lives.</li>
       </ul>
       <div class="best-row">

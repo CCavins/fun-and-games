@@ -240,17 +240,17 @@ h3 { font-size: 18px; margin-bottom: 10px; }
   pointer-events: none;
 }
 .call-btn {
-  position: absolute;
-  left: 50%;
-  top: 10px;
-  transform: translateX(-50%);
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
   background: #f0c27a;
   color: #1a100c;
   font-weight: 750;
-  padding: 8px 12px;
-  min-height: 40px;
+  font-size: 16px;
+  padding: 12px 14px;
+  min-height: 52px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 14px;
 }
 .call-btn[hidden] { display: none; }
 

@@ -164,7 +164,7 @@ export function createRun(): Run {
     kills: 0,
     score: 0,
     phase: 'prep',
-    countdown: 6,
+    countdown: 12,
     spawnQueue: [],
     spawnIndex: 0,
     waveClock: 0,
@@ -374,7 +374,7 @@ export function step(run: Run, dt: number): void {
     run.gold += waveClearBonus(run.wave)
     run.wave += 1
     run.phase = 'prep'
-    run.countdown = 4.2
+    run.countdown = 10
     run.calledEarly = false
     run.enemies = []
     run.projectiles = []

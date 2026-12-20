@@ -60,9 +60,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       <div class="stage">
         <canvas class="board" aria-label="Battlefield"></canvas>
         <div class="banner" data-k="banner" hidden></div>
-        <button class="call-btn" data-act="call" type="button" hidden>Call</button>
       </div>
       <div class="dock">
+        <button class="call-btn" data-act="call" type="button" hidden>Call wave</button>
         <div class="powers">
           <button class="power" data-act="mine" type="button"><strong>Mine</strong><span>Plant on the path</span></button>
           <button class="power" data-act="overcharge" type="button"><strong>Rush</strong><span>Faster fire, 8s</span></button>
@@ -179,7 +179,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     hud.banner.textContent = run.banner
     const canCall = run.phase === 'prep' && run.countdown > 0.15 && !paused && run.towers.length > 0
     hud.call.hidden = !canCall
-    hud.call.textContent = `Call +${Math.ceil(Math.max(0, run.countdown) * 5)}`
+    hud.call.textContent = `Call wave · +${Math.ceil(Math.max(0, run.countdown) * 5)} gold`
     const refill = run.charges >= MAX_CHARGES ? 'full' : `next in ${Math.max(0, CHARGE_SECONDS - run.chargeClock).toFixed(0)}s`
     hud.charges.textContent = `${run.charges}/${MAX_CHARGES} charges · ${refill} · mines ${run.mines.length}/${MAX_MINES}`
     const mineBtn = root.querySelector<HTMLButtonElement>('[data-act="mine"]')!
@@ -281,7 +281,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
     if (!paused && run.phase !== 'over' && hud.help.hidden) {
-      acc += dt * speed
+      acc += dt * (run.phase === 'prep' ? 1 : speed)
       let steps = 0
       while (acc >= 1 / 60 && steps < 5) {
         step(run, 1 / 60)
