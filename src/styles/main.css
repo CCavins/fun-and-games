@@ -161,7 +161,8 @@ h3 { font-size: 18px; margin-bottom: 10px; }
   font-weight: 750;
   padding: 12px 14px;
 }
-.primary.wide, a.primary { display: block; text-align: center; text-decoration: none; }
+.primary.wide, a.primary, .ghost.wide { display: block; width: 100%; text-align: center; text-decoration: none; }
+.detail .ghost.wide { margin-top: 10px; }
 .primary:disabled, .spec:disabled, .tower-btn:disabled { opacity: 0.45; }
 .ghost {
   background: transparent;
