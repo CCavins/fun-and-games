@@ -59,11 +59,12 @@ function renderDetail(): void {
       <a class="back" href="#/">All games</a>
       <p class="eyebrow">Endless tower defense</p>
       <h1>Siege Run</h1>
-      <p class="lede">Enemies pour down a fixed lane toward the keep. Place Bolt, Cannon, Frost, and Arc towers on the pads, then upgrade and specialize them as the waves get heavier.</p>
+      <p class="lede">Enemies pour down a fixed lane toward the keep. Start with Bolt, Cannon, and Frost, then unlock another tower every 10 cleared waves.</p>
       <ul class="rules">
         <li>Tap a pad, then a tower in the tray.</li>
-        <li>Tap a built tower to upgrade. Level 3 opens a specialty, and towers can reach level 8. Sell for part of the gold back.</li>
-        <li>Longbow reaches far and hits lightly. Charges refill for mines, a fire-rate rush, and a frost nova.</li>
+        <li>Tap a built tower to upgrade. Level 3 opens a specialty, and towers can reach level 30. Upgrades past level 8 cost much more.</li>
+        <li>Mine plants up to 6 traps on the path. Rush makes towers fire faster for 8 seconds. Nova slows every enemy for 3 seconds.</li>
+        <li>Each power spends a charge. Charges refill over time, up to 3. Rush and Nova also have a short cooldown.</li>
         <li>Call the next wave early for bonus gold. A refresh keeps the current run. Start over abandons it, and your best score stays.</li>
         <li>A boss arrives every 10 waves. The run ends at zero lives.</li>
       </ul>

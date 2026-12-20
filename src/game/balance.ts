@@ -1,4 +1,4 @@
-export type TowerKind = 'bolt' | 'cannon' | 'frost' | 'arc' | 'longbow'
+export type TowerKind = 'bolt' | 'cannon' | 'frost' | 'arc' | 'longbow' | 'flame' | 'lance'
 export type SpecId =
   | 'marksman'
   | 'repeater'
@@ -10,17 +10,40 @@ export type SpecId =
   | 'overload'
   | 'pierce'
   | 'hunter'
+  | 'blaze'
+  | 'wildfire'
+  | 'impale'
+  | 'siege'
 export type EnemyKind = 'grunt' | 'runner' | 'armored' | 'flyer' | 'healer' | 'boss'
 export type PowerId = 'mine' | 'overcharge' | 'nova'
 
 export const START_GOLD = 175
 export const START_LIVES = 18
 export const SELL_RATIO = 0.6
-export const MAX_LEVEL = 8
+export const MAX_LEVEL = 30
 export const MAX_CHARGES = 3
 export const CHARGE_SECONDS = 11
+export const MAX_MINES = 6
+export const RUSH_SECONDS = 8
+export const RUSH_COOLDOWN = 6
+export const NOVA_SECONDS = 3
+export const NOVA_COOLDOWN = 8
 
-export const TOWER_ORDER: TowerKind[] = ['bolt', 'cannon', 'frost', 'arc', 'longbow']
+export const TOWER_ORDER: TowerKind[] = ['bolt', 'cannon', 'frost', 'arc', 'longbow', 'flame', 'lance']
+
+export const TOWER_UNLOCK: Record<TowerKind, number> = {
+  bolt: 0,
+  cannon: 0,
+  frost: 0,
+  arc: 10,
+  longbow: 20,
+  flame: 30,
+  lance: 40,
+}
+
+export function towerUnlocked(kind: TowerKind, wavesCleared: number): boolean {
+  return wavesCleared >= TOWER_UNLOCK[kind]
+}
 
 export interface TowerDef {
   kind: TowerKind
@@ -57,6 +80,10 @@ export const SPECS: Record<SpecId, SpecDef> = {
   overload: { id: 'overload', name: 'Overload', blurb: 'Harder hits that can stun.' },
   pierce: { id: 'pierce', name: 'Pierce', blurb: 'Even longer reach. Ignores armor.' },
   hunter: { id: 'hunter', name: 'Hunter', blurb: 'Heavier shots against bosses and armor.' },
+  blaze: { id: 'blaze', name: 'Blaze', blurb: 'Burns last longer and hit harder.' },
+  wildfire: { id: 'wildfire', name: 'Wildfire', blurb: 'Wider flames that catch a pack.' },
+  impale: { id: 'impale', name: 'Impale', blurb: 'Punches through armor.' },
+  siege: { id: 'siege', name: 'Siege', blurb: 'Extra damage against bosses.' },
 }
 
 export const TOWERS: Record<TowerKind, TowerDef> = {
@@ -145,6 +172,40 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     color: '#d7e7a8',
     specs: ['pierce', 'hunter'],
   },
+  flame: {
+    kind: 'flame',
+    name: 'Flame',
+    role: 'Short splash that burns',
+    cost: 140,
+    range: 72,
+    damage: 9,
+    cooldown: 0.7,
+    projectileSpeed: 280,
+    splash: 30,
+    slow: 0,
+    slowTime: 0,
+    chains: 0,
+    chainRange: 0,
+    color: '#ff8a4c',
+    specs: ['blaze', 'wildfire'],
+  },
+  lance: {
+    kind: 'lance',
+    name: 'Lance',
+    role: 'Slow, heavy single hits',
+    cost: 160,
+    range: 118,
+    damage: 42,
+    cooldown: 1.7,
+    projectileSpeed: 480,
+    splash: 0,
+    slow: 0,
+    slowTime: 0,
+    chains: 0,
+    chainRange: 0,
+    color: '#f2f0ea',
+    specs: ['impale', 'siege'],
+  },
 }
 
 export interface TowerStats {
@@ -165,10 +226,12 @@ export interface TowerStats {
 export function towerStats(kind: TowerKind, level: number, spec: SpecId | null): TowerStats {
   const def = TOWERS[kind]
   const lv = Math.max(1, level)
+  const early = Math.min(lv, 8)
+  const late = Math.max(0, lv - 8)
   const stats: TowerStats = {
-    range: def.range + (lv - 1) * 6,
-    damage: def.damage * Math.pow(1.36, lv - 1),
-    cooldown: def.cooldown * Math.pow(0.93, lv - 1),
+    range: def.range + (early - 1) * 6 + late * 2,
+    damage: def.damage * Math.pow(1.36, early - 1) * (1 + late * 0.08),
+    cooldown: def.cooldown * Math.pow(0.93, early - 1) * Math.pow(0.985, late),
     projectileSpeed: def.projectileSpeed,
     splash: def.splash + (lv - 1) * 3,
     slow: def.slow,
@@ -214,10 +277,21 @@ export function towerStats(kind: TowerKind, level: number, spec: SpecId | null):
   } else if (spec === 'hunter') {
     stats.damage *= 1.55
     stats.cooldown *= 1.08
+  } else if (spec === 'blaze') {
+    stats.damage *= 1.2
+  } else if (spec === 'wildfire') {
+    stats.splash += 14
+    stats.damage *= 1.08
+  } else if (spec === 'impale') {
+    stats.damage *= 1.15
+    stats.armorPierce = 0.65
+  } else if (spec === 'siege') {
+    stats.damage *= 1.25
+    stats.range += 10
   }
 
   if (lv >= 4 && spec) {
-    const extra = lv - 3
+    const extra = Math.min(lv, 8) - 3
     stats.damage *= 1 + extra * 0.14
     stats.range += extra * 3
     stats.cooldown *= Math.pow(0.97, extra)
@@ -231,7 +305,9 @@ export function upgradeCost(kind: TowerKind, level: number): number {
   const base = TOWERS[kind].cost
   if (level === 1) return Math.round(base * 0.75)
   if (level === 2) return Math.round(base * 1.2)
-  return Math.round(base * (1.35 + (level - 2) * 0.48))
+  const steady = Math.round(base * (1.35 + (Math.min(level, 7) - 2) * 0.48))
+  if (level < 8) return steady
+  return Math.round(steady * Math.pow(1.26, level - 7))
 }
 
 export interface EnemyDef {

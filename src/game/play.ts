@@ -3,6 +3,8 @@ import {
   SPECS,
   TOWERS,
   TOWER_ORDER,
+  TOWER_UNLOCK,
+  towerUnlocked,
   upgradeCost,
   type SpecId,
   type TowerKind,
@@ -27,7 +29,7 @@ import {
   usePower,
   type SavedRun,
 } from './sim.ts'
-import { MAX_CHARGES } from './balance.ts'
+import { CHARGE_SECONDS, MAX_CHARGES, MAX_MINES } from './balance.ts'
 import { clearRun, loadMuted, loadRun, loadSeenHelp, saveBest, saveMuted, saveRun, saveSeenHelp } from '../storage.ts'
 
 export interface PlayHandle {
@@ -62,11 +64,11 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       </div>
       <div class="dock">
         <div class="powers">
-          <button class="power" data-act="mine" type="button">Mine</button>
-          <button class="power" data-act="overcharge" type="button">Rush</button>
-          <button class="power" data-act="nova" type="button">Nova</button>
-          <span class="charge" data-k="charges">1/3</span>
+          <button class="power" data-act="mine" type="button"><strong>Mine</strong><span>Plant on the path</span></button>
+          <button class="power" data-act="overcharge" type="button"><strong>Rush</strong><span>Faster fire, 8s</span></button>
+          <button class="power" data-act="nova" type="button"><strong>Nova</strong><span>Slow all, 3s</span></button>
         </div>
+        <p class="power-note" data-k="charges">1/3 charges</p>
         <div class="inspect" data-k="inspect"></div>
         <div class="shop" data-k="shop"></div>
       </div>
@@ -74,7 +76,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="sheet">
           <p class="eyebrow">Siege Run</p>
           <h2>Hold the keep</h2>
-          <p>Tap a pad, then a tower. Charges refill over time for mines, a fire-rate rush, or a frost nova. Level 3 opens a specialty, and towers can climb to level 8. The run is saved if you refresh.</p>
+          <p>Tap a pad, then a tower. You start with Bolt, Cannon, and Frost. Every 10 cleared waves unlocks another tower. Charges refill for Mine, Rush, and Nova. Towers can climb to level 30, and later upgrades cost much more.</p>
           <button class="primary" data-act="help" type="button">Start</button>
         </div>
       </div>
@@ -178,7 +180,17 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     const canCall = run.phase === 'prep' && run.countdown > 0.15 && !paused && run.towers.length > 0
     hud.call.hidden = !canCall
     hud.call.textContent = `Call +${Math.ceil(Math.max(0, run.countdown) * 5)}`
-    hud.charges.textContent = `${run.charges}/${MAX_CHARGES}`
+    const refill = run.charges >= MAX_CHARGES ? 'full' : `next in ${Math.max(0, CHARGE_SECONDS - run.chargeClock).toFixed(0)}s`
+    hud.charges.textContent = `${run.charges}/${MAX_CHARGES} charges · ${refill} · mines ${run.mines.length}/${MAX_MINES}`
+    const mineBtn = root.querySelector<HTMLButtonElement>('[data-act="mine"]')!
+    const rushBtn = root.querySelector<HTMLButtonElement>('[data-act="overcharge"]')!
+    const novaBtn = root.querySelector<HTMLButtonElement>('[data-act="nova"]')!
+    mineBtn.disabled = run.charges < 1 || run.mines.length >= MAX_MINES
+    rushBtn.disabled = run.charges < 1 || run.time < run.rushReadyAt
+    novaBtn.disabled = run.charges < 1 || run.time < run.novaReadyAt
+    rushBtn.querySelector('span')!.textContent = run.time < run.rushReadyAt ? `Ready in ${Math.ceil(run.rushReadyAt - run.time)}s` : 'Faster fire, 8s'
+    novaBtn.querySelector('span')!.textContent = run.time < run.novaReadyAt ? `Ready in ${Math.ceil(run.novaReadyAt - run.time)}s` : 'Slow all, 3s'
+    mineBtn.querySelector('span')!.textContent = run.mines.length >= MAX_MINES ? 'Mine limit reached' : 'Plant on the path'
     renderDock()
   }
 
@@ -194,6 +206,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       run.phase,
       run.mineMode ? 'mine' : '',
       run.charges,
+      run.wavesCleared,
       run.phase === 'prep' ? Math.ceil(run.countdown) : livingEnemies(run),
     ].join('|')
     if (key === dockKey) return
@@ -230,7 +243,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="spec-row">${actions}</div>
       `
     } else if (run.mineMode) {
-      hud.inspect.innerHTML = `<p class="hint">Tap the path to plant a mine.</p>`
+      hud.inspect.innerHTML = `<p class="hint">Tap the path to plant a mine. Up to ${MAX_MINES} at once. Each costs 1 charge.</p>`
     } else if (selectedPad !== null) {
       hud.inspect.innerHTML = `<p class="hint">Empty pad. Pick a tower below.</p>`
     } else {
@@ -240,11 +253,13 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
 
     hud.shop.innerHTML = TOWER_ORDER.map((kind) => {
       const def = TOWERS[kind]
+      const unlocked = towerUnlocked(kind, run.wavesCleared)
       const afford = run.gold >= def.cost
-      return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" ${!afford || selectedPad === null || tower ? 'disabled' : ''}>
+      const locked = !unlocked
+      return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" ${locked || !afford || selectedPad === null || tower ? 'disabled' : ''}>
         <i style="background:${def.color}"></i>
         <strong>${def.name}</strong>
-        <span>${def.cost}</span>
+        <span>${locked ? `Wave ${TOWER_UNLOCK[kind]}` : def.cost}</span>
       </button>`
     }).join('')
   }

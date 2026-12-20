@@ -17,7 +17,7 @@ function dps(kind: keyof typeof TOWERS, level: number): number {
 
 console.log('Bolt DPS by level', [1, 2, 3, 4, 8].map((lv) => dps('bolt', lv).toFixed(1)).join(' / '))
 console.log('Longbow range', towerStats('longbow', 1, null).range, 'damage', towerStats('longbow', 1, null).damage)
-console.log('Upgrade costs bolt', [1, 2, 3].map((lv) => upgradeCost('bolt', lv)).join(' / '))
+console.log('Upgrade costs bolt', [1, 2, 7, 8, 12, 20].map((lv) => `${lv}->${upgradeCost('bolt', lv)}`).join(' / '))
 
 for (const wave of [1, 5, 10, 15, 20, 30]) {
   const grunt = enemyHp('grunt', wave)
@@ -38,7 +38,7 @@ while (run.phase !== 'over' && run.wavesCleared < 22 && guard < 60 * 60 * 12) {
   } else {
     const tower = [...run.towers].sort((a, b) => a.level - b.level)[0]
     if (tower && tower.level >= 3 && !tower.spec) chooseSpec(run, tower.id, TOWERS[tower.kind].specs[0])
-    else if (tower && tower.level < 4) upgradeTower(run, tower.id)
+    else if (tower && tower.level < 12) upgradeTower(run, tower.id)
   }
   step(run, 1 / 30)
   guard += 1

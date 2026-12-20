@@ -204,6 +204,18 @@ function drawTower(ctx: CanvasRenderingContext2D, tower: Run['towers'][number], 
     ctx.moveTo(2, 0)
     ctx.lineTo(16, 0)
     ctx.stroke()
+  } else if (tower.kind === 'flame') {
+    ctx.fillStyle = def.color
+    ctx.beginPath()
+    ctx.moveTo(12, 0)
+    ctx.quadraticCurveTo(2, -10, -6, -2)
+    ctx.quadraticCurveTo(0, 0, -6, 4)
+    ctx.quadraticCurveTo(4, 8, 12, 0)
+    ctx.fill()
+  } else if (tower.kind === 'lance') {
+    ctx.fillStyle = def.color
+    roundRect(ctx, -4, -3, 24, 6, 2)
+    ctx.fill()
   } else if (tower.kind === 'frost') {
     ctx.fillStyle = def.color
     ctx.beginPath()
