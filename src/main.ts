@@ -1,6 +1,6 @@
 import './styles/main.css'
 import { currentRoute, go } from './router.ts'
-import { hasSavedRun, loadBest } from './storage.ts'
+import { clearRun, hasSavedRun, loadBest } from './storage.ts'
 import { mountPlay, type PlayHandle } from './game/play.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -64,7 +64,7 @@ function renderDetail(): void {
         <li>Tap a pad, then a tower in the tray.</li>
         <li>Tap a built tower to upgrade. Level 3 opens a specialty, and towers can reach level 8. Sell for part of the gold back.</li>
         <li>Longbow reaches far and hits lightly. Charges refill for mines, a fire-rate rush, and a frost nova.</li>
-        <li>Call the next wave early for bonus gold. A refresh keeps the current run.</li>
+        <li>Call the next wave early for bonus gold. A refresh keeps the current run. Start over abandons it, and your best score stays.</li>
         <li>A boss arrives every 10 waves. The run ends at zero lives.</li>
       </ul>
       <div class="best-row">
@@ -72,8 +72,13 @@ function renderDetail(): void {
         <div><span>Best wave</span><strong>${best.wave || 0}</strong></div>
       </div>
       <a class="primary wide" href="#/play/siege">${hasSavedRun() ? 'Continue run' : 'Play Siege Run'}</a>
+      ${hasSavedRun() ? '<button class="ghost wide" data-act="fresh" type="button">Start over</button>' : ''}
     </main>
   `
+  app.querySelector<HTMLButtonElement>('[data-act="fresh"]')?.addEventListener('click', () => {
+    clearRun()
+    go('/play/siege')
+  })
 }
 
 function render(): void {

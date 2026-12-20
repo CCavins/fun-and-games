@@ -83,6 +83,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
           <h2>Paused</h2>
           <button class="primary" data-act="resume" type="button">Resume</button>
           <button class="ghost" data-act="mute" type="button">${isMuted() ? 'Unmute' : 'Mute'}</button>
+          <button class="ghost" data-act="restart" type="button">Start over</button>
           <button class="ghost" data-act="leave" type="button">Leave run</button>
         </div>
       </div>
@@ -98,9 +99,18 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       <div class="overlay" data-k="confirm" hidden>
         <div class="sheet">
           <h2>Leave this run?</h2>
-          <p>The current score will be lost.</p>
+          <p>This ends the current run. Your best score stays.</p>
           <button class="primary" data-act="stay" type="button">Keep playing</button>
+          <button class="ghost" data-act="restart" type="button">Start over</button>
           <button class="ghost" data-act="quit" type="button">Leave</button>
+        </div>
+      </div>
+      <div class="overlay" data-k="restart" hidden>
+        <div class="sheet">
+          <h2>Start over?</h2>
+          <p>This ends the current run and starts a new one. Your best score stays.</p>
+          <button class="primary" data-act="restart-yes" type="button">Start over</button>
+          <button class="ghost" data-act="restart-no" type="button">Keep playing</button>
         </div>
       </div>
     </section>
@@ -125,6 +135,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   let lastShotSound = 0
   let ended = false
   let destroyed = false
+  let discarded = false
   let dockKey = ''
 
   const hud = {
@@ -139,6 +150,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     pause: root.querySelector<HTMLElement>('[data-k="pause"]')!,
     over: root.querySelector<HTMLElement>('[data-k="over"]')!,
     confirm: root.querySelector<HTMLElement>('[data-k="confirm"]')!,
+    restart: root.querySelector<HTMLElement>('[data-k="restart"]')!,
     help: root.querySelector<HTMLElement>('[data-k="help"]')!,
     speed: root.querySelector<HTMLButtonElement>('[data-act="speed"]')!,
     mute: root.querySelector<HTMLButtonElement>('[data-act="mute"]')!,
@@ -280,8 +292,29 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   }
 
   function persist(): void {
-    if (run.phase === 'over' || run.time < 0.4) return
+    if (discarded || run.phase === 'over' || run.time < 0.4) return
     saveRun(snapshotRun(run))
+  }
+
+  function beginFreshRun(): void {
+    discarded = true
+    clearRun()
+    run = createRun()
+    discarded = false
+    selectedPad = null
+    paused = false
+    ended = false
+    lastKills = 0
+    lastLives = run.lives
+    lastWave = run.wave
+    lastShots = 0
+    dockKey = ''
+    hud.over.hidden = true
+    hud.pause.hidden = true
+    hud.confirm.hidden = true
+    hud.restart.hidden = true
+    hud.help.hidden = true
+    last = performance.now()
   }
 
   function onPointer(ev: PointerEvent): void {
@@ -356,17 +389,17 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
       if (tower && sellTower(run, tower.id)) sfx('place')
     } else if (act === 'again') {
-      clearRun()
-      run = createRun()
-      selectedPad = null
-      paused = false
-      ended = false
-      lastKills = 0
-      lastLives = run.lives
-      lastWave = run.wave
-      lastShots = 0
-      hud.over.hidden = true
-      hud.help.hidden = true
+      beginFreshRun()
+    } else if (act === 'restart') {
+      paused = true
+      hud.pause.hidden = true
+      hud.confirm.hidden = true
+      hud.restart.hidden = false
+    } else if (act === 'restart-yes') {
+      beginFreshRun()
+    } else if (act === 'restart-no') {
+      hud.restart.hidden = true
+      hud.pause.hidden = false
     } else if (act === 'leave') {
       if (run.phase !== 'over' && run.time > 0.5) {
         paused = true
@@ -377,6 +410,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       paused = false
       last = performance.now()
     } else if (act === 'quit' || act === 'home') {
+      discarded = true
       clearRun()
       onLeave()
     }
