@@ -45,11 +45,18 @@ export function drawBoard(
   ctx.translate(ox + sx, oy + sy)
   ctx.scale(scale, scale)
 
-  drawGround(ctx, run.time)
-  drawPath(ctx)
+  terrain ??= makeTerrain()
+  ctx.drawImage(terrain, 0, 0, BOARD_W, BOARD_H)
+  if (run.mineMode) {
+    ctx.save()
+    ctx.setLineDash([5, 5])
+    ctx.lineDashOffset = reducedMotion ? 0 : -run.time * 20
+    drawPath(ctx, true)
+    ctx.restore()
+  }
   drawPads(ctx, run, selectedPad)
   drawKeep(ctx, run)
-  drawSpawn(ctx, run.time)
+  drawSpawn(ctx, reducedMotion ? 0 : run.time)
 
   for (const mine of run.mines) drawMine(ctx, mine.x, mine.y)
   for (const tower of run.towers) drawTower(ctx, tower, selectedPad === tower.padId)
@@ -79,43 +86,115 @@ export function drawBoard(
   ctx.restore()
 }
 
-function drawGround(ctx: CanvasRenderingContext2D, time: number): void {
+// Paint the forest, cobbles and trail markers once, not on every game tick.
+let terrain: HTMLCanvasElement | undefined
+function makeTerrain(): HTMLCanvasElement {
+  const tile = document.createElement('canvas')
+  tile.width = BOARD_W * 2
+  tile.height = BOARD_H * 2
+  const ctx = tile.getContext('2d')!
+  ctx.scale(2, 2)
   const g = ctx.createLinearGradient(0, 0, 0, BOARD_H)
-  g.addColorStop(0, '#1a2430')
-  g.addColorStop(0.55, '#15202a')
-  g.addColorStop(1, '#101820')
+  g.addColorStop(0, '#253346')
+  g.addColorStop(0.55, '#224542')
+  g.addColorStop(1, '#193542')
   ctx.fillStyle = g
   roundRect(ctx, 0, 0, BOARD_W, BOARD_H, 18)
   ctx.fill()
+  ctx.clip()
 
-  ctx.save()
-  ctx.globalAlpha = 0.18
-  ctx.strokeStyle = '#d7c4a4'
-  ctx.lineWidth = 1
-  for (let y = 24; y < BOARD_H; y += 28) {
+  for (let i = 0; i < 360; i++) {
+    const x = (i * 71 + i * i * 13) % 361
+    const y = (i * 47 + i * i * 7) % 563
+    ctx.fillStyle = i % 3 ? '#85c69438' : '#0d182b66'
+    ctx.fillRect(x, y, 3 + i % 4, 2)
+    ctx.fillRect(x + 4, y - 3, 2, 2)
+  }
+  for (let i = 0; i < 30; i++) {
+    const offset = i * 37 % 45
+    pine(ctx, offset, i * 20, 0.75 + (i % 3) * 0.2)
+    pine(ctx, BOARD_W - offset, i * 20 + 6, 1.2 - (i % 4) * 0.16)
+  }
+  for (const [x, y] of [[98, 38], [125, 20], [294, 47], [268, 70], [320, 84], [226, 132],
+    [198, 130], [88, 226], [178, 230], [280, 341], [308, 329], [266, 368], [300, 376],
+    [265, 392], [80, 450], [114, 506], [76, 497], [90, 530], [245, 531], [281, 515], [278, 554]]) {
+    pine(ctx, x, y, 0.72 + x % 7 / 12)
+  }
+  drawPath(ctx)
+  for (const seg of BUILT_PATH.segs) {
+    const p = pointAt(BUILT_PATH, seg.start + seg.len / 2)
+    ctx.save()
+    ctx.translate(p.x, p.y)
+    ctx.rotate(p.angle)
+    ctx.strokeStyle = '#573d35a1'
+    ctx.lineWidth = 2.5
     ctx.beginPath()
-    ctx.moveTo(12, y + Math.sin(time * 0.4 + y) * 0.6)
-    ctx.lineTo(BOARD_W - 12, y)
+    ctx.moveTo(-3, -5)
+    ctx.lineTo(2, 0)
+    ctx.lineTo(-3, 5)
     ctx.stroke()
+    ctx.restore()
+  }
+  return tile
+}
+
+function pine(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  ctx.save()
+  ctx.translate(x, y)
+  ctx.scale(size, size)
+  ctx.fillStyle = '#10242c'
+  ctx.beginPath()
+  ctx.ellipse(0, 0, 12, 5, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = '#725045'
+  ctx.fillRect(-2, -12, 4, 12)
+  for (let i = 0; i < 3; i++) {
+    const r = 13 - i * 2
+    const base = -5 - i * 8
+    ctx.fillStyle = ['#0f3138', '#14504b', '#286a5b'][i]
+    ctx.beginPath()
+    ctx.moveTo(-r, base)
+    ctx.lineTo(0, base - 17)
+    ctx.lineTo(r, base)
+    ctx.lineTo(0, base + 3)
+    ctx.fill()
+    ctx.fillStyle = '#0e273973'
+    ctx.beginPath()
+    ctx.moveTo(0, base + 3)
+    ctx.lineTo(0, base - 17)
+    ctx.lineTo(r, base)
+    ctx.fill()
   }
   ctx.restore()
 }
 
-function drawPath(ctx: CanvasRenderingContext2D): void {
+function drawPath(ctx: CanvasRenderingContext2D, highlight = false): void {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.beginPath()
   ctx.moveTo(PATH[0].x, PATH[0].y)
   for (let i = 1; i < PATH.length; i++) ctx.lineTo(PATH[i].x, PATH[i].y)
-  ctx.strokeStyle = '#3a2c22'
+  if (highlight) {
+    ctx.strokeStyle = '#ffe889'
+    ctx.lineWidth = 3
+    ctx.stroke()
+    return
+  }
+  ctx.strokeStyle = '#101f28'
+  ctx.lineWidth = PATH_WIDTH + 12
+  ctx.stroke()
+  ctx.strokeStyle = '#835847'
   ctx.lineWidth = PATH_WIDTH + 8
   ctx.stroke()
-  ctx.strokeStyle = '#c4a574'
+  ctx.strokeStyle = '#c4926a'
   ctx.lineWidth = PATH_WIDTH
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(255, 236, 210, 0.28)'
-  ctx.lineWidth = 3
+  ctx.lineCap = 'butt'
+  ctx.setLineDash([13, 1.5])
+  ctx.strokeStyle = '#e1b380'
+  ctx.lineWidth = PATH_WIDTH - 4
   ctx.stroke()
+  ctx.setLineDash([])
 }
 
 function drawPads(ctx: CanvasRenderingContext2D, run: Run, selectedPad: number | null): void {
@@ -123,13 +202,13 @@ function drawPads(ctx: CanvasRenderingContext2D, run: Run, selectedPad: number |
     const occupied = run.towers.some((t) => t.padId === pad.id)
     ctx.beginPath()
     ctx.arc(pad.x, pad.y, 16, 0, Math.PI * 2)
-    ctx.fillStyle = occupied ? 'rgba(20, 24, 30, 0.35)' : 'rgba(255, 236, 210, 0.08)'
+    ctx.fillStyle = selectedPad === pad.id ? '#83623d' : '#122331'
     ctx.fill()
     ctx.lineWidth = selectedPad === pad.id ? 2.5 : 1.5
-    ctx.strokeStyle = selectedPad === pad.id ? '#ffe7c2' : 'rgba(255, 236, 210, 0.35)'
+    ctx.strokeStyle = selectedPad === pad.id ? '#ffe7a2' : '#8bb8ac'
     ctx.stroke()
     if (!occupied) {
-      ctx.fillStyle = 'rgba(255, 236, 210, 0.55)'
+      ctx.fillStyle = '#f6ecd2'
       ctx.fillRect(pad.x - 1, pad.y - 6, 2, 12)
       ctx.fillRect(pad.x - 6, pad.y - 1, 12, 2)
     }
@@ -139,14 +218,28 @@ function drawPads(ctx: CanvasRenderingContext2D, run: Run, selectedPad: number |
 function drawKeep(ctx: CanvasRenderingContext2D, run: Run): void {
   const x = 180
   const y = 528
-  ctx.fillStyle = '#2a211c'
-  roundRect(ctx, x - 28, y - 8, 56, 28, 6)
+  ctx.fillStyle = '#11212e'
+  roundRect(ctx, x - 32, y - 8, 64, 28, 6)
   ctx.fill()
   ctx.fillStyle = '#e7c7a1'
-  roundRect(ctx, x - 18, y - 22, 36, 22, 4)
+  roundRect(ctx, x - 25, y - 10, 50, 26, 3)
   ctx.fill()
-  ctx.fillStyle = '#8d3b32'
-  ctx.fillRect(x - 4, y - 34, 8, 14)
+  ctx.fillStyle = '#563442'
+  roundRect(ctx, x - 7, y - 1, 14, 22, 7)
+  ctx.fill()
+  for (const side of [-1, 1]) {
+    const cx = x + side * 21
+    ctx.fillStyle = '#bd8b72'
+    ctx.fillRect(cx - 8, y - 17, 16, 34)
+    ctx.fillStyle = '#ffe8a0'
+    ctx.fillRect(cx - 2, y - 10, 4, 8)
+    ctx.fillStyle = '#da5847'
+    ctx.beginPath()
+    ctx.moveTo(cx - 12, y - 16)
+    ctx.lineTo(cx, y - 37)
+    ctx.lineTo(cx + 12, y - 16)
+    ctx.fill()
+  }
   const ratio = Math.max(0, run.lives / START_LIVES)
   ctx.fillStyle = 'rgba(0,0,0,0.45)'
   roundRect(ctx, x - 26, y + 22, 52, 6, 3)
@@ -238,10 +331,6 @@ function drawTower(ctx: CanvasRenderingContext2D, tower: Run['towers'][number], 
   }
   ctx.restore()
 
-  ctx.fillStyle = '#fff6e8'
-  ctx.font = '700 9px Figtree, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.fillText(String(tower.level), pad.x, pad.y + 22)
   if (selected) {
     ctx.beginPath()
     ctx.arc(pad.x, pad.y, 18, 0, Math.PI * 2)
@@ -249,6 +338,13 @@ function drawTower(ctx: CanvasRenderingContext2D, tower: Run['towers'][number], 
     ctx.lineWidth = 2
     ctx.stroke()
   }
+  ctx.fillStyle = '#122331'
+  roundRect(ctx, pad.x - 10, pad.y + 10, 20, 14, 5)
+  ctx.fill()
+  ctx.fillStyle = '#fff6e8'
+  ctx.font = '700 11px Figtree, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.fillText(String(tower.level), pad.x, pad.y + 22)
 }
 
 function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Run['enemies'][number], time: number): void {
@@ -307,8 +403,16 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Run['enemies'][number],
     ctx.fill()
   }
 
-  if (slowed) {
-    ctx.strokeStyle = 'rgba(126, 200, 240, 0.9)'
+  if (enemy.kind !== 'healer') {
+    const w = enemy.kind === 'boss' ? 14 : 8
+    ctx.fillStyle = '#342535'
+    roundRect(ctx, -w, -4, w * 2, 9, 4)
+    ctx.fill()
+    ctx.fillStyle = slowed ? '#91eeff' : '#ffe883'
+    for (const side of [-1, 1]) ctx.fillRect(side * w * 0.44 - 1, -1, 2.5, 3)
+  }
+  if (slowed || enemy.burnUntil > time) {
+    ctx.strokeStyle = slowed ? '#76dcff' : '#ff7540'
     ctx.lineWidth = 2
     ctx.beginPath()
     ctx.arc(0, 0, enemy.radius + 3, 0, Math.PI * 2)
@@ -330,7 +434,7 @@ function enemyColor(kind: Run['enemies'][number]['kind']): string {
   if (kind === 'flyer') return '#d7b6ff'
   if (kind === 'healer') return '#7dcea0'
   if (kind === 'boss') return '#e35d4f'
-  return '#e7b089'
+  return '#c04842'
 }
 
 function drawMine(ctx: CanvasRenderingContext2D, x: number, y: number): void {

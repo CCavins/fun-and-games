@@ -42,6 +42,16 @@ export interface PlayHandle {
   isActive: () => boolean
 }
 
+const towerIcon: Record<TowerKind, string> = {
+  bolt: 'M4 20 19 5 M9 20H4v-5 M10 17l-3-3 M13 5l7-1-1 7',
+  cannon: 'M4 13 17 4l4 6-11 7 M14 6l5 5 M10 20h10 M10 17a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+  frost: 'M12 2v20 M4 7l16 10 M4 17 20 7 M9 4l3 3 3-3 M9 20l3-3 3 3 M4 11l4-2-1-4 M20 13l-4 2 1 4 M4 13l4 2-1 4 M20 11l-4-2 1-4',
+  arc: 'M14 2 4 14h7l-1 8 10-13h-7Z',
+  longbow: 'M4 4q16 0 16 16L4 4 M4 20 20 4 M16 4h4v4',
+  flame: 'M11 2q2 5-4 9l-2-2c-6 17 22 17 13-1l-2 4q1-6-5-10Z',
+  lance: 'M3 21 14 10 M11 8l10-5-5 10Z M4 14l6 6',
+}
+
 export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   setMuted(loadMuted())
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -132,6 +142,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
 
   let run = restored ?? createRun()
   let selectedPad: number | null = null
+  let blueprint: TowerKind | null = null
   let paused = Boolean(restored)
   let speed = 1
   let view: View = fitView(1, 1, 1)
@@ -223,7 +234,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   function renderDock(): void {
     const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
     const nextCost = tower ? upgradeCost(tower.kind, tower.level) : 0
-    const key = [selectedPad, tower?.id, tower?.level, tower?.spec, tower?.priority,
+    const key = [selectedPad, blueprint, tower?.id, tower?.level, tower?.spec, tower?.priority,
       run.mineMode, run.wavesCleared, tower ? run.gold >= nextCost : TOWER_ORDER.map(kind => run.gold >= TOWERS[kind].cost)].join('|')
     if (key === dockKey) return
     dockKey = key
@@ -260,14 +271,16 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       `
       return
     }
-    hud.inspect.innerHTML = `<p class="hint">${selectedPad === null ? 'Tap a + pad to build or a tower to upgrade' : 'Choose a tower'}</p>`
+    const hint = blueprint ? `${TOWERS[blueprint].role} · Tap a + pad` :
+      selectedPad === null ? 'Tap a + pad to build or a tower to upgrade' : 'Choose a tower'
+    hud.inspect.innerHTML = `<p class="hint">${hint}</p>`
     hud.shop.innerHTML = TOWER_ORDER.map((kind) => {
       const def = TOWERS[kind]
       const unlocked = towerUnlocked(kind, run.wavesCleared)
       const afford = run.gold >= def.cost
       const locked = !unlocked
-      return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" title="${def.role}" ${locked || !afford || selectedPad === null ? 'disabled' : ''}>
-        <i style="background:${def.color}"></i>
+      return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" aria-pressed="${blueprint === kind}" title="${def.role}" ${locked || !afford ? 'disabled' : ''}>
+        <svg aria-hidden="true" viewBox="0 0 24 24" stroke="${def.color}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${towerIcon[kind]}"/></svg>
         <strong>${def.name}</strong>
         <span>${locked ? `Clear ${TOWER_UNLOCK[kind]}` : `${def.cost} gold`}</span>
       </button>`
@@ -329,6 +342,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     run = createRun()
     discarded = false
     selectedPad = null
+    blueprint = null
     paused = false
     ended = false
     lastKills = 0
@@ -365,6 +379,11 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         best = pad.id
       }
     }
+    if (blueprint && best !== null && !towerOnPad(run, best)) {
+      if (placeTower(run, best, blueprint)) sfx('place')
+      else sfx('deny')
+    }
+    blueprint = null
     selectedPad = best === selectedPad ? null : best
     renderDock()
   }
@@ -393,6 +412,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       saveMuted(next)
       hud.mute.textContent = next ? 'Unmute' : 'Mute'
     } else if (act === 'mine' || act === 'overcharge' || act === 'nova') {
+      blueprint = null
       if (usePower(run, act)) sfx('upgrade')
       else sfx('deny')
       dockKey = ''
@@ -400,8 +420,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (callWave(run)) sfx('wave')
     } else if (act === 'buy') {
       const kind = btn.dataset.kind as TowerKind
-      if (selectedPad === null) return
-      if (placeTower(run, selectedPad, kind)) sfx('place')
+      if (selectedPad === null) blueprint = blueprint === kind ? null : kind
+      else if (placeTower(run, selectedPad, kind)) sfx('place')
       else sfx('deny')
     } else if (act === 'priority') {
       const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
