@@ -5,7 +5,8 @@ import { setMuted, sfx } from './game/audio.ts'
 import { loadClimb, saveClimb } from './hop/storage.ts'
 import { startClimb } from './hop/game.ts'
 import { icon } from './icons.ts'
-import logo from './favicon.svg'
+// Match the HTML favicon's external URL so parallel builds never inline a second copy.
+import logo from './favicon.svg?no-inline'
 
 function library() {
   const hop = loadClimb()
