@@ -1,6 +1,6 @@
-import { ENEMIES, TOWERS } from './balance.ts'
+import { ENEMIES, START_LIVES, TOWERS } from './balance.ts'
 import { BOARD_H, BOARD_W, BUILT_PATH, PADS, PATH, PATH_WIDTH, pointAt } from './map.ts'
-import { padById, statsOf, type Run } from './sim.ts'
+import { isSlowed, padById, statsOf, type Run } from './sim.ts'
 
 export interface View {
   scale: number
@@ -147,7 +147,7 @@ function drawKeep(ctx: CanvasRenderingContext2D, run: Run): void {
   ctx.fill()
   ctx.fillStyle = '#8d3b32'
   ctx.fillRect(x - 4, y - 34, 8, 14)
-  const ratio = Math.max(0, run.lives / 20)
+  const ratio = Math.max(0, run.lives / START_LIVES)
   ctx.fillStyle = 'rgba(0,0,0,0.45)'
   roundRect(ctx, x - 26, y + 22, 52, 6, 3)
   ctx.fill()
@@ -263,7 +263,7 @@ function drawEnemy(ctx: CanvasRenderingContext2D, enemy: Run['enemies'][number],
     ctx.rotate(Math.sin(time * 8 + enemy.id) * 0.15)
   }
 
-  const slowed = enemy.slowUntil > time
+  const slowed = isSlowed(enemy, time)
   ctx.fillStyle = flash ? '#fff' : enemyColor(enemy.kind)
   if (enemy.kind === 'runner') {
     ctx.beginPath()

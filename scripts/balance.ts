@@ -1,6 +1,6 @@
 import { enemyHp, towerStats, upgradeCost, waveSpawns, TOWERS } from '../src/game/balance.ts'
 import { PADS, BUILT_PATH, padClearance } from '../src/game/map.ts'
-import { chooseSpec, createRun, placeTower, step, upgradeTower } from '../src/game/sim.ts'
+import { callWave, chooseSpec, createRun, placeTower, step, upgradeTower, usePower } from '../src/game/sim.ts'
 
 for (const pad of PADS) {
   const gap = padClearance(pad)
@@ -53,5 +53,31 @@ if (run.wavesCleared < 8) {
 }
 if (run.wavesCleared >= 22 && run.lives >= 16) {
   console.error('Mid game is too soft: a basic build barely lost lives by wave 22.')
+  process.exitCode = 1
+}
+
+// Build up the central pads before expanding. Only use earned gold and charges.
+const defense = createRun()
+const order = [2, 3, 4, 1, 6, 5, 7, 0, 8, 9]
+const lineup = ['bolt', 'cannon', 'bolt', 'bolt', 'cannon', 'frost', 'bolt', 'bolt', 'cannon', 'bolt'] as const
+for (let frame = 0; frame < 60 * 60 * 45 && defense.phase !== 'over'; frame++) {
+  if (frame % 30 === 0) {
+    const count = defense.towers.length
+    const weakest = defense.towers.toSorted((a, b) => a.level - b.level)[0]
+    if (count < order.length && (!weakest || weakest.level >= Math.min(8, count * 2))) {
+      placeTower(defense, order[count], lineup[count])
+    } else if (weakest.level === 3 && !weakest.spec) {
+      chooseSpec(defense, weakest.id, TOWERS[weakest.kind].specs[0])
+    } else {
+      upgradeTower(defense, weakest.id)
+    }
+    if (defense.phase === 'prep') callWave(defense)
+    usePower(defense, 'overcharge')
+  }
+  step(defense, 1 / 60)
+}
+console.log(`Mixed defense reached wave ${defense.wave}, highest level ${Math.max(...defense.towers.map(t => t.level))}`)
+if (defense.wavesCleared < 40 || defense.phase !== 'over') {
+  console.error('A focused build should reach Lance but eventually fall.')
   process.exitCode = 1
 }

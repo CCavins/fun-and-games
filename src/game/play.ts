@@ -1,5 +1,9 @@
 import {
   MAX_LEVEL,
+  NOVA_COOLDOWN,
+  NOVA_SECONDS,
+  RUSH_SECONDS,
+  SELL_RATIO,
   SPECS,
   TOWERS,
   TOWER_ORDER,
@@ -14,6 +18,7 @@ import { isMuted, setMuted, sfx } from './audio.ts'
 import { drawBoard, fitView, screenToBoard, type View } from './render.ts'
 import {
   callWave,
+  canUsePower,
   chooseSpec,
   createRun,
   livingEnemies,
@@ -62,11 +67,13 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="banner" data-k="banner" hidden></div>
       </div>
       <div class="dock">
-        <button class="call-btn" data-act="call" type="button" hidden>Call wave</button>
+        <button class="call-btn" data-act="call" type="button" disabled>
+          <strong></strong><span></span>
+        </button>
         <div class="powers">
-          <button class="power" data-act="mine" type="button"><strong>Mine</strong><span>Plant on the path</span></button>
-          <button class="power" data-act="overcharge" type="button"><strong>Rush</strong><span>Faster fire, 8s</span></button>
-          <button class="power" data-act="nova" type="button"><strong>Nova</strong><span>Slow all, 3s</span></button>
+          <button class="power" data-act="mine" type="button"><strong>Mine</strong><span></span></button>
+          <button class="power" data-act="overcharge" type="button"><strong>Rush</strong><span></span></button>
+          <button class="power" data-act="nova" type="button"><strong>Nova</strong><span></span></button>
         </div>
         <p class="power-note" data-k="charges">1/3 charges</p>
         <div class="inspect" data-k="inspect"></div>
@@ -76,7 +83,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="sheet">
           <p class="eyebrow">Siege Run</p>
           <h2>Hold the keep</h2>
-          <p>Tap a pad, then a tower. You start with Bolt, Cannon, and Frost. Every 10 cleared waves unlocks another tower. Charges refill for Mine, Rush, and Nova. Towers can climb to level 30, and later upgrades cost much more.</p>
+          <p>Tap a + pad, then pick a tower. Tap it again to upgrade or switch targets. Clear 10 waves to unlock Arc.</p>
+          <p>Call the wave early for gold. Plant mines on the road or save charges for Rush and Nova during combat.</p>
           <button class="primary" data-act="help" type="button">Start</button>
         </div>
       </div>
@@ -149,6 +157,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     inspect: root.querySelector<HTMLElement>('[data-k="inspect"]')!,
     shop: root.querySelector<HTMLElement>('[data-k="shop"]')!,
     call: root.querySelector<HTMLButtonElement>('[data-act="call"]')!,
+    mine: root.querySelector<HTMLButtonElement>('[data-act="mine"]')!,
+    rush: root.querySelector<HTMLButtonElement>('[data-act="overcharge"]')!,
+    nova: root.querySelector<HTMLButtonElement>('[data-act="nova"]')!,
     pause: root.querySelector<HTMLElement>('[data-k="pause"]')!,
     over: root.querySelector<HTMLElement>('[data-k="over"]')!,
     confirm: root.querySelector<HTMLElement>('[data-k="confirm"]')!,
@@ -167,99 +178,98 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     canvas.style.width = `${rect.width}px`
     canvas.style.height = `${rect.height}px`
     view = fitView(rect.width, rect.height, dpr)
+    drawBoard(ctx, run, view, selectedPad, reducedMotion)
+  }
+
+  function text(el: Element, value: string | number): void {
+    if (el.textContent !== String(value)) el.textContent = String(value)
   }
 
   function syncHud(): void {
-    hud.wave.textContent = String(run.wave)
-    hud.lives.textContent = String(run.lives)
-    hud.gold.textContent = String(run.gold)
-    hud.score.textContent = String(run.score)
-    const showBanner = run.bannerLife > 0
-    hud.banner.hidden = !showBanner
-    hud.banner.textContent = run.banner
-    const canCall = run.phase === 'prep' && run.countdown > 0.15 && !paused && run.towers.length > 0
-    hud.call.hidden = !canCall
-    hud.call.textContent = `Call wave · +${Math.ceil(Math.max(0, run.countdown) * 5)} gold`
-    const refill = run.charges >= MAX_CHARGES ? 'full' : `next in ${Math.max(0, CHARGE_SECONDS - run.chargeClock).toFixed(0)}s`
-    hud.charges.textContent = `${run.charges}/${MAX_CHARGES} charges · ${refill} · mines ${run.mines.length}/${MAX_MINES}`
-    const mineBtn = root.querySelector<HTMLButtonElement>('[data-act="mine"]')!
-    const rushBtn = root.querySelector<HTMLButtonElement>('[data-act="overcharge"]')!
-    const novaBtn = root.querySelector<HTMLButtonElement>('[data-act="nova"]')!
-    mineBtn.disabled = run.charges < 1 || run.mines.length >= MAX_MINES
-    rushBtn.disabled = run.charges < 1 || run.time < run.rushReadyAt
-    novaBtn.disabled = run.charges < 1 || run.time < run.novaReadyAt
-    rushBtn.querySelector('span')!.textContent = run.time < run.rushReadyAt ? `Ready in ${Math.ceil(run.rushReadyAt - run.time)}s` : 'Faster fire, 8s'
-    novaBtn.querySelector('span')!.textContent = run.time < run.novaReadyAt ? `Ready in ${Math.ceil(run.novaReadyAt - run.time)}s` : 'Slow all, 3s'
-    mineBtn.querySelector('span')!.textContent = run.mines.length >= MAX_MINES ? 'Mine limit reached' : 'Plant on the path'
+    text(hud.wave, run.wave)
+    text(hud.lives, run.lives)
+    text(hud.gold, run.gold)
+    text(hud.score, run.score)
+    if (hud.banner.hidden !== (run.bannerLife <= 0)) hud.banner.hidden = run.bannerLife <= 0
+    text(hud.banner, run.banner)
+    const prep = run.phase === 'prep'
+    const active = livingEnemies(run)
+    const pending = run.spawnQueue.length - run.spawnIndex
+    const canCall = prep && run.towers.length > 0
+    if (hud.call.disabled === canCall) hud.call.disabled = !canCall
+    const label = run.wave % 10 === 0 ? 'Boss wave' : 'Wave'
+    text(hud.call.children[0], canCall ? `Call wave · +${Math.ceil(run.countdown * 5)} gold` : `${label} ${run.wave}`)
+    text(hud.call.children[1], prep ? `${label} in ${Math.ceil(run.countdown)}s` : `${active} on road · ${pending} incoming`)
+    const refill = run.charges >= MAX_CHARGES ? 'full' : `+1 in ${Math.ceil(CHARGE_SECONDS - run.chargeClock)}s`
+    text(hud.charges, `${run.charges}/${MAX_CHARGES} charges · ${refill}  •  Mines ${run.mines.length}/${MAX_MINES}`)
+    const rush = Math.ceil(run.overchargeUntil - run.time)
+    const nova = Math.ceil(run.novaReadyAt - run.time)
+    const slow = nova - NOVA_COOLDOWN + NOVA_SECONDS
+    for (const [button, power, boosted] of [
+      [hud.mine, 'mine', run.mineMode],
+      [hud.rush, 'overcharge', rush > 0],
+      [hud.nova, 'nova', slow > 0],
+    ] as const) {
+      const enabled = canUsePower(run, power)
+      if (button.disabled === enabled) button.disabled = !enabled
+      button.classList.toggle('active', boosted)
+    }
+    text(hud.rush.children[1], rush > 0 ? `Active · ${rush}s` : `+40% fire · ${RUSH_SECONDS}s`)
+    text(hud.nova.children[1], slow > 0 ? `Slowed · ${slow}s` : nova > 0 ? `Ready in ${nova}s` : `−60% speed · ${NOVA_SECONDS}s`)
+    text(hud.mine.children[1], run.mineMode ? 'Tap to cancel' : run.mines.length >= MAX_MINES ? 'Limit reached' : 'Trap the road')
     renderDock()
   }
 
   function renderDock(): void {
     const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
-    const key = [
-      run.gold,
-      selectedPad,
-      tower?.id ?? 0,
-      tower?.level ?? 0,
-      tower?.spec ?? '',
-      tower && tower.level >= 3 && !tower.spec ? 'pick' : '',
-      run.phase,
-      run.mineMode ? 'mine' : '',
-      run.charges,
-      run.wavesCleared,
-      run.phase === 'prep' ? Math.ceil(run.countdown) : livingEnemies(run),
-    ].join('|')
+    const nextCost = tower ? upgradeCost(tower.kind, tower.level) : 0
+    const key = [selectedPad, tower?.id, tower?.level, tower?.spec, tower?.priority,
+      run.mineMode, run.wavesCleared, tower ? run.gold >= nextCost : TOWER_ORDER.map(kind => run.gold >= TOWERS[kind].cost)].join('|')
     if (key === dockKey) return
     dockKey = key
+    hud.shop.hidden = Boolean(tower) || run.mineMode
+    if (run.mineMode) {
+      hud.inspect.innerHTML = `<p class="hint">Tap the road to plant a mine · 1 charge<br>Blasts nearby ground enemies. No cooldown.</p>`
+      return
+    }
     if (tower) {
       const stats = statsOf(tower)
       const def = TOWERS[tower.kind]
-      const nextCost = upgradeCost(tower.kind, tower.level)
-      const specName = tower.spec ? SPECS[tower.spec].name : 'No specialty yet'
+      const specName = tower.spec ? SPECS[tower.spec].name : tower.level === 3 ? 'Pick a specialty' : def.role
       let actions = ''
-      if (tower.level < 3) {
-        actions = `<button class="primary" data-act="upgrade" type="button" ${run.gold < nextCost ? 'disabled' : ''}>Upgrade · ${nextCost}</button>`
-      } else if (tower.level >= 3 && !tower.spec) {
+      if (tower.level >= 3 && !tower.spec) {
         actions = def.specs
           .map((id) => {
             const spec = SPECS[id]
             return `<button class="spec" data-act="spec" data-spec="${id}" type="button"><strong>${spec.name}</strong><span>${spec.blurb}</span></button>`
           })
           .join('')
-      } else if (tower.level < MAX_LEVEL) {
-        actions = `<button class="primary" data-act="upgrade" type="button" ${run.gold < nextCost ? 'disabled' : ''}>Upgrade · ${nextCost}</button>`
       } else {
-        actions = `<p class="muted">Max level</p>`
+        actions = `<button class="ghost" data-act="priority" type="button">Aim: ${tower.priority === 'strong' ? 'Strong' : 'First'}</button>
+          <button class="primary" data-act="upgrade" type="button" ${!nextCost || run.gold < nextCost ? 'disabled' : ''}>${tower.level === MAX_LEVEL ? 'Max level' : `Upgrade · ${nextCost}`}</button>`
       }
       hud.inspect.innerHTML = `
         <div class="inspect-head">
           <div>
-            <strong>${def.name} · Lv ${tower.level}</strong>
-            <span>${specName}</span>
+            <strong>${def.name} · Lv ${tower.level} <span>${specName}</span></strong>
+            <p class="stats">${stats.damage.toFixed(0)} dmg · ${stats.range.toFixed(0)} range · ${(1 / stats.cooldown).toFixed(1)} shots/s</p>
           </div>
-          <button class="ghost" data-act="sell" type="button">Sell</button>
+          <button class="ghost" data-act="sell" type="button">Sell +${Math.round(tower.spent * SELL_RATIO)}</button>
         </div>
-        <p class="stats">Dmg ${stats.damage.toFixed(0)} · Rng ${stats.range.toFixed(0)} · ${ (1 / stats.cooldown).toFixed(1)}/s</p>
         <div class="spec-row">${actions}</div>
       `
-    } else if (run.mineMode) {
-      hud.inspect.innerHTML = `<p class="hint">Tap the path to plant a mine. Up to ${MAX_MINES} at once. Each costs 1 charge.</p>`
-    } else if (selectedPad !== null) {
-      hud.inspect.innerHTML = `<p class="hint">Empty pad. Pick a tower below.</p>`
-    } else {
-      const waiting = run.phase === 'prep' ? `Next wave in ${Math.max(0, run.countdown).toFixed(1)}s` : `${livingEnemies(run)} on the path`
-      hud.inspect.innerHTML = `<p class="hint">${waiting}</p>`
+      return
     }
-
+    hud.inspect.innerHTML = `<p class="hint">${selectedPad === null ? 'Tap a + pad to build or a tower to upgrade' : 'Choose a tower'}</p>`
     hud.shop.innerHTML = TOWER_ORDER.map((kind) => {
       const def = TOWERS[kind]
       const unlocked = towerUnlocked(kind, run.wavesCleared)
       const afford = run.gold >= def.cost
       const locked = !unlocked
-      return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" ${locked || !afford || selectedPad === null || tower ? 'disabled' : ''}>
+      return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" title="${def.role}" ${locked || !afford || selectedPad === null ? 'disabled' : ''}>
         <i style="background:${def.color}"></i>
         <strong>${def.name}</strong>
-        <span>${locked ? `Wave ${TOWER_UNLOCK[kind]}` : def.cost}</span>
+        <span>${locked ? `Clear ${TOWER_UNLOCK[kind]}` : `${def.cost} gold`}</span>
       </button>`
     }).join('')
   }
@@ -300,14 +310,16 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       lastWave = run.wave
       lastShots = run.shots
     }
-    drawBoard(ctx, run, view, selectedPad, reducedMotion)
-    syncHud()
-    if (run.phase === 'over') finishRun()
+    if (!paused && !ended && hud.help.hidden) {
+      drawBoard(ctx, run, view, selectedPad, reducedMotion)
+      syncHud()
+      if (run.phase === 'over') finishRun()
+    }
     raf = requestAnimationFrame(frame)
   }
 
   function persist(): void {
-    if (discarded || run.phase === 'over' || run.time < 0.4) return
+    if (discarded || run.phase === 'over' || (!run.time && !run.towers.length)) return
     saveRun(snapshotRun(run))
   }
 
@@ -345,7 +357,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       return
     }
     let best: number | null = null
-    let bestD = 22
+    let bestD = Math.max(24, 22 / view.scale)
     for (const pad of PADS) {
       const d = Math.hypot(pad.x - board.x, pad.y - board.y)
       if (d < bestD) {
@@ -353,7 +365,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         best = pad.id
       }
     }
-    selectedPad = best
+    selectedPad = best === selectedPad ? null : best
     renderDock()
   }
 
@@ -391,6 +403,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (selectedPad === null) return
       if (placeTower(run, selectedPad, kind)) sfx('place')
       else sfx('deny')
+    } else if (act === 'priority') {
+      const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
+      if (tower) tower.priority = tower.priority === 'strong' ? 'first' : 'strong'
     } else if (act === 'upgrade') {
       const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
       if (tower && upgradeTower(run, tower.id)) sfx('upgrade')
@@ -418,6 +433,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     } else if (act === 'leave') {
       if (run.phase !== 'over' && run.time > 0.5) {
         paused = true
+        hud.pause.hidden = true
         hud.confirm.hidden = false
       } else onLeave()
     } else if (act === 'stay') {
@@ -429,10 +445,11 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       clearRun()
       onLeave()
     }
+    if (!destroyed) syncHud()
   }
 
   function onVis(): void {
-    if (document.hidden && run.phase !== 'over') {
+    if (document.hidden && !paused && hud.help.hidden && run.phase !== 'over') {
       paused = true
       hud.pause.hidden = false
       persist()
@@ -444,6 +461,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   }
 
   function onKey(ev: KeyboardEvent): void {
+    if (!hud.confirm.hidden || !hud.restart.hidden || !hud.help.hidden || ended) return
     if (ev.key === ' ' || ev.key === 'Escape') {
       ev.preventDefault()
       if (paused) {

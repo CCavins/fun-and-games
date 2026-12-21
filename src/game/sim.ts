@@ -6,7 +6,6 @@ import {
   MAX_MINES,
   NOVA_COOLDOWN,
   NOVA_SECONDS,
-  RUSH_COOLDOWN,
   RUSH_SECONDS,
   SELL_RATIO,
   START_GOLD,
@@ -45,6 +44,7 @@ export interface Enemy {
   flying: boolean
   slowUntil: number
   slowFactor: number
+  novaUntil?: number
   stunUntil: number
   burnUntil: number
   burnDps: number
@@ -59,6 +59,7 @@ export interface Tower {
   kind: TowerKind
   level: number
   spec: SpecId | null
+  priority?: 'first' | 'strong'
   cooldown: number
   spent: number
   angle: number
@@ -80,6 +81,7 @@ export interface Projectile {
   hunter: boolean
   siege: boolean
   burn: number
+  burnTime: number
   kind: TowerKind
   ttl: number
 }
@@ -146,7 +148,6 @@ export interface Run {
   charges: number
   chargeClock: number
   overchargeUntil: number
-  rushReadyAt: number
   novaReadyAt: number
   mines: Mine[]
   mineMode: boolean
@@ -184,7 +185,6 @@ export function createRun(): Run {
     charges: 1,
     chargeClock: 0,
     overchargeUntil: 0,
-    rushReadyAt: 0,
     novaReadyAt: 0,
     mines: [],
     mineMode: false,
@@ -257,27 +257,30 @@ export function sellTower(run: Run, towerId: number): boolean {
   return true
 }
 
-export function usePower(run: Run, power: PowerId): boolean {
+export function canUsePower(run: Run, power: PowerId): boolean {
   if (run.phase === 'over' || run.charges < 1) return false
+  if (power === 'mine') return run.mines.length < MAX_MINES
+  if (!run.enemies.some(e => e.alive)) return false
+  if (power === 'overcharge') return run.towers.length > 0 && run.time >= run.overchargeUntil
+  return run.time >= run.novaReadyAt
+}
+
+export function usePower(run: Run, power: PowerId): boolean {
+  if (!canUsePower(run, power)) return false
   if (power === 'mine') {
-    if (run.mines.length >= MAX_MINES) return false
     run.mineMode = !run.mineMode
     return true
   }
-  if (power === 'overcharge' && run.time < run.rushReadyAt) return false
-  if (power === 'nova' && run.time < run.novaReadyAt) return false
   run.charges -= 1
   run.mineMode = false
   if (power === 'overcharge') {
     run.overchargeUntil = run.time + RUSH_SECONDS
-    run.rushReadyAt = run.time + RUSH_COOLDOWN
     run.banner = 'Rush: towers fire faster'
     run.bannerLife = 1.2
   } else {
     for (const enemy of run.enemies) {
       if (!enemy.alive) continue
-      enemy.slowFactor = Math.min(enemy.slowFactor, 0.4)
-      enemy.slowUntil = Math.max(enemy.slowUntil, run.time + NOVA_SECONDS)
+      enemy.novaUntil = run.time + NOVA_SECONDS
     }
     run.novaReadyAt = run.time + NOVA_COOLDOWN
     run.banner = 'Nova: all enemies slowed'
@@ -430,9 +433,10 @@ function moveEnemies(run: Run, dt: number): void {
   for (const enemy of run.enemies) {
     if (!enemy.alive) continue
     enemy.hitFlash = Math.max(0, enemy.hitFlash - dt)
-    let factor = 1
+    if (run.time >= enemy.slowUntil) enemy.slowFactor = 1
+    let factor = enemy.slowFactor
     if (run.time < enemy.stunUntil) factor = 0
-    else if (run.time < enemy.slowUntil) factor = enemy.slowFactor
+    else if (run.time < (enemy.novaUntil ?? 0)) factor = Math.min(factor, 0.4)
     if (run.time < (enemy.burnUntil ?? 0)) {
       applyDamage(run, enemy, (enemy.burnDps ?? 0) * dt, 0, 0, true, true)
       if (!enemy.alive) continue
@@ -463,7 +467,7 @@ function triggerMines(run: Run): void {
       kept.push(mine)
       continue
     }
-    const damage = 34 + run.wave * 5
+    const damage = Math.max(34 + run.wave * 5, enemyHp('grunt', run.wave))
     for (const enemy of run.enemies) {
       if (!enemy.alive || enemy.flying) continue
       if (Math.abs(enemy.dist - mine.dist) > 42) continue
@@ -498,7 +502,7 @@ function fireTowers(run: Run, dt: number): void {
     const pad = padById(tower.padId)
     if (!pad) continue
     const stats = statsOf(tower)
-    const target = pickTarget(run, pad.x, pad.y, stats.range)
+    const target = pickTarget(run, pad.x, pad.y, stats.range, tower.priority)
     if (target) {
       const p = enemyPos(target)
       tower.angle = Math.atan2(p.y - pad.y, p.x - pad.x)
@@ -525,6 +529,7 @@ function fireTowers(run: Run, dt: number): void {
         hunter: tower.spec === 'hunter',
         siege: tower.spec === 'siege',
         burn: tower.kind === 'flame' ? stats.damage * (tower.spec === 'blaze' ? 0.7 : 0.4) : 0,
+        burnTime: tower.spec === 'blaze' ? 3.6 : 2.4,
         kind: tower.kind,
         ttl: 1.6,
       })
@@ -532,13 +537,15 @@ function fireTowers(run: Run, dt: number): void {
   }
 }
 
-function pickTarget(run: Run, x: number, y: number, range: number): Enemy | null {
+function pickTarget(run: Run, x: number, y: number, range: number, priority: Tower['priority']): Enemy | null {
   let best: Enemy | null = null
   for (const enemy of run.enemies) {
     if (!enemy.alive) continue
     const p = enemyPos(enemy)
     if (Math.hypot(p.x - x, p.y - y) > range) continue
-    if (!best || enemy.dist > best.dist) best = enemy
+    if (!best || (priority === 'strong' && enemy.hp !== best.hp
+      ? enemy.hp > best.hp
+      : enemy.dist > best.dist)) best = enemy
   }
   return best
 }
@@ -626,8 +633,8 @@ function impact(run: Run, shot: Projectile, target: Enemy): void {
       if (enemy.flying) dmg *= 0.5
       applyDamage(run, enemy, dmg, shot.armorPierce, shot.shatter, true)
       if (shot.burn > 0 && enemy.alive) {
-        enemy.burnDps = Math.max(enemy.burnDps ?? 0, shot.burn)
-        enemy.burnUntil = run.time + (shot.kind === 'flame' ? 2.4 : 1.6)
+        enemy.burnDps = Math.max(enemy.burnUntil > run.time ? enemy.burnDps : 0, shot.burn)
+        enemy.burnUntil = Math.max(enemy.burnUntil ?? 0, run.time + shot.burnTime)
       }
     }
     pushBurst(run, origin.x, origin.y, shot.kind === 'flame' ? '#ff8a4c' : '#ef7a4a', shot.splash)
@@ -656,11 +663,13 @@ function applyDamage(
   let damage = raw
   const armor = Math.max(0, enemy.armor - armorPierce)
   damage *= 1 - armor
-  if (shatter > 0 && run.time < enemy.slowUntil) damage *= 1 + shatter
+  if (shatter > 0 && isSlowed(enemy, run.time)) damage *= 1 + shatter
   else if (isShattered(run, enemy)) damage *= 1.28
   enemy.hp -= damage
-  enemy.hitFlash = 0.08
-  if (enemy.kind === 'boss') run.shake = Math.min(1, run.shake + 0.08)
+  if (!quiet) {
+    enemy.hitFlash = 0.08
+    if (enemy.kind === 'boss') run.shake = Math.min(1, run.shake + 0.08)
+  }
   if (!quiet && run.floats.length < 28) {
     const p = enemyPos(enemy)
     run.floats.push({
@@ -681,8 +690,12 @@ function applyDamage(
   }
 }
 
+export function isSlowed(enemy: Enemy, time: number): boolean {
+  return time < enemy.slowUntil || time < (enemy.novaUntil ?? 0)
+}
+
 function isShattered(run: Run, enemy: Enemy): boolean {
-  if (run.time >= enemy.slowUntil) return false
+  if (!isSlowed(enemy, run.time)) return false
   const p = enemyPos(enemy)
   for (const tower of run.towers) {
     if (tower.spec !== 'shatter') continue
@@ -750,11 +763,11 @@ export interface SavedRun {
   enemies: Enemy[]
   towers: Tower[]
   mines: Mine[]
+  projectiles?: Projectile[]
   nextId: number
   charges: number
   chargeClock: number
   overchargeUntil: number
-  rushReadyAt?: number
   novaReadyAt?: number
   calledEarly: boolean
 }
@@ -775,13 +788,13 @@ export function snapshotRun(run: Run): SavedRun {
     spawnIndex: run.spawnIndex,
     waveClock: run.waveClock,
     enemies: run.enemies.filter((e) => e.alive),
+    projectiles: run.projectiles,
     towers: run.towers,
     mines: run.mines,
     nextId: run.nextId,
     charges: run.charges,
     chargeClock: run.chargeClock,
     overchargeUntil: run.overchargeUntil,
-    rushReadyAt: run.rushReadyAt,
     novaReadyAt: run.novaReadyAt,
     calledEarly: run.calledEarly,
   }
@@ -803,13 +816,13 @@ export function restoreRun(saved: SavedRun): Run | null {
   run.spawnIndex = saved.spawnIndex
   run.waveClock = saved.waveClock
   run.enemies = saved.enemies ?? []
+  run.projectiles = saved.projectiles ?? []
   run.towers = saved.towers ?? []
   run.mines = saved.mines ?? []
   run.nextId = saved.nextId
   run.charges = saved.charges
   run.chargeClock = saved.chargeClock
   run.overchargeUntil = saved.overchargeUntil
-  run.rushReadyAt = saved.rushReadyAt ?? 0
   run.novaReadyAt = saved.novaReadyAt ?? 0
   run.calledEarly = saved.calledEarly
   run.banner = 'Run restored'
