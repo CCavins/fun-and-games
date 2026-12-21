@@ -1,10 +1,11 @@
 import './styles/main.css'
 import { currentRoute, go } from './router.ts'
 import { clearRun, hasSavedRun, loadBest } from './storage.ts'
-import { mountPlay, type PlayHandle } from './game/play.ts'
+import { mountPlay } from './game/play.ts'
+import { mountHop } from './hop/play.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-let play: PlayHandle | null = null
+let play: { destroy(): void } | null = null
 
 function renderLobby(): void {
   const best = loadBest()
@@ -90,6 +91,10 @@ function render(): void {
   document.body.classList.remove('route-in')
   void document.body.offsetWidth
   document.body.classList.add('route-in')
+  if (path === '/play/hop') {
+    play = mountHop(app)
+    return
+  }
   if (path === '/play/siege') {
     play = mountPlay(app, () => {
       go('/games/siege')
