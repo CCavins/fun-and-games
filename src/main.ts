@@ -17,20 +17,18 @@ function renderLobby(): void {
         </div>
         <div class="best-pill">Best ${best.score || '—'}</div>
       </header>
-      <a class="hero-card" href="#/games/siege">
-        <div class="hero-art" aria-hidden="true">
-          <span class="path-line"></span>
-          <span class="turret t1"></span>
-          <span class="turret t2"></span>
-          <span class="turret t3"></span>
-        </div>
+      <article class="hero-card">
+        <a class="hero-art" href="#/games/siege" aria-label="About Siege Run"></a>
         <div class="hero-copy">
           <p class="eyebrow">Endless defense</p>
           <h2>Siege Run</h2>
-          <p>Build on the pads, upgrade as the lane thickens, and chase a higher score. There is no last wave.</p>
-          <span class="play-link">${hasSavedRun() ? 'Continue' : 'Play'}</span>
+          <p>Guard the mountain pass. Build your towers, pick their targets and survive the next siege.</p>
+          <div class="launch">
+            <a class="primary" href="#/play/siege">${hasSavedRun() ? 'Continue run' : 'Play now'}</a>
+            <a class="back" href="#/games/siege">How to play</a>
+          </div>
         </div>
-      </a>
+      </article>
       <section class="shelf">
         <h3>More games</h3>
         <div class="soon-grid">
@@ -57,14 +55,16 @@ function renderDetail(): void {
   app.innerHTML = `
     <main class="shell detail">
       <a class="back" href="#/">All games</a>
+      <div class="hero-art"></div>
       <p class="eyebrow">Endless tower defense</p>
       <h1>Siege Run</h1>
       <p class="lede">Enemies pour down a fixed lane toward the keep. Start with Bolt, Cannon, and Frost, then unlock another tower every 10 cleared waves.</p>
       <ul class="rules">
         <li>Tap a pad, then a tower in the tray.</li>
-        <li>Tap a built tower to upgrade. Level 3 opens a specialty, and towers can reach level 30. Upgrades past level 8 cost much more.</li>
-        <li>Mine plants up to 6 traps on the path. Rush makes towers fire faster for 8 seconds. Nova slows every enemy for 3 seconds.</li>
-        <li>Each power spends a charge. Charges refill over time, up to 3. Rush and Nova also have a short cooldown.</li>
+        <li>Tap a tower to upgrade or switch its aim. First targets the enemy nearest the keep. Strong targets the most remaining health in range.</li>
+        <li>Choose a specialty at level 3. Upgrades cost more after level 8 and stop at 30.</li>
+        <li>Each power costs one shared charge. You get one every 11 seconds, up to three. Mine lets you plant up to six ground traps on the road, with no cooldown.</li>
+        <li>When enemies are on the road, Rush increases fire rate by 40% for 8 seconds. Nova slows current enemies by 60% for 3 seconds. Use Rush again after 8 seconds and Nova after 8 seconds.</li>
         <li>Between waves, tap the gold Call wave button to start early and earn bonus gold. A refresh keeps the current run. Start over abandons it, and your best score stays.</li>
         <li>A boss arrives every 10 waves. The run ends at zero lives.</li>
       </ul>

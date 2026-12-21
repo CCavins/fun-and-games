@@ -18,17 +18,22 @@ npm run build
 npm run preview
 ```
 
-`npm run balance` checks pad placement and runs a simple scripted defense so early waves stay clearable and later waves still demand upgrades.
+`npm test` (Node 22.18+ or newer) checks tower specialties, powers, save compatibility, pad placement and two scripted defenses. The focused build should unlock Lance after wave 40 and eventually fall.
 
 ## GitHub Pages
 
-The site is a static Vite build. Pushes to `main` run `.github/workflows/pages.yml` and publish `dist`.
+Pages publishes **Deploy from a branch → main → / (root)**. Edit the sources in `src/`, including `src/index.html`. Before committing a game update, regenerate the root release:
 
-In the repository settings, set Pages to **GitHub Actions**. The project URL is:
+```bash
+npm ci
+npm test
+npm run pages
+git add index.html site-assets
+```
 
-`https://ccavins.github.io/fun-and-games/`
+The `site-assets/` directory is generated; don't store hand-written files there. The verification workflow rebuilds and checks the committed release. GitHub's built-in Pages deployment publishes it when the change lands on `main`. This avoids serving TypeScript to browsers or racing two deployments.
 
-Asset paths are relative, so the game works from that project path.
+Play at [ccavins.github.io/fun-and-games/](https://ccavins.github.io/fun-and-games/). Asset paths are relative to support the project subdirectory.
 
 ## Adding a game
 

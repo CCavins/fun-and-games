@@ -25,7 +25,6 @@ export const MAX_CHARGES = 3
 export const CHARGE_SECONDS = 11
 export const MAX_MINES = 6
 export const RUSH_SECONDS = 8
-export const RUSH_COOLDOWN = 6
 export const NOVA_SECONDS = 3
 export const NOVA_COOLDOWN = 8
 
@@ -161,8 +160,8 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     role: 'Very long, light shots',
     cost: 95,
     range: 156,
-    damage: 7,
-    cooldown: 1.28,
+    damage: 9,
+    cooldown: 0.85,
     projectileSpeed: 520,
     splash: 0,
     slow: 0,
@@ -230,10 +229,10 @@ export function towerStats(kind: TowerKind, level: number, spec: SpecId | null):
   const late = Math.max(0, lv - 8)
   const stats: TowerStats = {
     range: def.range + (early - 1) * 6 + late * 2,
-    damage: def.damage * Math.pow(1.36, early - 1) * (1 + late * 0.08),
+    damage: def.damage * Math.pow(1.36, early - 1) * (1 + late * 0.14),
     cooldown: def.cooldown * Math.pow(0.93, early - 1) * Math.pow(0.985, late),
     projectileSpeed: def.projectileSpeed,
-    splash: def.splash + (lv - 1) * 3,
+    splash: def.splash ? def.splash + (lv - 1) * 3 : 0,
     slow: def.slow,
     slowTime: def.slowTime,
     chains: def.chains,
@@ -333,7 +332,8 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
 
 export function hpScale(wave: number): number {
   const w = Math.max(1, wave)
-  const curve = Math.pow(1.136, w - 1)
+  // Past the first few unlocks, upgrades are more expensive and add less DPS.
+  const curve = Math.pow(1.136, Math.min(w - 1, 24)) * Math.pow(1.082, Math.max(0, w - 25))
   const bossStep = 1 + Math.floor((w - 1) / 10) * 0.07
   return curve * bossStep
 }
@@ -348,7 +348,7 @@ export function goldScale(wave: number): number {
 
 export function enemyHp(kind: EnemyKind, wave: number): number {
   const base = ENEMIES[kind].hp
-  if (kind === 'boss') return Math.round(base * Math.pow(1.162, wave - 1))
+  if (kind === 'boss') return Math.round(base * Math.pow(1.162, Math.min(wave - 1, 24)) * Math.pow(1.1, Math.max(0, wave - 25)))
   return Math.round(base * hpScale(wave))
 }
 

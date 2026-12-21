@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "pages": "npm run build && node scripts/pages.mjs",
     "preview": "vite preview",
+    "test": "node --experimental-strip-types --test scripts/*.test.ts && npm run balance",
     "balance": "node --experimental-strip-types scripts/balance.ts"
   },
   "devDependencies": {
