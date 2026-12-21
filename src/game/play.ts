@@ -118,11 +118,12 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       </div>
       <div class="overlay" data-k="confirm" hidden>
         <div class="sheet">
-          <h2>Leave this run?</h2>
-          <p>This ends the current run. Your best score stays.</p>
-          <button class="primary" data-act="stay" type="button">Keep playing</button>
+          <h2>Back to games?</h2>
+          <p>Save this run on your device and pick it up later, or end the run and keep your best score.</p>
+          <button class="primary" data-act="save-exit" type="button">Save and exit</button>
+          <button class="ghost" data-act="stay" type="button">Keep playing</button>
           <button class="ghost" data-act="restart" type="button">Start over</button>
-          <button class="ghost" data-act="quit" type="button">Leave</button>
+          <button class="ghost" data-act="quit" type="button">End run and exit</button>
         </div>
       </div>
       <div class="overlay" data-k="restart" hidden>
@@ -457,11 +458,13 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       hud.restart.hidden = true
       hud.pause.hidden = false
     } else if (act === 'leave') {
-      if (run.phase !== 'over' && run.time > 0.5) {
+      if (run.phase !== 'over' && (run.time > 0 || run.towers.length || run.mines.length)) {
         paused = true
         hud.pause.hidden = true
         hud.confirm.hidden = false
       } else onLeave()
+    } else if (act === 'save-exit') {
+      onLeave()
     } else if (act === 'stay') {
       hud.confirm.hidden = true
       paused = false

@@ -13,7 +13,7 @@ function library() {
   return [
     {
       id: 'hop', name: 'Cloud Hop', category: 'Casual', symbol: 'cloud',
-      description: 'Time your jumps and bounce from cloud to cloud.',
+      description: 'Hop between clouds and collect stars.',
       best: hop.best, saved: Boolean(hop.saved),
       reset: () => saveClimb(startClimb()),
       rules: [
@@ -24,7 +24,7 @@ function library() {
     },
     {
       id: 'siege', name: 'Siege Run', category: 'Strategy', symbol: 'shield',
-      description: 'Build towers and defend your keep from endless waves.',
+      description: 'Defend your keep against endless waves.',
       best: siege.score, saved: hasSavedRun(), reset: clearRun,
       rules: [
         'Tap a + pad and pick a tower. The first wave waits for you to build. Call waves early to earn extra gold.',

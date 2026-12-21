@@ -24,6 +24,7 @@ export function mountHop(root: HTMLElement) {
         <span class="record">${icon('trophy')} <b></b></span>
       </div>
       <button class="sky" aria-label="Hop straight up. Tap when the cloud is above the bunny.">
+        <span class="glints" aria-hidden="true"></span>
         <span class="trail"></span>
         <span class="puff future"></span>
         <span class="puff base"></span>
@@ -34,8 +35,8 @@ export function mountHop(root: HTMLElement) {
         <span class="tip">Wait for the cloud to line up above you</span>
       </button>
       <div class="sr-only" role="status"></div>
-      <dialog class="hop-menu">
-        <h2></h2>
+      <dialog class="hop-menu" aria-labelledby="hop-title">
+        <h2 id="hop-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
@@ -61,6 +62,8 @@ export function mountHop(root: HTMLElement) {
   let frame = 0
 
   function score() {
+    // A new stretch of sky every ten hops, without interrupting the climb.
+    get('.hop').dataset.sky = ['day', 'sunset', 'twilight'][Math.floor(climb.hops / 10) % 3]
     get('.points').textContent = climb.score.toLocaleString()
     get('.record b').textContent = record.toLocaleString()
     get('.hearts').innerHTML = [1, 2, 3].map(i =>
@@ -131,6 +134,15 @@ export function mountHop(root: HTMLElement) {
     score()
     positionClouds()
     sfx(points ? perfect ? 'perfect' : 'land' : 'deny')
+    if (!reduce && points) {
+      const sparks = get('.glints')
+      sparks.getAnimations().forEach(animation => animation.cancel())
+      sparks.animate([
+        { scale: 0.4, opacity: 0 },
+        { scale: 1, opacity: 1, offset: 0.3 },
+        { scale: perfect ? 1.6 : 1.3, opacity: 0 },
+      ], 440)
+    }
     result.textContent = points ? `${perfect ? 'Perfect! ' : ''}+${points}` : 'Miss! −1 ♥'
     result.classList.toggle('miss', !points)
     result.getAnimations().forEach(animation => animation.cancel())
@@ -157,6 +169,13 @@ export function mountHop(root: HTMLElement) {
   function showMenu() {
     if (menu.open) return
     cancelAnimationFrame(frame)
+    if (flight) {
+      climb = flight.next
+      flight = null
+      sky.classList.remove('jumping')
+      score()
+      positionClouds()
+    }
     const over = !climb.hearts
     get('h2').textContent = !over ? 'Paused' : climb.score > previousBest ? 'New high score!' : 'Nice try!'
     get('.hop-menu p').textContent = `${climb.score} points · ${climb.hops} ${climb.hops === 1 ? 'hop' : 'hops'} · Best ${record}`
@@ -207,7 +226,10 @@ export function mountHop(root: HTMLElement) {
     if (event.code === 'Space' && event.target !== get('[data-pause]')) {
       event.preventDefault()
       hop()
-    } else if (event.key === 'Escape') showMenu()
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      showMenu()
+    }
   }
   function visibility() {
     if (document.hidden) showMenu()

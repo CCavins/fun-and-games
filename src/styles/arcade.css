@@ -80,7 +80,7 @@ body:not([data-route="/play/siege"]) {
   animation: float 3s ease-in-out infinite;
   filter: drop-shadow(0 6px 0 #5257a42e);
 }
-.scene .fluff { width: 32%; aspect-ratio: 240 / 88; top: 79%; left: 14%; background-image: url('../hop/cloud.svg'); }
+.scene .fluff { width: 30%; aspect-ratio: 240 / 88; top: 78%; left: 14%; background-image: url('../hop/cloud.svg'); }
 .scene .fluff:nth-child(2) { left: 67%; top: 62%; width: 24%; }
 .scene .star {
   background-image: url('../hop/star.svg');
@@ -94,7 +94,7 @@ body:not([data-route="/play/siege"]) {
 .siege-art .scene { background: #ed886e url('./keep.svg') center / cover; }
 .siege-art .character {
   background-image: url('./knight.svg');
-  left: 0;
+  left: 5%;
   width: 57%;
   height: 94%;
   bottom: -1%;
@@ -207,6 +207,8 @@ body:not([data-route="/play/siege"]) {
   .game-grid, .details { grid-template-columns: 1fr; }
   .game-card, .details, .score-list article { border-radius: 21px; }
   .game-card .cover { aspect-ratio: 2.24; }
+  .scene .fluff:first-child { top: 76%; }
+  .siege-art .character { left: 6%; height: 91%; }
   .summary { padding: 8px 18px 18px; }
   .arcade h2 { font-size: 26px; }
   .summary p { font-size: 15px; margin: 0; line-height: 1.35; }
