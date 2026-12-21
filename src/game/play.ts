@@ -196,12 +196,17 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     if (el.textContent !== String(value)) el.textContent = String(value)
   }
 
+  function awaitingBuild(): boolean {
+    return run.time === 0 && run.towers.length === 0
+  }
+
   function syncHud(): void {
     text(hud.wave, run.wave)
     text(hud.lives, run.lives)
     text(hud.gold, run.gold)
     text(hud.score, run.score)
-    if (hud.banner.hidden !== (run.bannerLife <= 0)) hud.banner.hidden = run.bannerLife <= 0
+    const hideBanner = awaitingBuild() || run.bannerLife <= 0
+    if (hud.banner.hidden !== hideBanner) hud.banner.hidden = hideBanner
     text(hud.banner, run.banner)
     const prep = run.phase === 'prep'
     const active = livingEnemies(run)
@@ -210,8 +215,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     if (hud.call.disabled === canCall) hud.call.disabled = !canCall
     const label = run.wave % 10 === 0 ? 'Boss wave' : 'Wave'
     text(hud.call.children[0], canCall ? `Call wave · +${Math.ceil(run.countdown * 5)} gold` : `${label} ${run.wave}`)
-    text(hud.call.children[1], prep ? `${label} in ${Math.ceil(run.countdown)}s` : `${active} on road · ${pending} incoming`)
-    const refill = run.charges >= MAX_CHARGES ? 'full' : `+1 in ${Math.ceil(CHARGE_SECONDS - run.chargeClock)}s`
+    text(hud.call.children[1], awaitingBuild() ? 'Build to start' : prep ? `${label} in ${Math.ceil(run.countdown)}s` : `${active} on road · ${pending} incoming`)
+    const refill = awaitingBuild() ? 'build to recharge' : run.charges >= MAX_CHARGES ? 'full' : `+1 in ${Math.ceil(CHARGE_SECONDS - run.chargeClock)}s`
     text(hud.charges, `${run.charges}/${MAX_CHARGES} charges · ${refill}  •  Mines ${run.mines.length}/${MAX_MINES}`)
     const rush = Math.ceil(run.overchargeUntil - run.time)
     const nova = Math.ceil(run.novaReadyAt - run.time)
@@ -303,7 +308,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     if (destroyed) return
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
-    if (!paused && run.phase !== 'over' && hud.help.hidden) {
+    if (!paused && !awaitingBuild() && run.phase !== 'over' && hud.help.hidden) {
       acc += dt * (run.phase === 'prep' ? 1 : speed)
       let steps = 0
       while (acc >= 1 / 60 && steps < 5) {
@@ -332,7 +337,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   }
 
   function persist(): void {
-    if (discarded || run.phase === 'over' || (!run.time && !run.towers.length)) return
+    if (discarded || run.phase === 'over' || (awaitingBuild() && !run.mines.length)) return
     saveRun(snapshotRun(run))
   }
 
@@ -343,6 +348,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     discarded = false
     selectedPad = null
     blueprint = null
+    acc = 0
     paused = false
     ended = false
     lastKills = 0
@@ -366,7 +372,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (placeMine(run, board.x, board.y)) sfx('place')
       else sfx('deny')
       dockKey = ''
-      renderDock()
+      syncHud()
       persist()
       return
     }
@@ -385,7 +391,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     }
     blueprint = null
     selectedPad = best === selectedPad ? null : best
-    renderDock()
+    syncHud()
   }
 
   function onClick(ev: Event): void {
