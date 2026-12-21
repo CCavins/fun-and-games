@@ -65,7 +65,7 @@ function card(game: Game): string {
       </div>
       <p>${game.description}</p>
       <div class="card-actions">
-        <span class="high-score">${icon('trophy')} Best <b>${game.best ? game.best.toLocaleString() : '—'}</b></span>
+        <span class="high-score">${icon('trophy')} Best <b>${game.best.toLocaleString()}</b></span>
         ${launch(game)}
       </div>
     </div>

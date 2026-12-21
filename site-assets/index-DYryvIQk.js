@@ -13,7 +13,7 @@
       </div>
       <p>${e.description}</p>
       <div class="card-actions">
-        <span class="high-score">${T(`trophy`)} Best <b>${e.best?e.best.toLocaleString():`—`}</b></span>
+        <span class="high-score">${T(`trophy`)} Best <b>${e.best.toLocaleString()}</b></span>
         ${k(e)}
       </div>
     </div>
