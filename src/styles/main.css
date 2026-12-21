@@ -10,7 +10,7 @@
   --card: #161c27;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
-  font-family: Figtree, "Segoe UI", sans-serif;
+  font-family: "Outfit Variable", "Segoe UI", sans-serif;
   background: var(--bg);
   color: var(--ink);
 }
@@ -29,13 +29,7 @@ body.route-in #app { animation: route-in 220ms ease; }
   to { opacity: 1; transform: none; }
 }
 
-.shell {
-  width: min(440px, 100%);
-  margin: 0 auto;
-  padding: calc(18px + var(--safe-t)) 16px calc(24px + var(--safe-b));
-}
-
-.top, .hud, .inspect-head, .best-row, .hud-actions, .hud-stats {
+.hud, .inspect-head, .hud-stats {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -51,91 +45,7 @@ body.route-in #app { animation: route-in 220ms ease; }
   font-weight: 750;
 }
 
-h1, h2, h3 { font-family: Fraunces, Georgia, serif; margin: 0; }
-h1 { font-size: 40px; line-height: 0.95; }
 h2 { font-size: 28px; }
-h3 { font-size: 18px; margin-bottom: 10px; }
-
-.best-pill, .back {
-  display: inline-flex;
-  align-items: center;
-  color: var(--ink);
-  text-decoration: none;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 8px 12px;
-  background: var(--card);
-}
-.detail .back { margin-bottom: 16px; }
-.detail .eyebrow { margin-top: 2px; }
-
-.hero-card {
-  display: block;
-  margin-top: 22px;
-  text-decoration: none;
-  color: inherit;
-  background: linear-gradient(180deg, #1c2433, #141a24);
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  overflow: hidden;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
-}
-
-.hero-art {
-  display: block;
-  position: relative;
-  aspect-ratio: 720 / 340;
-  overflow: hidden;
-  background: #241c39 url('./keep.svg') center / cover;
-}
-.detail .hero-art { border-radius: 20px; margin-bottom: 18px; }
-.hero-art::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 28%;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #f0c27a;
-  box-shadow: -52px -20px #ff7643, 96px 16px #ffaf59, 210px -12px #ff7643, 24px 38px #ffd688, -80px 40px #ffab52;
-  animation: sparks 5s ease-out infinite;
-}
-
-.hero-copy { padding: 20px; }
-.hero-copy h2 { font-size: 36px; }
-.hero-copy p:not(.eyebrow) { color: var(--muted); line-height: 1.45; margin: 6px 0 20px; }
-.launch { display: flex; gap: 12px; }
-.launch .back { border-radius: 14px; white-space: nowrap; }
-
-.shelf { margin-top: 26px; }
-.soon-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.soon {
-  min-height: 92px;
-  border-radius: 18px;
-  border: 1px dashed var(--line);
-  background: rgba(255, 255, 255, 0.02);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  color: var(--muted);
-}
-.soon strong { color: var(--ink); }
-
-.detail .lede, .rules { color: var(--muted); line-height: 1.5; }
-.rules { padding-left: 18px; }
-.best-row { margin: 18px 0; }
-.best-row div {
-  flex: 1;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 12px;
-}
-.best-row span { display: block; color: var(--muted); font-size: 12px; }
-.best-row strong { font-size: 24px; }
-
 .primary, .ghost, .icon-btn, .call-btn, .tower-btn, .spec {
   border: 0;
   border-radius: 14px;
@@ -146,8 +56,6 @@ h3 { font-size: 18px; margin-bottom: 10px; }
   font-weight: 750;
   padding: 12px 14px;
 }
-.primary.wide, a.primary, .ghost.wide { display: block; width: 100%; text-align: center; text-decoration: none; }
-.detail .ghost.wide { margin-top: 10px; }
 .primary:disabled, .spec:disabled, .tower-btn:disabled { opacity: 0.45; }
 .ghost {
   background: transparent;
@@ -189,7 +97,6 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 .hud-stats strong { font-size: 14px; }
 .hud-stats [data-k="lives"] { color: #93e8bc; }
 .hud-stats [data-k="gold"] { color: var(--accent-2); }
-.hud-actions { gap: 4px; }
 .icon-btn {
   min-width: 44px;
   min-height: 44px;
@@ -354,11 +261,6 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 }
 .sheet p { margin: 0; color: var(--muted); line-height: 1.45; }
 
-@keyframes sparks {
-  from { transform: translate(0, 24px); }
-  50% { opacity: 0.95; }
-  to { transform: translate(40px, -125px); opacity: 0; }
-}
 @keyframes pop {
   from { transform: translateY(6px) scale(0.98); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -369,7 +271,7 @@ h3 { font-size: 18px; margin-bottom: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hero-art::after, .banner, .sheet, body.route-in #app { animation: none; transition: none; }
+  .banner, .sheet, body.route-in #app { animation: none; transition: none; }
 }
 
 @media (min-width: 720px) {

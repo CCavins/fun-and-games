@@ -14,5 +14,8 @@
   "devDependencies": {
     "typescript": "~7.0.2",
     "vite": "^8.4.3"
+  },
+  "dependencies": {
+    "@fontsource-variable/outfit": "^5.3.1"
   }
 }

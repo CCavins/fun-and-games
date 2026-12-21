@@ -342,7 +342,7 @@ function drawTower(ctx: CanvasRenderingContext2D, tower: Run['towers'][number], 
   roundRect(ctx, pad.x - 10, pad.y + 10, 20, 14, 5)
   ctx.fill()
   ctx.fillStyle = '#fff6e8'
-  ctx.font = '700 11px Figtree, sans-serif'
+  ctx.font = '700 11px "Outfit Variable", sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText(String(tower.level), pad.x, pad.y + 22)
 }
@@ -485,7 +485,7 @@ function drawBurst(ctx: CanvasRenderingContext2D, burst: Run['bursts'][number]):
 function drawFloat(ctx: CanvasRenderingContext2D, text: Run['floats'][number]): void {
   ctx.globalAlpha = Math.max(0, text.life / 0.55)
   ctx.fillStyle = text.color
-  ctx.font = '700 11px Figtree, sans-serif'
+  ctx.font = '700 11px "Outfit Variable", sans-serif'
   ctx.textAlign = 'center'
   ctx.fillText(text.text, text.x, text.y)
   ctx.globalAlpha = 1

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 450 408" stroke="#29203d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="steel" x1=".1" y1=".8" x2="1" y2=".3">
+      <stop stop-color="#555081"/><stop offset=".34" stop-color="#9699ce"/><stop offset=".58" stop-color="#bfc6e2"/><stop offset="1" stop-color="#fff7dd"/>
+    </linearGradient>
+    <linearGradient id="silk" x1="0" y1="0" x2=".8" y2=".7">
+      <stop stop-color="#ff8042"/><stop offset=".42" stop-color="#ff4734"/><stop offset="1" stop-color="#9b1645"/>
+    </linearGradient>
+    <linearGradient id="brass" x1=".1" x2=".8" y2=".7">
+      <stop stop-color="#fff2a2"/><stop offset=".5" stop-color="#ffbd36"/><stop offset="1" stop-color="#df6424"/>
+    </linearGradient>
+    <path id="gem" d="m0-20 13 20-13 20-13-20Z"/>
+  </defs>
+  <!-- Windswept cape and plume -->
+  <path fill="url(#silk)" d="M211 236C111 237 125 311 5 303q22 24 72 23-29 22-68 14 69 61 177-7Z"/>
+  <path fill="#811744" stroke="none" d="M177 275q-39 74-148 74 83 31 151-21Z"/>
+  <path fill="url(#silk)" d="M225 103C207 55 128 109 90 67q25 7 44-8-32 8-79-7 24 0 58-27c49-36 134-30 137 68Z"/>
+  <path fill="#ff9255" stroke="none" d="M220 31Q178-10 111 40q58-26 109-9Z"/>
+  <path fill="none" stroke="#a62443" d="M145 62q53-23 79 7"/>
+  <path fill="url(#brass)" d="m211 104-6-35q22-14 51-3l5 38Z"/>
+  <!-- Boots and cuirass -->
+  <path fill="#443555" d="m174 322 14 42 38 2 16-25 12 30 51-4-5-52Z"/>
+  <path fill="url(#steel)" d="m186 347-16 19q-12 14 7 19l49-1 2-33zm72 4-4 34h67q13-19-21-36Z"/>
+  <path fill="#534971" d="m170 380 55-6v12h-51zm85-6 66 2v10h-67Z"/>
+  <path fill="url(#steel)" d="m197 244-36 92 53 11 29-18 25 17 44-13-20-98Z"/>
+  <path fill="#67618b" d="M195 275q57 41 105 5l4 20q-53 23-126-4Z"/>
+  <rect x="247" y="294" width="28" height="22" rx="6" fill="url(#brass)"/>
+  <!-- Raised sword -->
+  <g transform="translate(321 263) rotate(34)">
+    <rect x="-8" y="-15" width="16" height="79" fill="#74496a"/>
+    <circle cy="61" r="12" fill="url(#brass)"/>
+    <path fill="#fff9d2" d="m-20-3 3-128 17-44 18 44L20-3Z"/>
+    <path fill="#a0afdf" stroke="none" d="m0-166 13 38 3 122H0Z"/>
+    <path fill="#fff" stroke="none" d="m-15-101 29-29v20l-29 29Z"/>
+    <path fill="url(#brass)" d="m-45-17 25 10h38l27-10 1 15-27 13h-38L-46-2Z"/>
+    <use href="#gem" fill="#ff6842" transform="scale(.75)"/>
+    <rect x="-21" y="17" width="42" height="30" rx="10" fill="url(#steel)"/>
+    <path d="M-6 19v19m13-19v19" fill="none" stroke-width="4"/>
+  </g>
+  <path fill="url(#silk)" d="M162 206q-25 38 12 55 59 27 123-4l9-39Z"/>
+  <!-- Helmet -->
+  <path fill="url(#steel)" d="M137 209Q101 85 226 80c77-6 112 55 91 140l-51 26-80-1Z"/>
+  <path fill="#6b6899" stroke="none" d="M151 129q-4 68 59 93l-38 6-33-25q-13-49 12-74Z"/>
+  <path fill="none" stroke="#f7f6fe" stroke-width="8" d="M174 113q18-18 46-20"/>
+  <path fill="#241d36" d="M193 155q80 20 132-12l-8 62q-42 38-115 1Z"/>
+  <path fill="#ffd056" stroke="none" d="m229 177 35 10-4 9q-29 2-31-19Zm77-6-19 13 1 9q17 0 18-22Z"/>
+  <path fill="url(#steel)" d="M192 172q61 50 89 39l40-31-1 38-42 40-66-18Z"/>
+  <path fill="#706b9d" stroke="none" d="m282 214 33-26 1 28-35 34Z"/>
+  <path fill="none" d="m226 213 4 13m12-8 4 13m13-8 3 13m32-18-2 10m14-19-2 9"/>
+  <path fill="url(#brass)" d="m187 143 90 11 54-21-1 19-53 19-90-14Z"/>
+  <path fill="url(#brass)" d="M227 81q38 1 41 41l1 32 19-6-4-34q-6-31-38-36Z"/>
+  <circle cx="181" cy="163" r="23" fill="url(#steel)"/>
+  <circle cx="181" cy="163" r="10" fill="url(#brass)" stroke-width="4"/>
+  <!-- Shield -->
+  <path fill="url(#brass)" d="m169 220 62 29-6 64q-9 35-72 57-44-37-45-74l7-60Z"/>
+  <path fill="#555592" d="m168 237 47 21-5 48q-8 29-54 46-32-30-32-54l5-51Z"/>
+  <path fill="#393067" stroke="none" d="m168 241 43 19-4 44q-8 29-50 44Z"/>
+  <path fill="#ffce55" stroke="none" d="m168 255 6 25 21 13-24 5-12 30-5-32-20-11 22-5Z"/>
+</svg>

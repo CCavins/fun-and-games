@@ -33,12 +33,18 @@ function tone(freq: number, dur: number, type: OscillatorType, gain: number): vo
   osc.stop(ac.currentTime + dur)
 }
 
-export function sfx(kind: 'place' | 'upgrade' | 'shot' | 'kill' | 'leak' | 'wave' | 'deny'): void {
+export function sfx(kind: 'place' | 'upgrade' | 'shot' | 'kill' | 'leak' | 'wave' | 'deny' | 'hop' | 'land' | 'perfect'): void {
   if (kind === 'place') tone(420, 0.08, 'triangle', 0.04)
   else if (kind === 'upgrade') tone(620, 0.1, 'triangle', 0.045)
   else if (kind === 'shot') tone(280, 0.04, 'square', 0.015)
   else if (kind === 'kill') tone(180, 0.07, 'sawtooth', 0.02)
   else if (kind === 'leak') tone(110, 0.16, 'sawtooth', 0.05)
   else if (kind === 'wave') tone(520, 0.14, 'sine', 0.04)
+  else if (kind === 'hop') tone(392, 0.14, 'sine', 0.09)
+  else if (kind === 'land') tone(587, 0.22, 'sine', 0.08)
+  else if (kind === 'perfect') {
+    tone(784, 0.28, 'sine', 0.06)
+    tone(1175, 0.18, 'sine', 0.04)
+  }
   else tone(140, 0.08, 'square', 0.03)
 }
