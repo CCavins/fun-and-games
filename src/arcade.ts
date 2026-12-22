@@ -8,6 +8,9 @@ import { loadMerge, saveMerge } from './merge/storage.ts'
 import { fruitName } from './merge/game.ts'
 import { fruitArt } from './merge/fruits.ts'
 import { clearBounce, loadBounce } from './bounce/storage.ts'
+import { clearStack, loadStack } from './stack/storage.ts'
+import { clearMatch, loadMatch } from './match/storage.ts'
+import { clearSnake, loadSnake } from './snake/storage.ts'
 import { icon } from './icons.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
 import logo from './favicon.svg?no-inline'
@@ -16,6 +19,9 @@ function library() {
   const hop = loadClimb()
   const merge = loadMerge()
   const bounce = loadBounce()
+  const stack = loadStack()
+  const match = loadMatch()
+  const snake = loadSnake()
   const siege = loadBest()
   return [
     {
@@ -54,6 +60,42 @@ function library() {
       ],
     },
     {
+      id: 'stack', name: 'Moon Stack', category: 'Casual', symbol: 'moon' as const,
+      description: 'Drop moon blocks and build a tall tower.',
+      best: stack.best, saved: Boolean(stack.saved),
+      note: stack.height ? `Best height ${stack.height}` : '',
+      reset: clearStack,
+      rules: [
+        'Tap the sky, or press Space, to drop the moving block onto the tower.',
+        'Any part that hangs past the block below is sliced away, so the next block is narrower. A lined-up drop keeps the full width and earns bonus points.',
+        'The run saves as you climb. It ends when a drop misses the tower. Your best score and best height stay after you start over.',
+      ],
+    },
+    {
+      id: 'match', name: 'Lantern Match', category: 'Memory', symbol: 'lantern' as const,
+      description: 'Flip lanterns and find every matching pair.',
+      best: match.best, saved: Boolean(match.saved),
+      note: match.round ? `Best round ${match.round}` : '',
+      reset: clearMatch,
+      rules: [
+        'Tap two lanterns to flip them. A matching pair stays lit and scores points. A miss turns both lanterns back over.',
+        'Each round has a move limit. Clear the board to reach a larger round with more pairs.',
+        'The board saves between visits. The run ends when the moves run out. Your best score and best round stay.',
+      ],
+    },
+    {
+      id: 'snake', name: 'Garden Snake', category: 'Arcade', symbol: 'snake' as const,
+      description: 'Steer through the garden and eat every berry.',
+      best: snake.best, saved: Boolean(snake.saved),
+      note: snake.length ? `Best length ${snake.length}` : '',
+      reset: clearSnake,
+      rules: [
+        'Swipe on the garden, tap an arrow, or use the arrow keys to steer. The snake starts when you choose a direction.',
+        'Each berry grows the snake and adds points. Later berries are worth more, and the snake speeds up as it grows.',
+        'The run ends if the snake hits a wall or its own tail. Progress saves on this device, and your best score stays.',
+      ],
+    },
+    {
       id: 'siege', name: 'Siege Run', category: 'Strategy', symbol: 'shield' as const,
       description: 'Defend your keep against endless waves.',
       best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
@@ -75,6 +117,9 @@ function cover(game: Game): string {
   const decor = game.id === 'hop' ? '<i class="fluff"></i><i class="fluff"></i><i class="star"></i><i class="star"></i><i class="star"></i>'
     : game.id === 'merge' ? `<i class="fruit one">${fruitArt(4)}</i><i class="fruit two">${fruitArt(8)}</i><i class="fruit three">${fruitArt(32)}</i><i class="fruit four">${fruitArt(128)}</i>`
     : game.id === 'bounce' ? '<i class="brick"></i><i class="brick"></i><i class="brick"></i><i class="brick"></i><i class="paddle"></i>'
+    : game.id === 'stack' ? '<i class="slab"></i><i class="slab"></i><i class="slab"></i><i class="slab"></i>'
+    : game.id === 'match' ? '<i class="card"></i><i class="card"></i><i class="card"></i><i class="card"></i>'
+    : game.id === 'snake' ? '<i class="berry"></i><i class="coil"></i><i class="coil"></i><i class="coil"></i>'
     : ''
   return `<div class="cover ${game.id}-art" aria-hidden="true">
     <div class="scene">

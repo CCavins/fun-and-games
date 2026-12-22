@@ -33,7 +33,7 @@ function tone(freq: number, dur: number, type: OscillatorType, gain: number): vo
   osc.stop(ac.currentTime + dur)
 }
 
-export function sfx(kind: 'place' | 'upgrade' | 'shot' | 'kill' | 'leak' | 'wave' | 'deny' | 'hop' | 'land' | 'perfect' | 'slide' | 'merge' | 'bounce' | 'brick'): void {
+export function sfx(kind: 'place' | 'upgrade' | 'shot' | 'kill' | 'leak' | 'wave' | 'deny' | 'hop' | 'land' | 'perfect' | 'slide' | 'merge' | 'bounce' | 'brick' | 'drop' | 'flip' | 'eat'): void {
   if (kind === 'place') tone(420, 0.08, 'triangle', 0.04)
   else if (kind === 'upgrade') tone(620, 0.1, 'triangle', 0.045)
   else if (kind === 'shot') tone(280, 0.04, 'square', 0.015)
@@ -53,5 +53,8 @@ export function sfx(kind: 'place' | 'upgrade' | 'shot' | 'kill' | 'leak' | 'wave
   }
   else if (kind === 'bounce') tone(460, 0.05, 'triangle', 0.03)
   else if (kind === 'brick') tone(640, 0.07, 'square', 0.025)
+  else if (kind === 'drop') tone(240, 0.08, 'triangle', 0.04)
+  else if (kind === 'flip') tone(510, 0.06, 'sine', 0.035)
+  else if (kind === 'eat') tone(700, 0.09, 'sine', 0.045)
   else tone(140, 0.08, 'square', 0.03)
 }

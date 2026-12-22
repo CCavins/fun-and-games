@@ -13,6 +13,9 @@ const paths = {
   shield: '<path d="M12 2 3.5 5v6c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5zM12 7v9"/>',
   berry: '<circle cx="9" cy="14" r="5"/><circle cx="16" cy="13" r="5"/><path d="M12 8c1-3 4-4 6-3"/>',
   brick: '<rect x="3" y="5" width="8" height="6" rx="1.5"/><rect x="13" y="5" width="8" height="6" rx="1.5"/><rect x="8" y="13" width="8" height="6" rx="1.5"/>',
+  moon: '<path d="M15 4.5A8 8 0 1 0 19 18 7 7 0 1 1 15 4.5Z"/>',
+  lantern: '<path d="M9 4h6M12 4v2M8 8h8l1 9H7L8 8Z"/><path d="M9 17h6v3H9z"/>',
+  snake: '<path d="M4 16c3-7 7-6 8-2 1 3 4 4 6 1"/><circle cx="18.5" cy="8" r="2.2"/>',
 }
 
 export function icon(name: keyof typeof paths): string {

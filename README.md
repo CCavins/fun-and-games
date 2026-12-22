@@ -1,10 +1,13 @@
 # Fun & Games
 
-A portrait-first arcade with four games. Select artwork or **Play** to start, use the info button for instructions, or choose **Surprise me**. **My scores** tracks personal bests. Each game saves its own progress on this device, including across a refresh.
+A portrait-first arcade with seven games. Select artwork or **Play** to start, use the info button for instructions, or choose **Surprise me**. **My scores** tracks personal bests. Each game saves its own progress on this device, including across a refresh.
 
 - **Cloud Hop** (`#/play/hop`): tap anywhere in the sky or press Space when the cloud lines up. Land in the center for bonus points and catch a star every fifth hop. There’s no timer. The run ends after three misses.
 - **Berry Merge** (`#/play/merge`): swipe or use the arrow keys to slide fruit. Matching fruit merge and raise your score. The run ends when the board is full and nothing can merge.
 - **Brick Bounce** (`#/play/bounce`): drag the paddle and launch the ball to clear each wall of bricks. You have three lives. Later levels add rows and speed.
+- **Moon Stack** (`#/play/stack`): tap or press Space to drop the moving block. Lined-up drops keep the full width. The run ends when a block misses the tower.
+- **Lantern Match** (`#/play/match`): flip two lanterns at a time and find every pair before the moves run out. Clearing a board opens a larger round.
+- **Garden Snake** (`#/play/snake`): swipe, tap an arrow, or use the arrow keys to eat berries. The run ends if the snake hits a wall or its tail.
 - **Siege Run** (`#/play/siege`): build towers, choose upgrades and defend the keep against endless waves. The run ends when the keep falls.
 
 ## Play locally
@@ -23,7 +26,7 @@ npm run build
 npm run preview
 ```
 
-`npm test` (Node 22.18+ or newer) checks Cloud Hop landing windows, Berry Merge slides and saves, Brick Bounce collisions and saves, plus Siege Run tower specialties, powers, save compatibility, pad placement and two scripted defenses. The focused build should unlock Lance after wave 40 and eventually fall.
+`npm test` (Node 22.18+ or newer) checks Cloud Hop landing windows, Berry Merge slides and saves, Brick Bounce collisions and saves, Moon Stack drops, Lantern Match pairs, Garden Snake movement, plus Siege Run tower specialties, powers, save compatibility, pad placement and two scripted defenses. The focused build should unlock Lance after wave 40 and eventually fall.
 
 ## GitHub Pages
 
@@ -42,4 +45,4 @@ Play at [ccavins.github.io/fun-and-games/](https://ccavins.github.io/fun-and-gam
 
 ## Adding a game
 
-Add a game entry to `library()` in `src/arcade.ts`, a cover style in `src/styles/arcade.css` and a play route in `src/main.ts`. Return a `destroy()` handler from the game to release its listeners and animation loop when switching routes. Cloud Hop lives under `src/hop/`, Berry Merge under `src/merge/`, Brick Bounce under `src/bounce/` and Siege Run under `src/game/`.
+Add a game entry to `library()` in `src/arcade.ts`, a cover style in `src/styles/arcade.css` and a play route in `src/main.ts`. Return a `destroy()` handler from the game to release its listeners and animation loop when switching routes. Cloud Hop lives under `src/hop/`, Berry Merge under `src/merge/`, Brick Bounce under `src/bounce/`, Moon Stack under `src/stack/`, Lantern Match under `src/match/`, Garden Snake under `src/snake/` and Siege Run under `src/game/`.
