@@ -1,7 +1,7 @@
 import { icon } from '../icons.ts'
 import { isMuted, setMuted, sfx } from '../game/audio.ts'
 import { loadMuted, saveMuted } from '../storage.ts'
-import { COLS, pop, startRun } from './game.ts'
+import { COLS, group, pop, startRun } from './game.ts'
 import { loadPop, savePop } from './storage.ts'
 import './play.css'
 
@@ -13,6 +13,8 @@ export function mountPop(root: HTMLElement) {
   let run = loaded.saved ?? startRun()
   let record = loaded.best
   let previousBest = loaded.best
+  let busy = false
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   setMuted(loadMuted())
 
   root.innerHTML = `
@@ -47,7 +49,7 @@ export function mountPop(root: HTMLElement) {
   const board = get('.pop-board')
   const menu = root.querySelector('dialog')!
 
-  function paint() {
+  function paint(drops = false) {
     get('[data-score]').textContent = run.score.toLocaleString()
     get('[data-best]').textContent = record.toLocaleString()
     get('[data-pops]').textContent = String(run.pops)
@@ -55,7 +57,7 @@ export function mountPop(root: HTMLElement) {
     board.innerHTML = run.cells.map((color, index) => {
       const row = Math.floor(index / COLS) + 1
       const col = (index % COLS) + 1
-      return `<button class="pad" data-cell="${index}" style="--tone:${TONES[color]}" aria-label="${NAMES[color]} pad, row ${row}, column ${col}"></button>`
+      return `<button class="pad${drops ? ' drop' : ''}" data-cell="${index}" style="--tone:${TONES[color]}" aria-label="${NAMES[color]} pad, row ${row}, column ${col}"></button>`
     }).join('')
   }
 
@@ -65,19 +67,38 @@ export function mountPop(root: HTMLElement) {
   }
 
   function choose(index: number) {
-    if (menu.open || run.over) return
-    const result = pop(run, index)
-    if (!result.removed) {
+    if (menu.open || run.over || busy) return
+    const found = group(run.cells, index)
+    if (found.length < 3) {
       sfx('deny')
       get('.hint').textContent = 'That group is too small. Tap three or more matching pads.'
       return
     }
-    run = result.run
-    sfx(result.removed >= 6 ? 'perfect' : 'merge')
-    persist()
-    get('[role=status]').textContent = `Popped ${result.removed} for ${result.gained}. Score ${run.score}.`
-    get('.hint').textContent = run.over ? 'No groups of three left.' : 'Tap a group of three or more matching pads.'
-    if (run.over) showMenu()
+    busy = true
+    for (const cell of found) board.querySelector(`[data-cell="${cell}"]`)?.classList.add('chosen')
+    const finishPop = () => {
+      const result = pop(run, index)
+      run = result.run
+      sfx(result.removed >= 6 ? 'perfect' : 'merge')
+      record = savePop(run).best
+      paint(!reduce)
+      const floater = document.createElement('div')
+      floater.className = 'pop-float'
+      floater.textContent = `+${result.gained}`
+      get('.pond').append(floater)
+      window.setTimeout(() => floater.remove(), 620)
+      get('[role=status]').textContent = `Popped ${result.removed} for ${result.gained}. Score ${run.score}.`
+      get('.hint').textContent = run.over ? 'No groups of three left.' : 'Tap a group of three or more matching pads.'
+      busy = false
+      if (run.over) showMenu()
+    }
+    if (reduce) finishPop()
+    else {
+      window.setTimeout(() => {
+        for (const cell of found) board.querySelector(`[data-cell="${cell}"]`)?.classList.add('popping')
+        window.setTimeout(finishPop, 180)
+      }, 120)
+    }
   }
 
   function soundLabel() {

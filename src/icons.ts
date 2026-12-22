@@ -19,6 +19,9 @@ const paths = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   pond: '<circle cx="8" cy="14" r="3.2"/><circle cx="15.5" cy="12" r="4"/><circle cx="12" cy="17.5" r="2.6"/>',
   chime: '<path d="M8 4h8l-1 8H9L8 4Z"/><path d="M12 12v5"/><circle cx="12" cy="19" r="1.6"/>',
+  basket: '<path d="M4 10h16l-2 9H6L4 10Z"/><path d="M8 10c0-4 8-4 8 0"/>',
+  tiles: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+  lane: '<path d="M8 3v18M16 3v18"/><path d="M12 8v3M12 14v3"/>',
 }
 
 export function icon(name: keyof typeof paths): string {

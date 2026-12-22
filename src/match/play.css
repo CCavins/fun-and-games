@@ -27,24 +27,27 @@
 .match-stats strong { font-size: clamp(28px, 5dvh, 46px); font-weight: 900; }
 .match-stats span { display: flex; align-items: center; gap: 6px; }
 .match-stats .glyph { color: #9d6100; fill: #ffcf3c; }
-.lanterns { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px; min-height: 0; }
+.lanterns { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; }
 .match-board {
-  width: min(100%, 420px);
+  width: min(100%, 420px, calc((100dvh - 190px) * var(--cols) / var(--rows)));
+  max-height: calc(100dvh - 190px);
   margin: auto;
   display: grid;
   grid-template-columns: repeat(var(--cols), 1fr);
+  grid-template-rows: repeat(var(--rows), 1fr);
   gap: 8px;
 }
 .lantern {
-  aspect-ratio: 1;
+  aspect-ratio: auto;
   border: 0;
   border-radius: 16px;
   background: #5b4ad6;
   box-shadow: 0 4px 0 #3d3199;
   display: grid;
   place-items: center;
-  padding: 8px;
-  min-height: 44px;
+  padding: 6px;
+  min-height: 0;
+  min-width: 0;
 }
 .lantern span {
   width: 42%;
