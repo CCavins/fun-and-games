@@ -25,6 +25,8 @@
 .stack-stats { margin: 6px 4px 8px; font-size: 16px; }
 .stack-stats strong { font-size: clamp(26px, 4.5dvh, 42px); }
 .stack-stats span { display: flex; align-items: center; gap: 6px; }
+.stack-meta { flex-direction: column; align-items: end; gap: 0; line-height: 1.15; }
+.stack-meta small { font-size: 12px; font-weight: 700; color: #d9d2ff; }
 .stack-stats .glyph { color: #f0c27a; fill: #ffe08a; }
 .stack canvas {
   width: min(100%, 420px);

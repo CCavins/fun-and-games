@@ -6,6 +6,7 @@ import { loadPop, savePop } from './storage.ts'
 import './play.css'
 
 const TONES = ['', '#ff6d8a', '#6ec8ff', '#ffe066', '#7ddea2']
+const NAMES = ['', 'Rose', 'Sky', 'Sun', 'Leaf']
 
 export function mountPop(root: HTMLElement) {
   const loaded = loadPop()
@@ -51,8 +52,11 @@ export function mountPop(root: HTMLElement) {
     get('[data-best]').textContent = record.toLocaleString()
     get('[data-pops]').textContent = String(run.pops)
     board.style.setProperty('--cols', String(COLS))
-    board.innerHTML = run.cells.map((color, index) =>
-      `<button class="pad" data-cell="${index}" style="--tone:${TONES[color]}" aria-label="Pad"></button>`).join('')
+    board.innerHTML = run.cells.map((color, index) => {
+      const row = Math.floor(index / COLS) + 1
+      const col = (index % COLS) + 1
+      return `<button class="pad" data-cell="${index}" style="--tone:${TONES[color]}" aria-label="${NAMES[color]} pad, row ${row}, column ${col}"></button>`
+    }).join('')
   }
 
   function persist() {
@@ -65,6 +69,7 @@ export function mountPop(root: HTMLElement) {
     const result = pop(run, index)
     if (!result.removed) {
       sfx('deny')
+      get('.hint').textContent = 'That group is too small. Tap three or more matching pads.'
       return
     }
     run = result.run
