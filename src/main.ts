@@ -4,6 +4,8 @@ import { renderArcade } from './arcade.ts'
 import { currentRoute, go } from './router.ts'
 import { mountPlay } from './game/play.ts'
 import { mountHop } from './hop/play.ts'
+import { mountMerge } from './merge/play.ts'
+import { mountBounce } from './bounce/play.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 let play: { destroy(): void } | null = null
@@ -25,6 +27,16 @@ function render(): void {
   if (path === '/play/siege') {
     document.title = 'Siege Run · Fun & Games'
     play = mountPlay(app, () => go('/'))
+    return
+  }
+  if (path === '/play/merge') {
+    document.title = 'Berry Merge · Fun & Games'
+    play = mountMerge(app)
+    return
+  }
+  if (path === '/play/bounce') {
+    document.title = 'Brick Bounce · Fun & Games'
+    play = mountBounce(app)
     return
   }
   renderArcade(app, path)
