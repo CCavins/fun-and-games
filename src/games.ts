@@ -12,6 +12,7 @@ import { clearPop, loadPop } from './pop/storage.ts'
 import { clearEcho, loadEcho } from './echo/storage.ts'
 import { clearCatch, loadCatch } from './catch/storage.ts'
 import { clearSlide, loadSlide } from './slide/storage.ts'
+import { clearRampart, loadRampart } from './rampart/storage.ts'
 import { clearDash, loadDash } from './dash/storage.ts'
 
 export function library() {
@@ -27,7 +28,24 @@ export function library() {
   const slide = loadSlide()
   const dash = loadDash()
   const siege = loadBest()
+  const rampart = loadRampart()
   return [
+    {
+      id: 'rampart' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./rampart/play.ts')).mountRampart(app),
+      name: 'Rampart Rush', category: 'Strategy',
+      description: 'Lead your hero, send troops and hold the castle.',
+      best: rampart.best, saved: Boolean(rampart.saved),
+      note: rampart.wave ? `Best wave ${rampart.wave}` : '',
+      reset: clearRampart,
+      rules: [
+        'Enemies march from the right. If they break your castle, the run ends. Tap a troop to send it; each one costs supplies and needs a moment before you can send another.',
+        'Tap the field to send your hero there, or hold the arrows. The hero attacks nearby enemies. Slam stuns everyone close by, and Rally heals your army and speeds it up for 6 seconds.',
+        'Stand by an outpost to raise your flag. Each one you hold brings in more supplies, but enemies can take it back.',
+        'Archers hit flyers twice as hard. Mages break the armor on ogres and rams. Shields stop climbers, who run past everyone else. Only quick damage stops a battering ram.',
+        'Choose one of three upgrades after each wave. A warlord leads every fifth wave. If your hero falls, they return to the castle after 7 seconds.',
+        'On a keyboard, use A and D to move, 1 to 4 for troops, Q for Slam and E for Rally. Drag the field or tap the map to look around.',
+      ],
+    },
     {
       id: 'hop' as const, daily: false, mount: async (app: HTMLElement) => (await import('./hop/play.ts')).mountHop(app),
       name: 'Cloud Hop', category: 'Casual',

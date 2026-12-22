@@ -1,4 +1,4 @@
-import{_ as e,d as t,g as n,h as r,m as i,o as a,p as o,r as s}from"./index-CGJtLZfU.js";import{n as c,t as l}from"./fx-C9o0gWFS.js";import{n as u,t as d}from"./shell-Cd4orAIE.js";var f=360,p=520,m=f/3,h=448;function g(g){let _=o(),v=_.saved??r(),y=_.best,b=_.best,x=0,S=(v.lane+.5)*m,C=d(g,{id:`dash`,name:`Lane Dash`,countdown:!0,body:`
+import{_ as e,d as t,g as n,h as r,m as i,o as a,p as o,r as s}from"./index-BpUm4G33.js";import{n as c,t as l}from"./fx-C9o0gWFS.js";import{n as u,t as d}from"./shell-Bre9u9Dq.js";var f=360,p=520,m=f/3,h=448;function g(g){let _=o(),v=_.saved??r(),y=_.best,b=_.best,x=0,S=(v.lane+.5)*m,C=d(g,{id:`dash`,name:`Lane Dash`,countdown:!0,body:`
       <div class="dash-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
