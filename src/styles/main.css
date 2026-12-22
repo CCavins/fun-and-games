@@ -260,6 +260,13 @@ h2 { font-size: 28px; }
   animation: pop 240ms ease;
 }
 .sheet p { margin: 0; color: var(--muted); line-height: 1.45; }
+.sheet a.ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  min-height: 44px;
+}
 
 @keyframes pop {
   from { transform: translateY(6px) scale(0.98); opacity: 0; }

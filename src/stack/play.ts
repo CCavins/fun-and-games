@@ -28,17 +28,18 @@ export function mountStack(root: HTMLElement) {
       <div class="stack-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
-        <span>Height <b data-height></b></span>
+        <span>Height <b data-height></b> · Combo <b data-combo></b></span>
       </div>
       <canvas width="${W}" height="${H}" aria-label="Moon tower. Tap or press Space to drop the moving block."></canvas>
-      <p class="hint">Tap when the block lines up. A perfect drop keeps the full width.</p>
+      <p class="hint">Tap when the block lines up. A perfect drop can grow the tower again.</p>
       <div class="sr-only" role="status"></div>
-      <dialog class="stack-menu" aria-labelledby="stack-title">
+      <dialog class="stack-menu game-menu" aria-labelledby="stack-title">
         <h2 id="stack-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        <a href="#/games/stack" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
     </main>`
@@ -56,6 +57,7 @@ export function mountStack(root: HTMLElement) {
     get('[data-score]').textContent = run.score.toLocaleString()
     get('[data-best]').textContent = record.toLocaleString()
     get('[data-height]').textContent = String(height(run))
+    get('[data-combo]').textContent = String(run.combo)
   }
 
   function slabY(index: number, lift: number): number {

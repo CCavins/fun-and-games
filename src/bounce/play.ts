@@ -33,12 +33,13 @@ export function mountBounce(root: HTMLElement) {
       <canvas width="${W}" height="${H}" aria-label="Brick field. Drag to move the paddle. Tap to launch."></canvas>
       <p class="hint"></p>
       <div class="sr-only" role="status"></div>
-      <dialog class="bounce-menu" aria-labelledby="bounce-title">
+      <dialog class="bounce-menu game-menu" aria-labelledby="bounce-title">
         <h2 id="bounce-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        <a href="#/games/bounce" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
     </main>`
@@ -140,6 +141,7 @@ export function mountBounce(root: HTMLElement) {
         else if (result.event === 'miss') sfx('deny')
         else if (result.event === 'clear') sfx('perfect')
         persist()
+        if (result.event === 'clear') get('.hint').textContent = `Level ${run.cleared} cleared. Tap to launch the next ball.`
         get('[role=status]').textContent = result.event === 'clear'
           ? `Level ${run.cleared} cleared. Score ${run.score}.`
           : result.event === 'miss' ? `${run.lives} lives left.` : ''

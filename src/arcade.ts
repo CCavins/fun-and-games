@@ -11,7 +11,10 @@ import { clearBounce, loadBounce } from './bounce/storage.ts'
 import { clearStack, loadStack } from './stack/storage.ts'
 import { clearMatch, loadMatch } from './match/storage.ts'
 import { clearSnake, loadSnake } from './snake/storage.ts'
+import { clearPop, loadPop } from './pop/storage.ts'
+import { clearEcho, loadEcho } from './echo/storage.ts'
 import { icon } from './icons.ts'
+import { applyTheme, cycleTheme, loadTheme, themeLabel } from './theme.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
 import logo from './favicon.svg?no-inline'
 
@@ -22,6 +25,8 @@ function library() {
   const stack = loadStack()
   const match = loadMatch()
   const snake = loadSnake()
+  const pop = loadPop()
+  const echo = loadEcho()
   const siege = loadBest()
   return [
     {
@@ -42,7 +47,7 @@ function library() {
       note: merge.tile ? `Best fruit ${fruitName(merge.tile)}` : '',
       reset: () => saveMerge(null),
       rules: [
-        'Swipe on the board, or use the arrow keys, to slide every fruit. A new cherry or strawberry appears after each successful slide.',
+        'Swipe on the board, or use the arrow keys, to slide every fruit. Undo last slide takes back the previous move. A new cherry or strawberry appears after each successful slide.',
         'Two matching fruit merge into the next fruit and add that value to your score. Cherries become strawberries, then blueberries, all the way to a starfruit.',
         'The board saves as you play. The run ends when the board is full and no two neighbors match. Your best score and best fruit stay.',
       ],
@@ -67,7 +72,7 @@ function library() {
       reset: clearStack,
       rules: [
         'Tap the sky, or press Space, to drop the moving block onto the tower.',
-        'Any part that hangs past the block below is sliced away, so the next block is narrower. A lined-up drop keeps the full width and earns bonus points.',
+        'Any part that hangs past the block below is sliced away, so the next block is narrower. A lined-up drop earns bonus points and can grow the block back.',
         'The run saves as you climb. It ends when a drop misses the tower. Your best score and best height stay after you start over.',
       ],
     },
@@ -96,6 +101,29 @@ function library() {
       ],
     },
     {
+      id: 'pop', name: 'Pond Pop', category: 'Puzzle', symbol: 'pond' as const,
+      description: 'Pop matching lily pads before the pond locks.',
+      best: pop.best, saved: Boolean(pop.saved), note: '',
+      reset: clearPop,
+      rules: [
+        'Tap a lily pad that touches at least two other pads of the same color. The whole group pops and new pads drop in.',
+        'Bigger groups score more. A group of three is the smallest pop.',
+        'The pond saves as you play. The run ends when no group of three remains. Your best score stays.',
+      ],
+    },
+    {
+      id: 'echo', name: 'Echo Chime', category: 'Memory', symbol: 'chime' as const,
+      description: 'Watch the chimes, then repeat the pattern.',
+      best: echo.best, saved: Boolean(echo.saved),
+      note: echo.round ? `Best round ${echo.round}` : '',
+      reset: clearEcho,
+      rules: [
+        'Watch the chimes light up, then tap them in the same order. You can also use keys 1 through 4.',
+        'Each round adds one more chime to the pattern and scores more points.',
+        'A wrong chime costs a life and replays the pattern. The run ends after three misses. Progress saves on this device.',
+      ],
+    },
+    {
       id: 'siege', name: 'Siege Run', category: 'Strategy', symbol: 'shield' as const,
       description: 'Defend your keep against endless waves.',
       best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
@@ -120,6 +148,8 @@ function cover(game: Game): string {
     : game.id === 'stack' ? '<i class="slab"></i><i class="slab"></i><i class="slab"></i><i class="slab"></i>'
     : game.id === 'match' ? '<i class="card"></i><i class="card"></i><i class="card"></i><i class="card"></i>'
     : game.id === 'snake' ? '<i class="berry"></i><i class="coil"></i><i class="coil"></i><i class="coil"></i>'
+    : game.id === 'pop' ? '<i class="drop"></i><i class="drop"></i><i class="drop"></i><i class="drop"></i><i class="drop"></i>'
+    : game.id === 'echo' ? '<i class="bell"></i><i class="bell"></i><i class="bell"></i><i class="bell"></i>'
     : ''
   return `<div class="cover ${game.id}-art" aria-hidden="true">
     <div class="scene">
@@ -199,12 +229,25 @@ export function renderArcade(app: HTMLElement, path: string): void {
           <a href="#/" ${scores ? '' : 'aria-current="page"'}>${icon('games')}Games</a>
           <a href="#/scores" ${scores ? 'aria-current="page"' : ''}>${icon('trophy')}My scores</a>
         </nav>
+        <button class="round" data-theme></button>
         <button class="round" data-sound></button>
       </div>
     </header>
     <main class="wrap">${game ? detail(game) : picker(games, scores)}</main>
   </div>`
   const sound = app.querySelector<HTMLButtonElement>('[data-sound]')!
+  const theme = app.querySelector<HTMLButtonElement>('[data-theme]')!
+  function syncTheme() {
+    const pref = loadTheme()
+    const dark = applyTheme() === 'dark'
+    theme.innerHTML = icon(dark ? 'sun' : 'moon')
+    theme.ariaLabel = theme.title = themeLabel(pref)
+  }
+  syncTheme()
+  theme.onclick = () => {
+    cycleTheme()
+    syncTheme()
+  }
   function syncSound() {
     const muted = loadMuted()
     sound.innerHTML = icon(muted ? 'muted' : 'sound')

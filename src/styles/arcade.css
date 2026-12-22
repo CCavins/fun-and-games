@@ -42,7 +42,8 @@ body:not([data-route="/play/siege"]) {
 .bar nav { margin-left: auto; gap: 6px; }
 .bar nav a { border-radius: 14px; padding: 0 18px; color: #67677f; }
 .bar nav a[aria-current], .bar nav a:hover { background: #f0edff; color: #613bea; }
-.bar nav::after { content: ""; height: 26px; width: 1px; margin: 0 22px 0 12px; background: #e3e2f0; }
+.bar nav::after { content: ""; height: 26px; width: 1px; margin: 0 12px 0 8px; background: #e3e2f0; }
+.bar [data-theme] { margin-right: 8px; }
 .round, .surprise {
   border: 1px solid #ddddec;
   border-radius: 50px;
@@ -238,6 +239,36 @@ body:not([data-route="/play/siege"]) {
 .stack-art .genre .glyph { color: #3d4ea8; fill: #ffe9a8; }
 .match-art .genre .glyph { color: #5b4ad6; fill: #ffe08a; }
 .snake-art .genre .glyph { color: #2f7a45; fill: #d7f0c4; }
+.pop-art .scene { background: linear-gradient(#d7f4ff, #5aa7c4); }
+.pop-art .character { display: none; }
+.pop-art .drop {
+  width: 14%;
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 50%;
+  top: 38%;
+  background: #ff6d8a;
+}
+.pop-art .drop:nth-child(1) { left: 12%; }
+.pop-art .drop:nth-child(2) { left: 30%; top: 28%; background: #6ec8ff; }
+.pop-art .drop:nth-child(3) { left: 48%; background: #ffe066; }
+.pop-art .drop:nth-child(4) { left: 66%; top: 46%; background: #7ddea2; }
+.pop-art .drop:nth-child(5) { left: 78%; top: 24%; width: 11%; background: #ff6d8a; }
+.echo-art .scene { background: linear-gradient(#2a2158, #17132f); }
+.echo-art .character { display: none; }
+.echo-art .bell {
+  width: 18%;
+  height: 46%;
+  top: 28%;
+  border-radius: 18px;
+  background: #ff6d8a;
+}
+.echo-art .bell:nth-child(1) { left: 12%; }
+.echo-art .bell:nth-child(2) { left: 34%; background: #6ec8ff; }
+.echo-art .bell:nth-child(3) { left: 56%; background: #ffe066; }
+.echo-art .bell:nth-child(4) { left: 76%; width: 14%; background: #7ddea2; }
+.pop-art .genre .glyph { color: #1d6f8a; fill: #d7f4ff; }
+.echo-art .genre .glyph { color: #5b4ad6; fill: #ffe08a; }
 .summary { padding: 20px 27px 26px; display: flex; flex-direction: column; flex: 1; }
 .arcade h2 { font-size: 34px; line-height: 1.15; letter-spacing: -.038em; font-weight: 780; }
 .arcade .info { position: relative; z-index: 1; width: 44px; margin-right: -10px; color: #73768f; border-radius: 50%; }
@@ -343,3 +374,33 @@ body:not([data-route="/play/siege"]) {
 @media (prefers-reduced-motion: reduce) {
   .scene *, .scene::before { animation: none !important; }
 }
+html[data-theme="dark"] body:not([data-route^="/play/"]) {
+  color: #f3f1ff;
+  background: #12131c radial-gradient(#2a2c40 .9px, transparent 1px) center top / 20px 20px;
+}
+html[data-theme="dark"] .bar { background: #1a1b28; border-bottom-color: #2c2e42; }
+html[data-theme="dark"] .bar nav a { color: #b7b6cc; }
+html[data-theme="dark"] .bar nav a[aria-current],
+html[data-theme="dark"] .bar nav a:hover { background: #2a2744; color: #d7ceff; }
+html[data-theme="dark"] .round,
+html[data-theme="dark"] .surprise {
+  background: #222433;
+  color: #eceaf8;
+  border-color: #3a3c52;
+}
+html[data-theme="dark"] .game-card,
+html[data-theme="dark"] .score-list article,
+html[data-theme="dark"] .details {
+  background: #1c1d2c;
+  box-shadow: 0 0 0 1px #ffffff12, 0 16px 38px -14px #00000088;
+}
+html[data-theme="dark"] .summary p,
+html[data-theme="dark"] .high-score,
+html[data-theme="dark"] .arcade .local-note,
+html[data-theme="dark"] .details ol { color: #b7b6cc; }
+html[data-theme="dark"] .high-score b,
+html[data-theme="dark"] .arcade h1,
+html[data-theme="dark"] .arcade h2 { color: #f4f2ff; }
+html[data-theme="dark"] .genre { background: #ffffffea; color: #272840; }
+html[data-theme="dark"] .arcade .info { color: #b7b6cc; }
+html[data-theme="dark"] .arcade .info:hover { background: #2a2744; color: #d7ceff; }

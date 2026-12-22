@@ -44,12 +44,13 @@ export function mountSnake(root: HTMLElement) {
       </div>
       <p class="hint"></p>
       <div class="sr-only" role="status"></div>
-      <dialog class="snake-menu" aria-labelledby="snake-title">
+      <dialog class="snake-menu game-menu" aria-labelledby="snake-title">
         <h2 id="snake-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        <a href="#/games/snake" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
     </main>`

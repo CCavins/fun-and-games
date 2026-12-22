@@ -1,0 +1,58 @@
+:root {
+  --menu-bg: #ffffff;
+  --menu-ink: #20203d;
+  --menu-muted: #5c5d78;
+  --menu-line: #e4e3f2;
+  --menu-link: #483aaa;
+  --menu-backdrop: #14215480;
+  --menu-shadow: 0 20px 48px #12265333;
+}
+html[data-theme="dark"] {
+  --menu-bg: #1c1d2c;
+  --menu-ink: #f4f2ff;
+  --menu-muted: #b7b6cc;
+  --menu-line: #34364c;
+  --menu-link: #cfc6ff;
+  --menu-backdrop: #05060ed4;
+  --menu-shadow: 0 20px 48px #00000066;
+  color-scheme: dark;
+}
+dialog.game-menu, .sheet {
+  width: min(345px, 92%);
+  text-align: center;
+  border: 1px solid var(--menu-line);
+  border-radius: 26px;
+  background: var(--menu-bg);
+  color: var(--menu-ink);
+  padding: 26px;
+  box-shadow: var(--menu-shadow);
+}
+dialog.game-menu::backdrop { background: var(--menu-backdrop); backdrop-filter: blur(6px); }
+dialog.game-menu h2, .sheet h2 { margin: 0; color: var(--menu-ink); }
+dialog.game-menu p, .sheet p { margin: 10px 0 18px; color: var(--menu-muted); }
+dialog.game-menu :is(button, a):not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 8px;
+}
+dialog.game-menu button, dialog.game-menu a { font-weight: 700; border: 0; text-decoration: none; }
+dialog.game-menu .launch-btn { margin-top: 4px; }
+dialog.game-menu :is(a, [data-audio], [data-help], .secondary) {
+  background: none;
+  color: var(--menu-link);
+  box-shadow: none;
+}
+dialog.game-menu [hidden] { display: none; }
+.sheet .primary {
+  background: #6a4dff;
+  color: #fff;
+}
+.sheet .ghost {
+  background: transparent;
+  color: var(--menu-ink);
+  border: 1px solid var(--menu-line);
+}
+.overlay { background: var(--menu-backdrop); }

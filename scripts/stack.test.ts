@@ -9,6 +9,10 @@ test('a lined-up drop keeps the width and a short overlap slices the block', () 
   assert.equal(perfect.event, 'perfect')
   assert.equal(perfect.run.slabs[1].w, start.slabs[0].w)
   assert.ok(perfect.gained > 10)
+  const narrowed = drop({ ...start, moverX: start.slabs[0].x + 40 }).run
+  const recovered = drop({ ...narrowed, moverX: narrowed.slabs[1].x, moverW: narrowed.slabs[1].w })
+  assert.equal(recovered.event, 'perfect')
+  assert.ok(recovered.run.slabs[2].w > narrowed.slabs[1].w)
 
   const sliced = drop({ ...start, moverX: start.slabs[0].x + 40 })
   assert.equal(sliced.event, 'drop')

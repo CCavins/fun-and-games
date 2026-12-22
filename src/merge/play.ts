@@ -11,6 +11,7 @@ export function mountMerge(root: HTMLElement) {
   let board = loaded.saved ?? startBoard()
   let record = loaded.best
   let previousBest = loaded.best
+  let previous: Board | null = null
   let busy = false
   let startX = 0
   let startY = 0
@@ -35,14 +36,16 @@ export function mountMerge(root: HTMLElement) {
           <div class="slots" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
         </div>
         <p class="hint">Swipe to slide the fruit. Matching fruit merge.</p>
+        <button class="undo" data-undo type="button" disabled>Undo last slide</button>
       </div>
       <div class="sr-only" role="status"></div>
-      <dialog class="merge-menu" aria-labelledby="merge-title">
+      <dialog class="merge-menu game-menu" aria-labelledby="merge-title">
         <h2 id="merge-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        <a href="#/games/merge" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
     </main>`
@@ -55,6 +58,7 @@ export function mountMerge(root: HTMLElement) {
     get('[data-score]').textContent = current.score.toLocaleString()
     get('[data-best]').textContent = record.toLocaleString()
     get('[data-fruit]').textContent = fruitName(highest(current))
+    get('[data-undo]').toggleAttribute('disabled', !previous || busy || board.over)
     stage.querySelectorAll('.tile').forEach(tile => tile.remove())
     stage.insertAdjacentHTML('beforeend', current.cells.map((tile, index) => {
       if (!tile) return ''
@@ -77,17 +81,20 @@ export function mountMerge(root: HTMLElement) {
     if (crownedNow) get('.hint').textContent = 'Starfruit! Keep merging for a higher score.'
     else if (!board.over) get('.hint').textContent = 'Swipe to slide the fruit. Matching fruit merge.'
     busy = false
+    paint()
     if (board.over) showMenu()
   }
 
   function tryMove(dir: Dir) {
     if (busy || menu.open || board.over) return
     const beforeCrown = board.crowned
+    const snapshot = board
     const result = applyMove(board, dir)
     if (!result.moved) {
       sfx('deny')
       return
     }
+    previous = snapshot
     busy = true
     sfx(result.gained ? 'merge' : 'slide')
     if (reduce) {
@@ -126,6 +133,7 @@ export function mountMerge(root: HTMLElement) {
 
   function restart() {
     previousBest = record
+    previous = null
     board = startBoard()
     record = saveMerge(board).best
     get('.hint').textContent = 'Swipe to slide the fruit. Matching fruit merge.'
@@ -148,6 +156,14 @@ export function mountMerge(root: HTMLElement) {
     const dy = event.clientY - startY
     if (Math.hypot(dx, dy) < 24) return
     tryMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
+  }
+  get('[data-undo]').onclick = () => {
+    if (!previous || busy || menu.open || board.over) return
+    board = previous
+    previous = null
+    sfx('slide')
+    persist()
+    get('.hint').textContent = 'Undid the last slide.'
   }
   get('[data-pause]').onclick = showMenu
   get('[data-resume]').onclick = resume
