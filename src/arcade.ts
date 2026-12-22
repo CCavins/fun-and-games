@@ -1,5 +1,6 @@
 import './styles/arcade.css'
 import { go } from './router.ts'
+import { searchGames } from './search.ts'
 import { loadMuted, saveMuted } from './storage.ts'
 import { bests, library, type Game } from './games.ts'
 import { setMuted, sfx } from './game/audio.ts'
@@ -17,7 +18,6 @@ const FILTER_KEY = 'fag.filter'
 function cover(game: Game): string {
   const art = covers[game.id]
   const scene = art ? `<img src="${art}" alt="" loading="lazy" decoding="async" width="720" height="402">`
-    : game.id === 'hop' ? '<i class="fluff"></i><i class="fluff"></i><i class="star"></i><i class="star"></i><i class="star"></i><i class="character"></i>'
     : game.id === 'merge' ? [4, 8, 32, 128].map(value => `<i class="fruit">${fruitArt(value)}</i>`).join('')
     : '<i class="character"></i>'
   return `<div class="cover ${game.id}-art" aria-hidden="true"><div class="scene">${scene}</div></div>`
@@ -36,7 +36,7 @@ function launch(game: Game): string {
 
 function card(game: Game, profile: Profile): string {
   const fresh = 'isNew' in game && game.isNew && !profile.opened.includes(game.id)
-  return `<article class="game-card" data-category="${game.category}">
+  return `<article class="game-card" data-game="${game.id}" data-category="${game.category}">
     ${cover(game)}
     ${fresh ? '<span class="tag new">New</span>' : game.saved ? '<span class="tag">In progress</span>' : ''}
     <div class="summary">
@@ -119,6 +119,12 @@ const localNote = `<p class="local-note">${icon('device')}Progress saved on this
 function picker(games: readonly Game[], profile: Profile): string {
   const categories = ['All', ...new Set(games.map(game => game.category))]
   return `<h1 class="sr-only">Fun &amp; Games</h1>
+    <form class="search" role="search">
+      <label class="sr-only" for="find">Search games</label>
+      ${icon('search')}
+      <input id="find" type="search" placeholder="Search games" autocomplete="off" enterkeyhint="go">
+      <kbd aria-hidden="true">/</kbd>
+    </form>
     ${spotlight(games, profile)}
     <div class="picker-heading">
       <h2>Pick a game${accent}</h2>
@@ -126,6 +132,8 @@ function picker(games: readonly Game[], profile: Profile): string {
     </div>
     <div class="filters" role="group" aria-label="Filter games">${categories.map(name => `<button data-filter="${name}" aria-pressed="false">${name}</button>`).join('')}</div>
     <section class="game-grid" aria-label="Games">${games.map(game => card(game, profile)).join('')}</section>
+    <div class="no-match" hidden><p></p><button data-clear>Show all games</button></div>
+    <p class="sr-only" role="status" data-found></p>
     ${localNote}`
 }
 
@@ -216,6 +224,54 @@ export function renderArcade(app: HTMLElement, path: string): void {
     const known = filters.some(button => button.dataset.filter === name) ? name : 'All'
     filters.forEach(button => { button.ariaPressed = String(button.dataset.filter === known) })
     app.querySelectorAll<HTMLElement>('.game-card').forEach(item => { item.hidden = known !== 'All' && item.dataset.category !== known })
+  }
+  const find = app.querySelector<HTMLInputElement>('#find')
+  if (find) {
+    const cards = [...app.querySelectorAll<HTMLElement>('.game-card')]
+    const grid = app.querySelector<HTMLElement>('.game-grid')!
+    const none = app.querySelector<HTMLElement>('.no-match')!
+    let found: string[] = []
+    // Searching looks through every game, whatever filter is on.
+    const search = () => {
+      const query = find.value.trim()
+      app.querySelector('main')!.classList.toggle('searching', Boolean(query))
+      found = query ? searchGames(games, query) : []
+      none.hidden = !query || found.length > 0
+      none.querySelector('p')!.textContent = `No games match “${query}”.`
+      app.querySelector('[data-found]')!.textContent = query ? `${found.length} ${found.length === 1 ? 'game' : 'games'} found` : ''
+      if (!query) {
+        // Put the cards back in their usual order.
+        cards.forEach(item => grid.append(item))
+        filter(sessionStorage.getItem(FILTER_KEY) ?? 'All')
+        return
+      }
+      cards.forEach(item => { item.hidden = !found.includes(item.dataset.game!) })
+      for (const id of found) grid.append(cards.find(item => item.dataset.game === id)!)
+    }
+    find.oninput = search
+    find.form!.onsubmit = event => {
+      event.preventDefault()
+      if (found.length) go(`/play/${found[0]}`)
+    }
+    find.onkeydown = event => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      find.value = ''
+      search()
+      find.blur()
+    }
+    none.querySelector('button')!.onclick = () => {
+      find.value = ''
+      search()
+      find.focus()
+    }
+    const jump = (event: KeyboardEvent) => {
+      if (!find.isConnected) return document.removeEventListener('keydown', jump)
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey || event.target instanceof HTMLInputElement) return
+      event.preventDefault()
+      find.focus()
+    }
+    document.addEventListener('keydown', jump)
   }
   if (filters.length) filter(sessionStorage.getItem(FILTER_KEY) ?? 'All')
   filters.forEach(button => button.onclick = () => {

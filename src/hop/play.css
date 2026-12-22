@@ -1,6 +1,7 @@
 .hop {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   height: 100dvh;
   min-height: 370px;
   max-width: 520px;
@@ -9,36 +10,14 @@
   display: flex;
   flex-direction: column;
   color: #193265;
-  background: linear-gradient(#bcecff, #52afff 60%);
+  background: #a5e2ff;
   user-select: none;
   -webkit-user-select: none;
   font-variant-numeric: tabular-nums;
+  transition: color .8s;
 }
-.hop::before, .hop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-}
-.hop::before {
-  background: url('./sky.svg') center bottom / 155% auto no-repeat;
-  mask-image: linear-gradient(to top, #000 0 29%, transparent 51%);
-}
-.hop::after {
-  background: linear-gradient(#ffe5cf, #ff90a8 44%, #ffce96 69%, transparent);
-  opacity: 0;
-  transition: opacity 1.2s;
-}
-.hop[data-sky="sunset"]::after { opacity: .86; }
-.hop[data-sky="twilight"]::after {
-  background: linear-gradient(#e4deff, #a58be8 34%, #6672e2 65%, transparent);
-  opacity: .88;
-}
-.hop[data-sky="night"]::after {
-  background: linear-gradient(#8fa2f0, #5a62c8 40%, #3c3f9c 70%, transparent);
-  opacity: .9;
-}
+.hop[data-dark] { color: #fff; }
+.hop > canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
 .hop header, .hop-stats {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -58,6 +37,8 @@
 .hearts span { display: flex; }
 .hearts .lost { color: #80b9de; }
 .record .glyph { color: #9d6100; fill: #ffcf3c; }
+.hop[data-dark] .hearts .lost { color: #ffffff55; }
+.hop[data-dark] .record .glyph { color: #ffcf3c; }
 .sky, .sky:enabled:active {
   position: relative;
   flex: 1;
@@ -71,89 +52,20 @@
   touch-action: none;
 }
 .sky > span { position: absolute; left: 50%; translate: -50% 0; pointer-events: none; }
-.sky .glints {
-  top: 61%;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  opacity: 0;
-  box-shadow: -58px -15px #fff, 40px -42px #ffe65e, 72px 0 #fff,
-    52px 34px #fffa82, -46px 34px #fffa82, -19px -52px #fff, -77px 11px #ffdb34;
-}
-.sky::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(circle at 18% 32%, white 1.5px, transparent 2px),
-    radial-gradient(circle at 83% 4%, white 2px, transparent 2.5px),
-    radial-gradient(circle at 77% 21%, #ffffffe0 1px, transparent 1.5px),
-    radial-gradient(circle at 24% 53%, #fff9 2px, transparent 2.5px),
-    radial-gradient(circle at 65% 35%, #fff9 2px, transparent 2.5px);
-}
-.sky .puff {
-  background: url('./cloud.svg') center / 100% 100% no-repeat;
-  top: 70%;
-  height: 8%;
-  max-height: 64px;
-  filter: drop-shadow(0 6px 8px #2c64af30);
-}
-.sky [data-kind="spring"] { --tone: sepia(1) hue-rotate(285deg) saturate(3.2) brightness(1.02); }
-.sky [data-kind="fade"] { --tone: sepia(1) hue-rotate(215deg) saturate(2.4) brightness(.98); }
-.sky [data-kind="stop"] { --tone: sepia(1) saturate(3) brightness(1.04); }
-.sky [data-kind] { filter: var(--tone, brightness(1)) drop-shadow(0 6px 8px #2c64af30); }
-.sky .target { top: 40%; }
-.sky .future { top: 10%; opacity: .55; }
-.sky .with-star::before {
-  content: '';
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  translate: -50%;
-  height: 76%;
-  aspect-ratio: 1;
-  background: url('./star.svg') center / contain no-repeat;
-}
-.sky .rabbit {
-  bottom: 29%;
-  height: 15%;
-  aspect-ratio: 260 / 274;
-  background: url('./bunny.svg') center / contain no-repeat;
-  transform-origin: center bottom;
-  filter: drop-shadow(0 4px 0 #6880c336);
-}
-.sky:not(.jumping) .rabbit { animation: breathe 1.65s ease-in-out infinite; }
-.trail { top: 38%; height: 19%; border-left: 4px dotted #ffffffbf; }
-.sky.aligned .target { filter: var(--tone, brightness(1)) drop-shadow(0 4px 0 #43cc98) drop-shadow(0 0 10px #e4ffbd); }
-.sky.aligned .trail { border-color: #eaffad; }
-.sky.jumping .trail { visibility: hidden; }
-.sky .prompt {
-  top: 80%;
-  background: #fff;
-  border-radius: 100px;
-  padding: 0 32px;
-  height: clamp(36px, 7dvh, 58px);
-  display: grid;
-  place-items: center;
-  font-size: clamp(17px, 3dvh, 24px);
-  font-weight: 800;
-  box-shadow: 0 4px #81b0df, 0 8px 16px #06469425;
-  white-space: nowrap;
-}
-.sky.aligned .prompt { background: #d5ff93; box-shadow: 0 4px #54bc99, 0 8px 16px #06469425; }
 .sky:focus-visible { outline: 0; }
-.sky:focus-visible .prompt { outline: 3px solid #4b34c3; outline-offset: 3px; }
-.sky.jumping .prompt { scale: .96; }
+.sky:focus-visible .tip { outline: 3px solid #4b34c3; outline-offset: 2px; }
 .sky .tip {
   width: max-content;
-  max-width: 98%;
+  max-width: 94%;
   bottom: 3%;
-  padding: 4px 10px;
-  font-weight: 600;
+  padding: 5px 14px;
+  font-weight: 700;
   font-size: clamp(13px, 2dvh, 16px);
-  border-radius: 12px;
-  background: #ffffffdb;
+  border-radius: 99px;
+  color: #193265;
+  background: #ffffffe6;
 }
+.sky .tip.urgent { background: #ffe065; color: #6a2300; }
 .sky .streak {
   top: 2%;
   padding: 4px 14px;
@@ -164,17 +76,21 @@
   white-space: nowrap;
 }
 .streak:empty { display: none; }
-.result {
+.sky .banner {
   top: 24%;
   opacity: 0;
-  font-size: clamp(21px, 4dvh, 32px);
-  color: #282665;
+  display: grid;
+  justify-items: center;
+  font-size: clamp(30px, 5.4dvh, 44px);
+  line-height: 1.05;
+  letter-spacing: -.03em;
   font-weight: 900;
+  color: #fff;
   white-space: nowrap;
   paint-order: stroke fill;
-  -webkit-text-stroke: 6px #fff;
+  -webkit-text-stroke: 8px #26235c;
 }
-.result.miss { color: #dc3054; }
+.banner small { font-size: .5em; letter-spacing: 0; -webkit-text-stroke-width: 5px; color: #ffe065; }
 .hop-menu {
   width: min(345px, 92%);
   text-align: center;
@@ -191,13 +107,8 @@
 .hop-menu :is(button, a):not([hidden]) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; }
 .hop-menu button, .hop-menu a { font-weight: 700; border: 0; text-decoration: none; }
 .hop-menu :is(a, [data-audio], .secondary) { background: none; color: #483aaa; box-shadow: none; }
-@keyframes breathe { 50% { scale: 1.03 .96; } }
-@media (prefers-reduced-motion: reduce) {
-  .sky:not(.jumping) .rabbit { animation: none; }
-}
 @media (max-height: 510px) {
   .sky .tip { bottom: 0; font-size: 12px; padding-block: 1px; }
-  .sky .prompt { top: 78%; height: 30px; }
   .hop { padding-top: 2px; }
   .hop-stats { margin-top: 0; }
 }

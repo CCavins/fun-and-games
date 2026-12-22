@@ -4,7 +4,7 @@ import { Fx, ease } from '../fx.ts'
 import { drawFrame, loadAtlas } from '../sprites.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
 import {
-  COLS, ROWS, blast, hasWord, lettersNeeded, multiplier, play, shuffle, spell, startRun, touching, trace, unpack, wordOf, worth,
+  COLS, ROWS, SPARE, WORDS, blast, hasWord, lettersNeeded, multiplier, play, shuffle, spell, startRun, touching, trace, unpack, wordOf, worth,
   type Tile,
 } from './game.ts'
 import { loadWords, saveWords } from './storage.ts'
@@ -44,6 +44,8 @@ export async function mountWords(root: HTMLElement) {
   let mood: 'calm' | 'snap' | 'cheer' = 'calm'
   let moodTime = 0
   let wobble = 0
+  /** What cost the last life, for the results screen. */
+  let lost: 'thorn' | 'empty' = 'thorn'
   /** Where each tile is drawn, so it can fall into place. */
   const spots = new Map<number, { x: number; y: number }>()
 
@@ -60,12 +62,13 @@ export async function mountWords(root: HTMLElement) {
       <canvas tabindex="0" aria-label="Letter board. Drag across touching letters to spell a word, or type it and press Enter."></canvas>
       <div class="words-foot">
         <span data-level></span>
+        <span class="words-left" data-left></span>
         <button type="button" data-shuffle>${icon('shuffle')} Shuffle <b></b></button>
       </div>`,
     isOver: () => run.over,
     score: () => run.score,
     previousBest: () => previousBest,
-    overTitle: () => 'The thorns won',
+    overTitle: () => lost === 'empty' ? 'Out of words' : 'The thorns won',
     summary: () => `${run.score.toLocaleString()} points · ${run.words} words · Level ${run.level}${run.longest ? ` · Longest “${run.longest}”` : ''} · Best ${record.toLocaleString()}`,
     save: persist,
     onPause: drop,
@@ -115,6 +118,9 @@ export async function mountWords(root: HTMLElement) {
     shell.get('[data-score]').textContent = run.score.toLocaleString()
     shell.get('[data-best]').textContent = record.toLocaleString()
     shell.get('[data-level]').textContent = `Level ${run.level}${multiplier(run.streak) > 1 ? ` · ×${multiplier(run.streak)}` : ''}`
+    const left = shell.get('[data-left]')
+    left.innerHTML = `<b>${run.left}</b> ${run.left === 1 ? 'word' : 'words'} left`
+    left.classList.toggle('low', run.left <= 3)
     const button = shell.get<HTMLButtonElement>('[data-shuffle]')
     button.disabled = run.shuffles < 1
     button.querySelector('b')!.textContent = String(run.shuffles)
@@ -127,7 +133,17 @@ export async function mountWords(root: HTMLElement) {
     const word = path.length ? wordOf(run, path) : ''
     const good = word.length >= 3 && hasWord(list, word)
     line.classList.toggle('good', good)
-    line.innerHTML = word ? `<b>${word.toUpperCase()}</b>${good ? ` +${worth(run, path)}` : ''}` : run.words ? 'Use the red letters before their number runs out.' : 'Drag across touching letters to spell a word.'
+    line.innerHTML = word ? `<b>${word.toUpperCase()}</b>${good ? ` +${worth(run, path)}` : ''}` : advice()
+  }
+
+  /** With no word picked, say what matters most right now. */
+  function advice(): string {
+    const thorn = run.tiles.filter(tile => tile.kind === 'thorn').sort((a, b) => a.timer - b.timer)[0]
+    const need = lettersNeeded(run.level) - run.climbed
+    if (!run.words) return 'Drag across touching letters to spell a word.'
+    if (thorn && thorn.timer <= 2) return `<em>Use the red ${spell(thorn).toUpperCase()} ${thorn.timer === 1 ? 'in your next word' : 'within 2 words'} or lose a life!</em>`
+    if (run.left <= 3) return `<em>Fill the vine in ${run.left} ${run.left === 1 ? 'word' : 'words'} or lose a life!</em>`
+    return `Clear ${need} more ${need === 1 ? 'letter' : 'letters'} to fill the vine`
   }
 
   function persist() {
@@ -167,7 +183,8 @@ export async function mountWords(root: HTMLElement) {
         moodTime = result.word.length >= 5 ? 1.1 : 0.45
       } else if (event.type === 'bite') {
         fx.burst(before[event.cell].x, before[event.cell].y, ['#d1303a', '#5b1420'], { count: 18, speed: 200 })
-        fx.float(before[event.cell].x, before[event.cell].y, 'Ouch!', '#ff9b8a', 24)
+        fx.float(before[event.cell].x, before[event.cell].y, '−1 life', '#ff9b8a', 26)
+        lost = 'thorn'
         fx.shake(0.5)
         sfx('hurt')
         buzz(60)
@@ -175,7 +192,20 @@ export async function mountWords(root: HTMLElement) {
       } else if (event.type === 'level') {
         fx.float(W / 2, H / 2 - 30, `Level ${event.level}!`, '#ffd23f', 38)
         sfx('fanfare')
+        if (event.spare) fx.float(W / 2, H / 2 + 6, `${event.spare / SPARE} spare ${event.spare === SPARE ? 'word' : 'words'}  +${event.spare}`, '#fff', 22)
         climb = 0
+      } else if (event.type === 'empty') {
+        lost = 'empty'
+        fx.float(W / 2, H / 2 - 26, 'Out of words!', '#ff9b8a', 36)
+        fx.float(W / 2, H / 2 + 12, run.over ? '−1 life' : `−1 life · ${WORDS} more words`, '#fff', 22)
+        fx.shake(0.5)
+        sfx('hurt')
+        buzz(60)
+        shell.say(`Out of words. ${run.lives} lives left.`)
+      } else if (event.type === 'thorn') {
+        const at = place(event.cell)
+        fx.ring(at.x, at.y, '#ff5a5a', 52)
+        if (run.level <= 2) fx.float(at.x < 90 ? 90 : at.x > W - 90 ? W - 90 : at.x, at.y - 30, `Use it within ${run.tiles[event.cell].timer} words`, '#ffb3a8', 18)
       } else if (event.type === 'heart') {
         fx.float(W / 2, H / 2 + 20, '+1 life', '#ff8aa5', 26)
         sfx('power')

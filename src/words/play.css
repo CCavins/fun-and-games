@@ -39,6 +39,12 @@
   outline: none;
 }
 .words-foot { display: flex; align-items: center; justify-content: space-between; width: min(100%, 400px); margin: 6px auto 0; font-weight: 800; font-size: 17px; }
+.words-now em { font-style: normal; color: #ffd0c8; background: #a3202dcc; padding: 4px 12px; border-radius: 99px; }
+.words-left b { font-size: 25px; vertical-align: -2px; }
+.words-left.low { color: #ffb3a8; }
+.words-left.low b { display: inline-block; animation: low 1s ease-in-out infinite; }
+@keyframes low { 50% { scale: 1.2; } }
+@media (prefers-reduced-motion: reduce) { .words-left.low b { animation: none; } }
 .words-foot button { display: flex; align-items: center; gap: 8px; min-height: 46px; border: 0; border-radius: 15px; padding: 6px 16px; background: #fff; color: #1d4a26; font-weight: 800; font-size: 16px; box-shadow: 0 4px 0 #0f3519; }
 .words-foot button b { min-width: 24px; padding: 1px 6px; border-radius: 9px; background: #1d7a3a; color: #fff; }
 .words-foot button:disabled { opacity: .55; }

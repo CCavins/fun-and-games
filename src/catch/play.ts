@@ -224,11 +224,16 @@ export async function mountCatch(root: HTMLElement) {
       } else if (event.type === 'shower') {
         fx.float(W / 2, 190, 'Star shower!', '#ffd23f', 34)
         sfx('fanfare')
+      } else if (event.type === 'miss') {
+        // A missed star stings a little, but only a meteor costs a life.
+        sfx('deny')
+        fx.burst(event.x, H - 12, ['#8f8ac8', '#ffe9a0'], { count: 7, speed: 80 })
+        fx.float(Math.max(34, Math.min(W - 34, event.x)), H - 26, event.lost ? `−${event.lost}` : 'Missed', '#c9c4ee', 18)
       } else {
-        sfx(event.type === 'burn' ? 'boom' : 'hurt')
+        sfx('boom')
         buzz(50)
-        fx.shake(event.type === 'burn' ? 0.8 : 0.4)
-        if (event.type === 'burn') fx.burst(event.x, RIM + 10, ['#ff7a3a', '#ffd23f', '#5a3a4a'], { count: 26, speed: 260 })
+        fx.shake(0.8)
+        fx.burst(event.x, RIM + 10, ['#ff7a3a', '#ffd23f', '#5a3a4a'], { count: 26, speed: 260 })
         shell.say(`${run.lives} lives left.`)
       }
     }

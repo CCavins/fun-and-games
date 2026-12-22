@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { HEART_STREAK, jump, kindAt, multiplier, offset, startClimb, target, widthAt, type Climb } from '../src/hop/game.ts'
+import { HEART_STREAK, SKIES, ZAP, crackling, jump, kindAt, multiplier, offset, patience, skyAt, slip, startClimb, target, widthAt, type Climb, type Kind } from '../src/hop/game.ts'
 import { loadClimb, saveClimb } from '../src/hop/storage.ts'
 import { seeded } from '../src/slot.ts'
 
@@ -23,35 +23,69 @@ test('springy clouds skip one, fading clouds shrink and stop-start clouds rest',
   assert.notEqual(offset(stop, 0.2), offset(stop, 0.5))
 })
 
+test('thunderclouds crackle on and off, and landing on a live one costs a heart', () => {
+  const storm = Array.from({ length: 60 }, (_, i) => i).find(hops => kindAt(hops) === 'zap')!
+  assert.ok(!crackling(storm, 0) && crackling(storm, ZAP.safe + 0.1) && !crackling(storm, ZAP.total + 0.1))
+  const hit = jump({ ...startClimb(), hops: storm }, 0, undefined, true)
+  assert.ok(hit.zapped)
+  assert.deepEqual(hit.next, { hops: storm, score: 0, hearts: 2, streak: 0 })
+})
+
+test('each sky is reached in turn, brings something new and gives back a heart', () => {
+  assert.deepEqual(SKIES.map(sky => skyAt(sky.from)), [0, 1, 2, 3, 4, 5])
+  const seen = new Set<Kind>()
+  for (const [i, sky] of SKIES.slice(0, 5).entries()) {
+    const kinds = Array.from({ length: SKIES[i + 1].from - sky.from }, (_, k) => kindAt(sky.from + k))
+    assert.ok(kinds.some(kind => kind !== 'plain' && !seen.has(kind)), sky.name)
+    kinds.forEach(kind => seen.add(kind))
+  }
+  const climb = { hops: SKIES[1].from - 1, score: 0, hearts: 1, streak: 0 }
+  assert.equal(jump(climb, target(climb.hops).width / 2).next.hearts, 2)
+  assert.equal(jump({ ...climb, hearts: 3 }, 0).next.hearts, 3)
+})
+
+test('the climb keeps getting harder', () => {
+  // Seconds a cloud spends within reach on each pass.
+  const time = (hops: number) => target(hops).width / target(hops).speed
+  for (const hops of [10, 20, 30, 45, 60, 90]) assert.ok(time(hops) < time(hops - 10) * 0.95, String(hops))
+  assert.equal(patience(0), Infinity)
+  assert.ok(patience(20) > patience(50) && patience(200) >= 4)
+  assert.deepEqual(slip({ hops: 20, score: 90, hearts: 3, streak: 4 }), { hops: 20, score: 90, hearts: 2, streak: 0 })
+})
+
 test('sharper timing climbs further and every climb ends', () => {
   const play = (seed: number, error: number) => {
     const random = seeded(seed)
     let climb = startClimb()
     let time = 0
     while (climb.hearts && time < 1800) {
-      let at = 0.5
-      while (Math.sign(offset(climb.hops, at)) === Math.sign(offset(climb.hops, at + 1 / 60)) && at < 12) at += 1 / 60
+      let at = 0.4
+      const crosses = () => Math.sign(offset(climb.hops, at)) !== Math.sign(offset(climb.hops, at + 1 / 60)) && !crackling(climb.hops, at)
+      while (!crosses() && at < 12) at += 1 / 60
       at = Math.max(0, at + (random() + random() + random() - 1.5) * error)
-      climb = jump(climb, offset(climb.hops, at), widthAt(climb.hops, at)).next
-      time += at + 0.52
+      if (at > patience(climb.hops)) climb = slip(climb)
+      else climb = jump(climb, offset(climb.hops, at), widthAt(climb.hops, at), crackling(climb.hops, at)).next
+      time += Math.min(at, patience(climb.hops)) + 0.6
     }
     return { climb, time }
   }
-  const runs = (error: number) => Array.from({ length: 21 }, (_, i) => play(i + 1, error)).sort((a, b) => a.climb.score - b.climb.score)
+  const runs = (error: number) => Array.from({ length: 41 }, (_, i) => play(i + 1, error)).sort((a, b) => a.climb.score - b.climb.score)
   const casual = runs(0.5)
   const sharp = runs(0.3)
+  const ace = runs(0.18)
   const tell = ({ climb, time }: { climb: Climb; time: number }) => `${climb.hops} hops in ${time.toFixed(0)}s for ${climb.score}`
-  console.log(`Cloud Hop: casual ${tell(casual[10])}, sharp ${tell(sharp[10])}, best ${tell(sharp[20])}`)
-  assert.ok(sharp[10].climb.score > casual[10].climb.score)
-  assert.ok(sharp.every(({ climb }) => !climb.hearts))
+  console.log(`Cloud Hop: casual ${tell(casual[20])}, sharp ${tell(sharp[20])}, ace ${tell(ace[20])}, best ${tell(ace[40])}`)
+  assert.ok(sharp[20].climb.hops > casual[20].climb.hops)
+  assert.ok(ace[20].climb.hops > sharp[20].climb.hops)
+  assert.ok(ace.every(({ climb }) => !climb.hearts))
 })
 
 test('each cloud passes through the center, stays on screen and gives time to land', () => {
   for (const hops of [0, 1, 5, 10, 30, 45, 46, 1000]) {
     const { width, speed } = target(hops)
     const edge = (360 - width) / 2 - 5
-    assert.ok(width / speed >= (hops > 45 ? 0.27 : 0.4))
-    if (kindAt(hops) !== 'stop') assert.ok(Math.abs(offset(hops, edge / speed)) < 0.001)
+    assert.ok(width / speed >= (hops > 60 ? 0.17 : 0.34))
+    if (!['stop', 'surge'].includes(kindAt(hops))) assert.ok(Math.abs(offset(hops, edge / speed)) < 0.001)
     for (let frame = 0; frame <= 600; frame++) {
       assert.ok(Math.abs(offset(hops, frame / 60)) <= edge)
     }

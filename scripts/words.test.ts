@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { seeded } from '../src/slot.ts'
-import { COLS, LIVES, SIZE, blast, findWords, hasWord, play, shuffle, startRun, trace, unpack, wordOf, worth, type Run } from '../src/words/game.ts'
+import { COLS, LIVES, SIZE, SPARE, WORDS, blast, findWords, hasWord, lettersNeeded, play, shuffle, startRun, trace, unpack, wordOf, worth, type Run } from '../src/words/game.ts'
 import { loadWords, saveWords } from '../src/words/storage.ts'
 
 const store = new Map<string, string>()
@@ -87,6 +87,23 @@ test('thorns bite when their timer runs out, and playing one removes it', () => 
   assert.equal(safe.lives, LIVES)
 })
 
+test('running out of words costs a life, and filling the vine early pays', () => {
+  const short = { ...board(PLAIN), left: 1 }
+  const empty = play(short, [2, 3, 4], list, seeded(3))!
+  assert.ok(empty.events.some(event => event.type === 'empty'))
+  assert.deepEqual([short.lives, short.left, short.level, short.climbed], [LIVES - 1, WORDS, 1, 3])
+  const last = { ...board(PLAIN), left: 1, lives: 1 }
+  play(last, [2, 3, 4], list, seeded(3))
+  assert.ok(last.over)
+  const full = { ...board(PLAIN), left: 5, climbed: lettersNeeded(1) - 3 }
+  play(full, [2, 3, 4], list, seeded(3))
+  assert.deepEqual([full.level, full.left, full.climbed, full.lives, full.score], [2, WORDS, 0, LIVES, 30 + 4 * SPARE])
+  // Even the last word can fill it.
+  const just = { ...board(PLAIN), left: 1, climbed: lettersNeeded(1) - 3 }
+  play(just, [2, 3, 4], list, seeded(3))
+  assert.deepEqual([just.level, just.lives], [2, LIVES])
+})
+
 test('typing a word finds tiles that spell it, and prefers thorns', () => {
   const run = board('one ab one cd xxxxx xxxxx xxxxx xxxxx'.replace(/\s/g, ''))
   run.tiles[5].kind = 'thorn'
@@ -116,6 +133,9 @@ test('saves come back whole, and damaged ones are dropped', () => {
   saveWords(run)
   assert.deepEqual(loadWords().saved, run)
   assert.equal(loadWords().longest, 'stone')
+  const { left: _left, ...old } = run
+  store.set('fag.words', JSON.stringify({ best: 70, saved: old }))
+  assert.equal(loadWords().saved?.left, WORDS)
   for (const wreck of [{ tiles: [] }, { lives: 9 }, { tiles: run.tiles.map(tile => ({ ...tile, letter: '<b>' })) }]) {
     store.set('fag.words', JSON.stringify({ best: 70, saved: { ...run, ...wreck } }))
     assert.deepEqual([loadWords().best, loadWords().saved], [70, null])
@@ -127,9 +147,11 @@ test('sharper players last longer and score more, and every run ends', () => {
   const middle = (runs: Run[], of: (run: Run) => number) => runs.map(of).sort((a, b) => a - b)[5]
   const casual = seeds.map(seed => game(seed, 2, 4))
   const sharp = seeds.map(seed => game(seed, 7, 6))
+  // Plays the best of everything it sees and never forgets a thorn.
+  const expert = seeds.map(seed => game(seed, 60, 8))
   const show = (runs: Run[]) => `level ${middle(runs, run => run.level)}, ${middle(runs, run => run.words)} words, ${middle(runs, run => run.score)} (best ${Math.max(...runs.map(run => run.score))})`
-  console.log(`Word Vine: casual ${show(casual)} | sharp ${show(sharp)}`)
-  assert.ok([...casual, ...sharp].every(run => run.over))
+  console.log(`Word Vine: casual ${show(casual)} | sharp ${show(sharp)} | expert ${show(expert)}`)
+  assert.ok([...casual, ...sharp, ...expert].every(run => run.over))
   assert.ok(middle(casual, run => run.words) >= 15)
   assert.ok(middle(sharp, run => run.score) > middle(casual, run => run.score) * 2)
 })

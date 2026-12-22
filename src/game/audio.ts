@@ -123,13 +123,37 @@ export function comboNote(step: number): void {
   tone({ freq: freq * 2, dur: 0.12, gain: 0.02 })
 }
 
-const CHIMES = [392, 523.25, 659.25, 783.99, 987.77, 1174.66]
+const SCALE = [261.63, 293.66, 329.63, 392, 440, 523.25]
 
-/** Each Echo Chime pad has its own bell, so patterns can be learned by ear. */
-export function chime(pad: number, dur = 0.5): void {
-  const freq = CHIMES[pad] ?? CHIMES[0]
-  tone({ freq, dur, gain: 0.09 })
-  tone({ freq: freq * 2.76, dur: dur * 0.45, gain: 0.018 })
+/** Each Echo Chime singer has its own pitch and its own kind of voice, so tunes can be learned by ear. */
+export function sing(singer: number, dur = 0.42): void {
+  const freq = SCALE[singer] ?? SCALE[0]
+  if (singer === 0) { // Frog: a deep croak.
+    tone({ freq: freq * 0.94, to: freq, dur, type: 'square', gain: 0.028 })
+    tone({ freq: freq / 2, dur: dur * 0.8, type: 'triangle', gain: 0.07 })
+  } else if (singer === 1) { // Fox: warm and round.
+    tone({ freq, dur, type: 'triangle', gain: 0.1 })
+    tone({ freq: freq * 2, dur: dur * 0.6, gain: 0.02 })
+  } else if (singer === 2) { // Bird: a whistle that swoops up.
+    tone({ freq: freq * 1.8, to: freq * 2, dur: dur * 0.9, gain: 0.06 })
+    tone({ freq, dur, gain: 0.05 })
+  } else if (singer === 3) { // Pig: a little brassy.
+    tone({ freq, dur, type: 'sawtooth', gain: 0.026 })
+    tone({ freq, dur, gain: 0.05 })
+  } else if (singer === 4) { // Duck: a short, buzzy quack.
+    tone({ freq: freq * 1.08, to: freq, dur: dur * 0.7, type: 'square', gain: 0.026 })
+    tone({ freq: freq * 3, dur: dur * 0.25, type: 'square', gain: 0.008 })
+  } else { // Bat: a high glass bell.
+    tone({ freq, dur: dur * 1.3, gain: 0.08 })
+    tone({ freq: freq * 2.76, dur: dur * 0.6, gain: 0.018 })
+  }
+}
+
+/** The backing band behind the singers. */
+export function drum(part: 'kick' | 'hat' | 'bass', step = 0): void {
+  if (part === 'kick') tone({ freq: 125, to: 46, dur: 0.13, gain: 0.09 })
+  else if (part === 'hat') tone({ freq: 6200, dur: 0.03, type: 'square', gain: 0.004 })
+  else tone({ freq: [65.41, 98, 110, 98][step % 4], dur: 0.24, type: 'triangle', gain: 0.075 })
 }
 
 export function buzz(pattern: number | number[]): void {
