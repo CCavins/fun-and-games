@@ -1,5 +1,5 @@
 import { readSlot, writeSlot } from '../slot.ts'
-import { ENEMIES, TROOPS, UPGRADES, startRun, type Run, type Unit } from './game.ts'
+import { ENEMIES, TROOPS, UPGRADES, campHealth, startRun, type Run, type Unit } from './game.ts'
 
 const KEY = 'fag.rampart'
 const isNumber = Number.isFinite as (value: unknown) => value is number
@@ -10,10 +10,15 @@ function validUnit(unit: Unit | null | undefined, kinds: object): boolean {
     && (unit!.facing === 1 || unit!.facing === -1)
 }
 
+/** Battles saved before the enemy camp had health get a fresh one. */
+function upgrade(run: Run | null | undefined): Run | null | undefined {
+  return run && run.camp === undefined ? { ...run, camp: campHealth(0), campMax: campHealth(0), razed: 0 } : run
+}
+
 function valid(run: Run | null | undefined): run is Run {
   if (!run || (run.phase !== 'battle' && run.phase !== 'pick')) return false
-  if (![run.wave, run.nextId, run.kills, run.score].every(Number.isSafeInteger) || run.wave < 1 || run.score < 0) return false
-  if (![run.time, run.castle, run.castleMax, run.supplies, run.clock, run.rallied].every(isNumber) || run.castle <= 0) return false
+  if (![run.wave, run.nextId, run.kills, run.score, run.razed].every(Number.isSafeInteger) || run.wave < 1 || run.score < 0) return false
+  if (![run.time, run.castle, run.castleMax, run.supplies, run.clock, run.rallied, run.camp, run.campMax].every(isNumber) || run.castle <= 0) return false
   if (!validUnit(run.hero, { hero: 1 }) || ![run.hero.down, run.hero.slam, run.hero.rally].every(isNumber)) return false
   if (![run.allies, run.foes, run.shots, run.outposts, run.queue, run.picks, run.offers].every(Array.isArray)) return false
   if (!run.allies.every(unit => validUnit(unit, TROOPS)) || !run.foes.every(unit => validUnit(unit, ENEMIES))) return false
@@ -30,7 +35,8 @@ export function loadRampart(): { best: number; wave: number; saved: Run | null }
   try {
     const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; wave?: number; saved?: Run | null }
     const count = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0 ? value as number : 0
-    return { best: count(data.best), wave: count(data.wave), saved: valid(data.saved) ? data.saved : null }
+    const saved = upgrade(data.saved)
+    return { best: count(data.best), wave: count(data.wave), saved: valid(saved) ? saved : null }
   } catch {
     return { best: 0, wave: 0, saved: null }
   }

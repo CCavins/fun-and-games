@@ -5,10 +5,16 @@ export const FIELD = 2000
 export const CASTLE = 120
 export const CAMP = 1930
 export const OUTPOSTS = [560, 1000, 1440]
-export const MAX_ALLIES = 16
-/** Troops hold here, out of reach of the enemy gate. */
-const FRONT = OUTPOSTS[2] + 50
+export const MAX_ALLIES = 12
+/** The wall of the enemy camp, which troops march up to and attack. */
+export const GATE = CAMP - 62
+const FRONT = GATE - 16
+/** The camp's archers cover the ground in front of it. */
+const COVER = 290
 const CAPTURE = 2.4
+
+/** What a shot at the camp aims for. Units count up from 1. */
+const CAMP_ID = 0
 
 export type TroopKind = 'soldier' | 'archer' | 'shield' | 'mage'
 export type EnemyKind = 'raider' | 'brute' | 'climber' | 'flyer' | 'ram' | 'boss'
@@ -56,7 +62,7 @@ export interface Unit {
   facing: 1 | -1
 }
 
-export interface Shot { id: number; from: number; x: number; to: number; target: number; damage: number; kind: 'arrow' | 'bolt'; high: boolean }
+export interface Shot { id: number; from: number; x: number; to: number; target: number; damage: number; kind: 'arrow' | 'bolt'; high: boolean; /** Fired from the enemy camp. */ foe?: boolean }
 export interface Outpost { x: number; owner: 'none' | 'ally' | 'enemy'; hold: number }
 
 export interface Mods {
@@ -79,6 +85,10 @@ export interface Run {
   nextId: number
   castle: number
   castleMax: number
+  /** Health of the enemy camp. At zero it lies in ruins until the next wave. */
+  camp: number
+  campMax: number
+  razed: number
   supplies: number
   hero: Unit & { move: -1 | 0 | 1; goal: number | null; down: number; slam: number; rally: number }
   allies: Unit[]
@@ -100,6 +110,8 @@ export type Event =
   | { type: 'hit'; x: number; damage: number; foe: boolean; high?: boolean }
   | { type: 'death'; x: number; kind: Unit['kind']; foe: boolean }
   | { type: 'castle'; damage: number }
+  | { type: 'camp'; damage: number }
+  | { type: 'raze'; bonus: number }
   | { type: 'capture'; x: number; owner: Outpost['owner'] }
   | { type: 'blast'; x: number; radius: number }
   | { type: 'wave'; wave: number }
@@ -127,7 +139,7 @@ function unit(id: number, kind: Unit['kind'], x: number, hp: number, facing: 1 |
 
 export function startRun(random: () => number = roll): Run {
   const run: Run = {
-    phase: 'battle', wave: 1, time: 0, nextId: 2, castle: 300, castleMax: 300, supplies: 70,
+    phase: 'battle', wave: 1, time: 0, nextId: 2, castle: 300, castleMax: 300, camp: campHealth(0), campMax: campHealth(0), razed: 0, supplies: 70,
     hero: { ...unit(1, 'hero', 330, 220, 1), move: 0, goal: null, down: 0, slam: 0, rally: 0 },
     allies: [], foes: [], shots: [],
     outposts: OUTPOSTS.map(x => ({ x, owner: 'none', hold: 0 })),
@@ -140,19 +152,24 @@ export function startRun(random: () => number = roll): Run {
   return run
 }
 
+/** Each camp you destroy is replaced by a stronger one. */
+export function campHealth(razed: number): number {
+  return Math.round(900 * 1.6 ** razed)
+}
+
 export function toughness(wave: number): number {
-  return 1 + (wave - 1) * 0.22 + Math.max(0, wave - 5) ** 2 * 0.03
+  return 1.2 + (wave - 1) * 0.36 + Math.max(0, wave - 6) ** 2 * 0.02
 }
 
 /** Each wave spends a budget on enemies that unlock over time, arriving in clumps. */
 export function waveQueue(wave: number, random: () => number = roll): Run['queue'] {
   const cost: Record<Exclude<EnemyKind, 'boss'>, number> = { raider: 10, climber: 13, flyer: 16, brute: 26, ram: 46 }
   const pool: (keyof typeof cost)[] = ['raider', 'raider', 'raider']
-  if (wave >= 2) pool.push('climber')
+  if (wave >= 2) pool.push('climber', 'climber', 'flyer')
   if (wave >= 3) pool.push('brute', 'raider')
-  if (wave >= 4) pool.push('flyer', 'flyer')
+  if (wave >= 4) pool.push('flyer', 'climber')
   if (wave >= 6) pool.push('ram', 'climber', 'brute')
-  let budget = 70 + wave * 30 + wave * wave * 1.5
+  let budget = 100 + wave * 45 + wave * wave
   const queue: Run['queue'] = []
   let at = 1.5
   if (wave % 5 === 0) {
@@ -167,14 +184,14 @@ export function waveQueue(wave: number, random: () => number = roll): Run['queue
       budget -= cost[kind]
       at += 0.45
     }
-    at += Math.max(0.9, 3.1 - wave * 0.1) * (0.6 + random() * 0.8)
+    at += Math.max(0.9, 2.3 - wave * 0.06) * (0.6 + random() * 0.8)
   }
   return queue.sort((a, b) => a.at - b.at)
 }
 
 export function income(run: Run): number {
   const held = run.outposts.filter(post => post.owner === 'ally').length
-  return (6.5 + held * 2.6) * run.mods.income
+  return (5 + held * 1.7) * run.mods.income
 }
 
 export function canSend(run: Run, kind: TroopKind): boolean {
@@ -207,6 +224,7 @@ export function useAbility(run: Run, ability: Ability, events: Event[] = []): bo
       if (foe.kind !== 'boss' && foe.kind !== 'ram') foe.x = Math.min(CAMP, foe.x + 34)
       strike(run, foe, SLAM.damage * run.mods.heroDamage, events)
     }
+    if (GATE - hero.x <= SLAM.radius) batter(run, SLAM.damage * run.mods.heroDamage, events)
   } else {
     hero.rally = RALLY.cooldown
     run.rallied = RALLY.time
@@ -230,12 +248,26 @@ function strike(run: Run, foe: Unit, damage: number, events: Event[]): void {
   events.push({ type: 'death', x: foe.x, kind: foe.kind, foe: true })
 }
 
-function wound(run: Run, target: Unit, attacker: Unit, damage: number, events: Event[]): void {
+/** Hit the enemy camp. When it falls, no more enemies come this wave. */
+function batter(run: Run, damage: number, events: Event[]): void {
+  if (run.camp <= 0) return
+  run.camp = Math.max(0, run.camp - damage)
+  events.push({ type: 'camp', damage: Math.round(damage) })
+  if (run.camp > 0) return
+  run.razed++
+  run.queue = []
+  const bonus = 300 * run.razed
+  run.score += bonus
+  run.supplies = Math.min(300, run.supplies + 60)
+  events.push({ type: 'raze', bonus })
+}
+
+function wound(run: Run, target: Unit, attacker: Unit | null, damage: number, events: Event[]): void {
   if (target.hp <= 0) return
   target.hp -= damage
   target.hurt = 0.16
   events.push({ type: 'hit', x: target.x, damage: Math.round(damage), foe: false })
-  if (target.kind === 'shield' && run.mods.thorns) strike(run, attacker, run.mods.thorns, events)
+  if (attacker && target.kind === 'shield' && run.mods.thorns) strike(run, attacker, run.mods.thorns, events)
   if (target.hp > 0) return
   events.push({ type: 'death', x: target.x, kind: target.kind, foe: false })
   if (target === run.hero) {
@@ -296,7 +328,7 @@ export function step(run: Run, dt: number, random: () => number = roll): Event[]
   const ranged = run.allies.filter(ally => ally.kind === 'archer' || ally.kind === 'mage').sort((a, b) => b.x - a.x)
   const lead = Math.min(FRONT, Math.max(melee[0]?.x ?? 0, hero.down > 0 ? 0 : hero.x, CASTLE + 200))
   const place = new Map<Unit, number>()
-  melee.forEach((ally, i) => place.set(ally, FRONT - i * 26))
+  melee.forEach((ally, i) => place.set(ally, FRONT - i * (lead > GATE - 150 ? 13 : 26)))
   ranged.forEach((ally, i) => place.set(ally, lead - 56 - i * 24))
 
   for (const ally of run.allies) {
@@ -314,6 +346,19 @@ export function step(run: Run, dt: number, random: () => number = roll): Event[]
         run.shots.push({ id: run.nextId++, from: ally.x, x: ally.x, to: target.x, target: target.id, damage, kind: ally.kind === 'mage' ? 'bolt' : 'arrow', high: target.kind === 'flyer' })
       } else strike(run, target, damageTo(target.kind as EnemyKind, ally.kind, damage), events)
       continue
+    }
+    const shoots = ally.kind === 'archer' || ally.kind === 'mage'
+    // Melee troops crowd the wall, so a few ranks can reach it together.
+    if (run.camp > 0 && GATE - ally.x <= (shoots ? stats.range : 80) && !nearest(run.foes, ally.x, 90, foe => canReach(ally.kind, foe))) {
+      ally.facing = 1
+      if (ally.wait <= 0) {
+        ally.wait = stats.rate / boost
+        ally.swing = 0.3
+        const damage = stats.damage * run.mods.damage * boost
+        if (shoots) run.shots.push({ id: run.nextId++, from: ally.x, x: ally.x, to: GATE, target: CAMP_ID, damage, kind: ally.kind === 'mage' ? 'bolt' : 'arrow', high: false })
+        else batter(run, damage, events)
+      }
+      if (shoots || GATE - ally.x < 34) continue
     }
     // Break the line to meet an enemy that comes close.
     const close = ally.kind === 'soldier' || ally.kind === 'shield' ? nearest(run.foes, ally.x, 150, foe => canReach(ally.kind, foe)) : null
@@ -366,6 +411,7 @@ export function step(run: Run, dt: number, random: () => number = roll): Event[]
 
   stepShots(run, dt, events)
   stepCastle(run, dt, events)
+  stepCamp(run, dt, hard)
   stepOutposts(run, dt, events)
   run.allies = run.allies.filter(ally => ally.hp > 0)
   run.foes = run.foes.filter(foe => foe.hp > 0)
@@ -412,9 +458,15 @@ function stepHero(run: Run, dt: number, boost: number, events: Event[]): void {
   hero.moving = dir !== 0
   if (dir) {
     hero.facing = dir
-    hero.x = Math.min(CAMP - 70, Math.max(CASTLE + 40, hero.x + dir * 150 * dt))
+    hero.x = Math.min(FRONT, Math.max(CASTLE + 40, hero.x + dir * 150 * dt))
   }
   const target = nearest(run.foes, hero.x, 62, () => true)
+  if (!target && run.camp > 0 && GATE - hero.x <= 62 && hero.wait <= 0 && !dir) {
+    hero.facing = 1
+    hero.wait = 0.55 / boost
+    hero.swing = 0.3
+    batter(run, 17 * run.mods.heroDamage * boost, events)
+  }
   if (!target || hero.wait > 0) return
   if (!dir) hero.facing = target.x < hero.x ? -1 : 1
   hero.wait = 0.55 / boost
@@ -425,6 +477,16 @@ function stepHero(run: Run, dt: number, boost: number, events: Event[]): void {
 function stepShots(run: Run, dt: number, events: Event[]): void {
   const flying: Shot[] = []
   for (const shot of run.shots) {
+    if (shot.foe) {
+      const target = [run.hero, ...run.allies].find(unit => unit.id === shot.target && unit.hp > 0)
+      if (target) shot.to = target.x
+      const pace = 380 * dt
+      if (Math.abs(shot.to - shot.x) > pace) {
+        shot.x += Math.sign(shot.to - shot.x) * pace
+        flying.push(shot)
+      } else if (target && (target !== run.hero || run.hero.down <= 0)) wound(run, target, null, shot.damage, events)
+      continue
+    }
     const target = run.foes.find(foe => foe.id === shot.target && foe.hp > 0)
     if (target) shot.to = target.x
     const pace = (shot.kind === 'arrow' ? 430 : 300) * dt
@@ -433,6 +495,7 @@ function stepShots(run: Run, dt: number, events: Event[]): void {
       flying.push(shot)
       continue
     }
+    if (shot.target === CAMP_ID) batter(run, shot.damage, events)
     if (shot.kind === 'bolt') {
       const radius = 62 * run.mods.splash
       events.push({ type: 'blast', x: shot.to, radius })
@@ -450,6 +513,14 @@ function stepCastle(run: Run, dt: number, events: Event[]): void {
     const target = nearest(run.foes, CASTLE, 330, () => true)
     if (target) strike(run, target, damageTo(target.kind as EnemyKind, 'archer', 13), events)
   }
+}
+
+/** The camp shoots back at whoever is closest. */
+function stepCamp(run: Run, dt: number, hard: number): void {
+  const beat = (time: number) => Math.floor(time / 1.1)
+  if (run.camp <= 0 || beat(run.time) === beat(run.time - dt)) return
+  const target = nearest(run.hero.down > 0 ? run.allies : [run.hero, ...run.allies], GATE, COVER, () => true)
+  if (target) run.shots.push({ id: run.nextId++, from: GATE, x: GATE, to: target.x, target: target.id, damage: Math.round(11 * (0.6 + hard * 0.4)), kind: 'arrow', high: false, foe: true })
 }
 
 function stepOutposts(run: Run, dt: number, events: Event[]): void {
@@ -487,6 +558,13 @@ export function pick(run: Run, id: string, random: () => number = roll): boolean
   run.clock = 0
   run.queue = waveQueue(run.wave, random)
   run.castle = Math.min(run.castleMax, run.castle + 25)
+  if (run.camp <= 0) {
+    // A stronger camp goes up, and the army regroups for the next push.
+    run.camp = run.campMax = campHealth(run.razed)
+    run.allies.forEach((ally, i) => { ally.x = Math.min(ally.x, OUTPOSTS[0] - 40 - i * 20) })
+    run.hero.x = Math.min(run.hero.x, OUTPOSTS[0])
+    run.hero.goal = null
+  }
   run.phase = 'battle'
   return true
 }
