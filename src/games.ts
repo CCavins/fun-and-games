@@ -15,6 +15,7 @@ import { clearSlide, loadSlide } from './slide/storage.ts'
 import { clearRampart, loadRampart } from './rampart/storage.ts'
 import { clearSwarm, loadSwarm } from './swarm/storage.ts'
 import { clearComet, loadComet } from './comet/storage.ts'
+import { clearWords, loadWords } from './words/storage.ts'
 import { clearDash, loadDash } from './dash/storage.ts'
 
 export function library() {
@@ -33,6 +34,7 @@ export function library() {
   const rampart = loadRampart()
   const swarm = loadSwarm()
   const comet = loadComet()
+  const words = loadWords()
   return [
     {
       id: 'rampart' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./rampart/play.ts')).mountRampart(app),
@@ -78,6 +80,21 @@ export function library() {
         'Green pads bounce you away with extra speed. A black hole or a trip into deep space puts you back where you were and still costs a stroke.',
         'Beat par for more points. Each star you pass through is worth 100, and a hole in one is worth 1,000. You move on after four strokes over par.',
         'Every run is a new nine-hole course. On a keyboard, aim with left and right, set the power with up and down, then press Space.',
+      ],
+    },
+    {
+      id: 'words' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./words/play.ts')).mountWords(app),
+      name: 'Word Vine', category: 'Puzzle',
+      description: 'Trace letters into words and beat the thorns.',
+      best: words.best, saved: Boolean(words.saved),
+      note: words.longest ? `Longest word ${words.longest}` : '',
+      reset: clearWords,
+      rules: [
+        'Drag across touching letters, in any direction, to spell a word of three letters or more. You can also type it and press Enter.',
+        'Longer words are worth far more. Five letters also clear the tiles around the last one, and six clear its whole row. Several long words in a row raise your multiplier.',
+        'Gold letters double the word. Red thorn letters count down with every word you play. Use or clear them before they reach zero, or they cost a life.',
+        'Fill the vine to reach the next level and earn another shuffle. Thorns grow faster as you climb. A word of seven letters wins back a life.',
+        'The run ends when you lose all three lives. There’s no clock, so take your time.',
       ],
     },
     {
