@@ -1,0 +1,113 @@
+.rampart {
+  height: 100dvh;
+  max-width: 1080px;
+  margin: auto;
+  padding: calc(var(--safe-t) + 8px) 10px calc(var(--safe-b) + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #fff;
+  background: linear-gradient(#23295c, #171a3d);
+  user-select: none;
+  -webkit-user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.rampart > header, .rampart-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  font-weight: 800;
+}
+.rampart > header { font-size: 21px; letter-spacing: -.03em; }
+.rampart > header > :last-child { justify-self: end; }
+.rampart-stats { font-size: 15px; }
+.rampart-stats > :last-child { justify-self: end; }
+.rampart-stats strong { font-size: 26px; line-height: 1; }
+.rampart .wall { padding-right: 12px; display: flex; align-items: center; gap: 6px; }
+.rampart .wall .glyph { width: 19px; color: #9fd0ff; }
+.rampart .track { flex: 1; max-width: 150px; height: 11px; border-radius: 8px; background: #0c0e2a; overflow: hidden; }
+.rampart .track i { display: block; height: 100%; border-radius: 8px; background: linear-gradient(#83e6a5, #39b56d); transform-origin: left; }
+.rampart .low .track i { background: linear-gradient(#ff9a86, #e5463a); }
+.rampart .field { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #6cc4ee; }
+.rampart .field > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.rampart .map { position: absolute; top: 8px; left: 8px; right: 8px; height: 30px; padding: 4px 0; border: 0; background: none; }
+.rampart .map canvas { display: block; width: 100%; height: 22px; border-radius: 9px; background: #10133ab8; }
+.rampart .banner-note {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 30px;
+  background: #171a3de6;
+  font-weight: 750;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.rampart [hidden] { display: none !important; }
+.supplies { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+.supplies span:first-child { display: flex; align-items: center; gap: 4px; min-width: 56px; }
+.supplies .glyph, .troops small .glyph { color: #ffd23f; }
+.supplies .glyph { width: 18px; }
+.supplies .track { max-width: none; }
+.rampart .supplies .track i { background: linear-gradient(#ffe48a, #f2b01e); }
+.supplies small { color: #c9cdf2; text-align: right; white-space: nowrap; }
+.troops, .hero-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+.rampart :is(.troops, .hero-pad) button {
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 15px;
+  background: #3c458f;
+  box-shadow: inset 0 -4px 0 #0003, inset 0 0 0 1.5px #ffffff24;
+  color: #fff;
+  font-weight: 750;
+  touch-action: manipulation;
+}
+.troops button { display: grid; grid-template-columns: 1fr; justify-items: center; padding: 3px 2px 8px; font-size: 13.5px; line-height: 1.15; }
+.troops .face canvas { display: block; width: 46px; height: 46px; }
+.troops small { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
+.troops small .glyph { width: 13px; height: 13px; }
+.rampart .cool { position: absolute; inset: 0; background: #0b0d2bb8; transform-origin: bottom; scale: 1 var(--left, 0); }
+.rampart button[aria-disabled="true"] > :not(.cool) { opacity: .55; }
+.hero-pad button { min-height: 54px; font-size: 16px; }
+.rampart .hero-pad [data-ability="slam"] { background: #c2541f; }
+.rampart .hero-pad [data-ability="rally"] { background: #a87a00; }
+.hero-pad .glyph { width: 28px; height: 28px; stroke-width: 3; }
+.hero-pad [data-move] { touch-action: none !important; }
+
+.rampart .picker {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-content: center;
+  grid-template-columns: min(100%, 330px);
+  gap: 8px;
+  padding: 14px;
+  background: #11143ad0;
+  text-align: center;
+  overflow: auto;
+}
+.picker h2, .picker p { margin: 0; }
+.picker h2 { font-size: 25px; letter-spacing: -.03em; }
+.picker p { font-weight: 600; margin-bottom: 4px; color: #d5d8f7; }
+.picker button { display: grid; gap: 2px; text-align: left; border: 0; border-radius: 16px; padding: 11px 15px; background: #fff; color: #20203e; box-shadow: 0 4px 0 #6d75bd; }
+.picker button b { font-size: 18px; }
+.picker button small { color: #5a34dd; font-weight: 750; }
+.picker button span { color: #53536f; font-size: 14.5px; }
+
+@media (min-width: 700px) {
+  .rampart .picker { grid-template-columns: repeat(3, minmax(0, 230px)); }
+  .picker h2, .picker p { grid-column: 1 / -1; }
+  .picker button { align-content: start; padding: 18px; }
+  .troops button { grid-template-columns: auto 1fr auto; align-items: center; justify-items: start; gap: 10px; padding: 4px 16px 7px 10px; font-size: 16px; }
+}
+@media (max-height: 640px) {
+  .troops .face canvas { width: 32px; height: 32px; }
+  .hero-pad button { min-height: 44px; }
+}

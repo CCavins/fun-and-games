@@ -1,0 +1,37 @@
+.game-shell { position: relative; }
+.countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  font-size: clamp(90px, 30vw, 150px);
+  font-weight: 900;
+  color: #fff;
+  -webkit-text-stroke: 3px #20203d;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #20203d55;
+  pointer-events: none;
+}
+.countdown[hidden] { display: none; }
+dialog.game-menu .goal {
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--menu-link) 12%, transparent);
+  color: var(--menu-link);
+  font-weight: 700;
+}
+.rewards { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; }
+.rewards[hidden], .rewards:empty { display: none; }
+.rewards li { display: flex; width: auto; height: auto; border: 0; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 13px; background: #ffd23f; color: #3a2800; font-weight: 750; font-size: 15px; line-height: 1.2; text-align: left; }
+.rewards .goal { background: #1d9a5b; color: #fff; }
+.rewards i.medal { width: 20px; height: 20px; }
+.rewards .glyph { width: 18px; height: 18px; stroke-width: 3; }
+.daily-mark { display: block; font-size: 12px; letter-spacing: 0; text-align: center; opacity: .8; font-weight: 700; line-height: 1.2; }
+@media (prefers-reduced-motion: no-preference) {
+  .game-menu[open] .rewards li { animation: reward .4s cubic-bezier(.2,1.6,.4,1) backwards; }
+  .rewards li:nth-child(2) { animation-delay: .12s !important; }
+  .rewards li:nth-child(3) { animation-delay: .24s !important; }
+}
+@keyframes reward { from { scale: .5; opacity: 0; } }

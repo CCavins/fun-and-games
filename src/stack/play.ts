@@ -1,106 +1,78 @@
 import { icon } from '../icons.ts'
-import { isMuted, setMuted, sfx } from '../game/audio.ts'
-import { loadMuted, saveMuted } from '../storage.ts'
-import { BLOCK_H, H, W, drop, height, startRun, stepMove } from './game.ts'
+import { buzz, comboNote, sfx } from '../game/audio.ts'
+import { Fx, ease } from '../fx.ts'
+import { mountShell, sharpCanvas } from '../shell.ts'
+import { BLOCK_H, GLOW_AT, H, W, drop, glowing, height, startRun, stepMove } from './game.ts'
 import { loadStack, saveStack } from './storage.ts'
 import './play.css'
 
 const TONES = ['#f4e4b3', '#f0d48a', '#e7c56e', '#f7edd0', '#ead7a0', '#dcc27a']
+
+// The climb runs from a meadow at dawn out into deep space.
+const SKIES = [
+  { at: 0, name: 'The meadow', top: [98, 176, 240], low: [255, 224, 178] },
+  { at: 12, name: 'Above the clouds', top: [58, 124, 214], low: [168, 218, 255] },
+  { at: 26, name: 'Edge of the sky', top: [24, 34, 104], low: [104, 122, 214] },
+  { at: 42, name: 'Orbit', top: [10, 12, 44], low: [44, 38, 104] },
+  { at: 65, name: 'Deep space', top: [28, 8, 52], low: [98, 32, 104] },
+]
+const zoneAt = (level: number) => SKIES.findLastIndex(sky => level >= sky.at)
+
+interface Scrap { x: number; y: number; w: number; vx: number; vy: number; spin: number; angle: number; color: string }
 
 export function mountStack(root: HTMLElement) {
   const loaded = loadStack()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
   let previousBest = loaded.best
-  let frame = 0
-  let last = performance.now()
   let ending = 0
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  setMuted(loadMuted())
+  let scraps: Scrap[] = []
 
-  root.innerHTML = `
-    <main class="stack" aria-label="Moon Stack">
-      <header>
-        <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
-        <strong>Moon Stack</strong>
-        <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
-      </header>
+  const targetLift = () => Math.max(0, (run.slabs.length + 2) * BLOCK_H - (H - 90))
+  let lift = targetLift()
+
+  const shell = mountShell(root, {
+    id: 'stack',
+    name: 'Moon Stack',
+    body: `
       <div class="stack-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span class="stack-meta"><b data-height></b><small data-combo></small></span>
       </div>
-      <canvas width="${W}" height="${H}" aria-label="Moon tower. Tap or press Space to drop the moving block."></canvas>
-      <p class="hint">Tap when the block lines up. A perfect drop can grow the tower again.</p>
-      <div class="sr-only" role="status"></div>
-      <dialog class="stack-menu game-menu" aria-labelledby="stack-title">
-        <h2 id="stack-title"></h2>
-        <p></p>
-        <button class="launch-btn" data-resume>Resume</button>
-        <button class="launch-btn" data-again>Start over</button>
-        <button data-audio></button>
-        <a href="#/games/stack" data-help>How to play</a>
-        <a href="#/">Back to games</a>
-      </dialog>
-    </main>`
-
-  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!
-  const canvas = root.querySelector('canvas')!
-  const ctx = canvas.getContext('2d')!
-  const menu = root.querySelector('dialog')!
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = W * dpr
-  canvas.height = H * dpr
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      <canvas aria-label="Moon tower. Tap or press Space to drop the moving block."></canvas>
+      <p class="hint">Tap when the block lines up</p>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · Height ${height(run)} · Best ${record.toLocaleString()}`,
+    overTitle: () => 'Tower toppled',
+    save: persist,
+    onPause: () => window.clearTimeout(ending),
+    restart() {
+      previousBest = record
+      run = startRun()
+      scraps = []
+      lift = targetLift()
+      fx.clear()
+      persist()
+    },
+    onKey(event) {
+      if (event.repeat || (event.code !== 'Space' && event.key !== 'Enter')) return
+      event.preventDefault()
+      place()
+    },
+  })
+  const fx = new Fx(shell.reduce)
+  const canvas = shell.get<HTMLCanvasElement>('canvas')
+  const ctx = sharpCanvas(canvas, W, H)
+  const slabY = (index: number) => H - 28 - (index + 1) * BLOCK_H + lift
 
   function hud() {
-    get('[data-score]').textContent = run.score.toLocaleString()
-    get('[data-best]').textContent = record.toLocaleString()
-    get('[data-height]').textContent = `Height ${height(run)}`
-    get('[data-combo]').textContent = run.combo ? `Combo ${run.combo}` : 'No combo'
-  }
-
-  function slabY(index: number, lift: number): number {
-    return H - 28 - (index + 1) * BLOCK_H + lift
-  }
-
-  function draw() {
-    const sky = ctx.createLinearGradient(0, 0, 0, H)
-    sky.addColorStop(0, '#1b2458')
-    sky.addColorStop(1, '#3d2f6e')
-    ctx.fillStyle = sky
-    ctx.fillRect(0, 0, W, H)
-    ctx.fillStyle = '#ffffff33'
-    for (let i = 0; i < 22; i++) ctx.fillRect((i * 53) % W, (i * 37) % 220, 2, 2)
-
-    const lift = Math.max(0, (run.slabs.length + 2) * BLOCK_H - (H - 90))
-    for (let i = 0; i < run.slabs.length; i++) {
-      const slab = run.slabs[i]
-      const y = slabY(i, lift)
-      if (y > H || y + BLOCK_H < 0) continue
-      ctx.fillStyle = TONES[slab.tone % TONES.length]
-      ctx.beginPath()
-      ctx.roundRect(slab.x, y, slab.w, BLOCK_H - 3, 8)
-      ctx.fill()
-      ctx.fillStyle = '#ffffff66'
-      ctx.beginPath()
-      ctx.roundRect(slab.x + 6, y + 4, Math.max(8, slab.w - 12), 4, 3)
-      ctx.fill()
-    }
-
-    if (!run.over) {
-      const y = slabY(run.slabs.length, lift)
-      ctx.fillStyle = '#fff4c8'
-      ctx.beginPath()
-      ctx.roundRect(run.moverX, y, run.moverW, BLOCK_H - 3, 8)
-      ctx.fill()
-      ctx.strokeStyle = run.combo > 0 ? '#ffe08a' : '#ffffff55'
-      ctx.lineWidth = 2
-      ctx.stroke()
-    }
-
-    ctx.fillStyle = '#c9b48a'
-    ctx.fillRect(0, H - 18, W, 18)
+    shell.get('[data-score]').textContent = run.score.toLocaleString()
+    shell.get('[data-best]').textContent = record.toLocaleString()
+    shell.get('[data-height]').textContent = `Height ${height(run)}`
+    shell.get('[data-combo]').textContent = glowing(run) ? 'Moonglow ×2' : run.combo ? `${run.combo} of ${GLOW_AT} perfect` : ''
   }
 
   function persist() {
@@ -108,130 +80,168 @@ export function mountStack(root: HTMLElement) {
     hud()
   }
 
-  function tick(now: number) {
-    const dt = Math.min(0.032, (now - last) / 1000)
-    last = now
-    if (!menu.open && !run.over) run = stepMove(run, reduce ? Math.min(dt, 0.02) : dt)
-    draw()
-    if (!menu.open && !run.over) frame = requestAnimationFrame(tick)
+  function scrap(x: number, w: number, y: number, side: number) {
+    if (w < 1 || shell.reduce) return
+    scraps.push({ x, y, w, vx: side * 50, vy: -30, spin: side * 2.4, angle: 0, color: '#fff4c8' })
   }
 
   function place() {
-    if (menu.open || run.over) return
+    if (!shell.playing()) return
+    const before = run
+    const y = slabY(before.slabs.length)
     const result = drop(run)
     run = result.run
-    if (result.event === 'miss') sfx('deny')
-    else if (result.event === 'perfect') sfx('perfect')
-    else sfx('drop')
+    const placed = run.slabs[run.slabs.length - 1]
+    if (result.event === 'miss') {
+      scrap(before.moverX, before.moverW, y, before.dir)
+      sfx('hurt')
+      buzz(80)
+      fx.shake(0.5)
+      ending = window.setTimeout(shell.showMenu, shell.reduce ? 150 : 750)
+    } else if (result.event === 'perfect') {
+      comboNote(run.combo - 1)
+      buzz(12)
+      fx.ring(placed.x + placed.w / 2, y + BLOCK_H / 2, '#ffe08a', placed.w * 0.7)
+      fx.float(placed.x + placed.w / 2, y - 12, `Perfect +${result.gained}`, '#ffe08a')
+    } else {
+      sfx('drop')
+      scrap(before.moverX, placed.x - before.moverX, y, -1)
+      const right = placed.x + placed.w
+      scrap(right, before.moverX + before.moverW - right, y, 1)
+      fx.float(placed.x + placed.w / 2, y - 12, `+${result.gained}`)
+    }
+    if (result.event !== 'miss') {
+      const zone = zoneAt(height(run))
+      if (run.combo === GLOW_AT) {
+        fx.float(W / 2, 150, 'Moonglow! Points ×2', '#ffe08a', 28)
+        fx.shake(0.3)
+        sfx('power')
+      } else if (zone > zoneAt(height(before))) {
+        fx.float(W / 2, 150, SKIES[zone].name, '#fff', 30)
+        sfx('fanfare')
+      }
+    }
     persist()
-    get('[role=status]').textContent = result.event === 'miss'
+    shell.say(result.event === 'miss'
       ? 'The block missed the tower.'
-      : `${result.event === 'perfect' ? 'Perfect drop. ' : ''}+${result.gained}. Height ${height(run)}.`
-    draw()
-    if (run.over) finishSoon()
+      : `${result.event === 'perfect' ? 'Perfect drop. ' : ''}+${result.gained}. Height ${height(run)}.`)
   }
 
-  function finishSoon() {
-    if (ending) return
-    const reveal = (event: Event) => {
-      event.preventDefault()
-      event.stopPropagation()
-      finish()
+  function slabShape(x: number, y: number, w: number, color: string) {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.roundRect(x, y, w, BLOCK_H - 3, Math.min(8, w / 2))
+    ctx.fill()
+    if (w < 20) return
+    ctx.fillStyle = '#ffffff66'
+    ctx.beginPath()
+    ctx.roundRect(x + 6, y + 4, w - 12, 4, 3)
+    ctx.fill()
+  }
+
+  let drawnAt = performance.now()
+  function draw() {
+    // Falling scraps keep moving after the run ends, so they use their own clock.
+    const now = performance.now()
+    const dt = Math.min(0.032, (now - drawnAt) / 1000)
+    drawnAt = now
+    if (run.over) fx.step(dt)
+    lift = shell.reduce ? targetLift() : ease(lift, targetLift(), dt, 9)
+    for (const s of scraps) {
+      s.vy += 900 * dt
+      s.x += s.vx * dt
+      s.y += s.vy * dt
+      s.angle += s.spin * dt
     }
-    const finish = () => {
-      window.clearTimeout(ending)
-      ending = 0
-      window.removeEventListener('click', reveal, true)
-      showMenu()
+    scraps = scraps.filter(s => s.y < H + 60)
+
+    fx.begin(ctx)
+    const climbed = lift / BLOCK_H + (lift ? 13 : run.slabs.length - 1)
+    const zone = zoneAt(climbed)
+    const here = SKIES[zone]
+    const next = SKIES[zone + 1] ?? here
+    const t = next === here ? 0 : (climbed - here.at) / (next.at - here.at)
+    const mix = (a: number[], b: number[]) => `rgb(${a.map((value, i) => Math.round(value + (b[i] - value) * t)).join()})`
+    const sky = ctx.createLinearGradient(0, 0, 0, H)
+    sky.addColorStop(0, mix(here.top, next.top))
+    sky.addColorStop(1, mix(here.low, next.low))
+    ctx.fillStyle = sky
+    ctx.fillRect(-20, -20, W + 40, H + 40)
+    const night = Math.max(0, Math.min(1, (climbed - 16) / 16))
+    if (night) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${night * 0.7})`
+      for (let i = 0; i < 50; i++) ctx.fillRect((i * 53) % W, (i * 71 + lift * 0.12) % H, 1.5 + i % 3 * 0.6, 1.5 + i % 3 * 0.6)
+      // Two planets drift past at different depths.
+      for (const [x, start, size, color, shade] of [[72, 1100, 34, '#ffb27a', '#e2824f'], [290, 1900, 52, '#8fd0ff', '#5d9ae0']] as const) {
+        const y = lift * 0.45 - start * 0.45 + 60
+        ctx.fillStyle = color
+        ctx.beginPath()
+        ctx.arc(x, y, size, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = shade
+        ctx.beginPath()
+        ctx.ellipse(x, y + size * 0.2, size * 0.96, size * 0.18, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
-    window.addEventListener('click', reveal, true)
-    ending = window.setTimeout(finish, 400)
-  }
-
-  function soundLabel() {
-    get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
-  }
-
-  function showMenu() {
-    if (menu.open) return
-    cancelAnimationFrame(frame)
-    persist()
-    draw()
-    const over = run.over
-    get('h2').textContent = !over ? 'Paused' : run.score > previousBest ? 'New high score!' : 'Tower toppled'
-    get('.stack-menu p').textContent = `${run.score.toLocaleString()} points · Height ${height(run)} · Best ${record.toLocaleString()}`
-    get('[data-resume]').hidden = over
-    get('[data-again]').textContent = over ? 'Play again' : 'Start over'
-    get('[data-again]').classList.toggle('secondary', !over)
-    soundLabel()
-    menu.showModal()
-  }
-
-  function resume() {
-    if (run.over) return
-    menu.close()
-    last = performance.now()
-    frame = requestAnimationFrame(tick)
-  }
-
-  function restart() {
-    previousBest = record
-    run = startRun()
-    saveStack(run)
-    hud()
-    resume()
-  }
-
-  canvas.onpointerup = event => {
-    if (!event.isPrimary || event.button !== 0) return
-    place()
-  }
-  get('[data-pause]').onclick = showMenu
-  get('[data-resume]').onclick = resume
-  get('[data-again]').onclick = restart
-  get('[data-audio]').onclick = () => {
-    setMuted(!isMuted())
-    saveMuted(isMuted())
-    soundLabel()
-    sfx('land')
-  }
-  menu.oncancel = event => {
-    event.preventDefault()
-    if (!run.over) resume()
-  }
-  function key(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      if (!menu.open) showMenu()
-      return
+    const cloud = Math.max(0, 0.75 - night)
+    if (cloud) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${cloud})`
+      for (let i = 0; i < 6; i++) {
+        const x = (i * 137 + (shell.reduce ? 0 : now * 0.006 * (1 + i % 3))) % (W + 160) - 80
+        const y = (i * 103 + lift * 0.5) % (H + 80) - 40
+        ctx.beginPath()
+        ctx.ellipse(x, y, 44, 12, 0, 0, Math.PI * 2)
+        ctx.ellipse(x - 12, y - 9, 19, 15, 0, 0, Math.PI * 2)
+        ctx.ellipse(x + 14, y - 7, 15, 12, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
-    if (menu.open || run.over || event.repeat) return
-    if (event.code === 'Space' || event.key === 'Enter') {
-      event.preventDefault()
-      place()
+    if (glowing(run) && !shell.reduce) {
+      const glow = ctx.createRadialGradient(W / 2, slabY(run.slabs.length), 10, W / 2, slabY(run.slabs.length), 260)
+      glow.addColorStop(0, `rgba(255, 224, 138, ${0.4 + Math.sin(now / 180) * 0.1})`)
+      glow.addColorStop(1, 'rgba(255, 224, 138, 0)')
+      ctx.fillStyle = glow
+      ctx.fillRect(-20, -20, W + 40, H + 40)
     }
+    run.slabs.forEach((slab, i) => {
+      const y = slabY(i)
+      if (y < H && y + BLOCK_H > 0) slabShape(slab.x, y, slab.w, TONES[slab.tone % TONES.length])
+    })
+    if (!run.over) {
+      const y = slabY(run.slabs.length)
+      slabShape(run.moverX, y, run.moverW, run.kind === 'dash' ? '#ff9f7a' : run.kind === 'pulse' ? '#b9a2ff' : '#fff4c8')
+      if (run.combo) {
+        ctx.strokeStyle = '#ffe08a'
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.roundRect(run.moverX, y, run.moverW, BLOCK_H - 3, 8)
+        ctx.stroke()
+      }
+    }
+    for (const s of scraps) {
+      ctx.save()
+      ctx.translate(s.x + s.w / 2, s.y + BLOCK_H / 2)
+      ctx.rotate(s.angle)
+      slabShape(-s.w / 2, -BLOCK_H / 2, s.w, s.color)
+      ctx.restore()
+    }
+    ctx.fillStyle = '#6fb765'
+    ctx.beginPath()
+    ctx.ellipse(W / 2, H + 32 + lift, W * 0.8, 62, 0, 0, Math.PI * 2)
+    ctx.fill()
+    fx.end(ctx)
   }
-  function visibility() {
-    if (document.hidden) showMenu()
+
+  canvas.onpointerdown = event => {
+    if (event.isPrimary && event.button === 0) place()
   }
-  function leave() {
-    if (!run.over) saveStack(run)
-  }
-  document.addEventListener('keydown', key)
-  document.addEventListener('visibilitychange', visibility)
-  window.addEventListener('pagehide', leave)
+  shell.onDestroy(() => window.clearTimeout(ending))
+  shell.loop(dt => {
+    fx.step(dt)
+    run = stepMove(run, dt)
+  }, draw)
   hud()
-  draw()
-  frame = requestAnimationFrame(tick)
-  return {
-    destroy() {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(ending)
-      if (!run.over) saveStack(run)
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('pagehide', leave)
-      menu.close()
-    },
-  }
+  shell.start()
+  return shell
 }

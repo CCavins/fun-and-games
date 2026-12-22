@@ -299,3 +299,6 @@ h2 { font-size: 28px; }
   .inspect-head { min-height: 0; }
   .spec-row { margin-top: 2px; }
 }
+
+.loading { display: grid; place-content: center; justify-items: center; gap: 12px; min-height: 100dvh; margin: 0; padding: 24px; text-align: center; font-weight: 700; opacity: .75; }
+.loading a { color: inherit; }

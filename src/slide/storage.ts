@@ -1,33 +1,39 @@
-import { solvable, solved, type Run } from './game.ts'
+import { BOARDS, PICTURES, solvable, solved, type Run } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.slide'
 
 function valid(run: Run | null | undefined): run is Run {
-  if (!run || (run.size !== 3 && run.size !== 4)) return false
+  if (!run || run.over !== false || (run.size !== 3 && run.size !== 4)) return false
   if (!Array.isArray(run.tiles) || run.tiles.length !== run.size * run.size) return false
-  const seen = new Set(run.tiles)
-  if (seen.size !== run.tiles.length || !run.tiles.every(tile => Number.isInteger(tile) && tile >= 0 && tile < run.tiles.length)) return false
-  if (!solvable(run.tiles, run.size) || solved(run.tiles)) return false
-  if (!Number.isSafeInteger(run.moves) || run.moves < 0) return false
-  if (!Number.isSafeInteger(run.score) || run.score < 0) return false
-  return Number.isSafeInteger(run.solvedCount) && run.solvedCount >= 0 && run.over === false
+  if (new Set(run.tiles).size !== run.tiles.length || !run.tiles.every(tile => Number.isInteger(tile) && tile >= 0 && tile < run.tiles.length)) return false
+  if (!solvable(run.tiles, run.size)) return false
+  if (![run.moves, run.score].every(value => Number.isSafeInteger(value) && value >= 0) || !(run.par > 0)) return false
+  if (!Number.isInteger(run.picture) || run.picture < 0 || run.picture >= PICTURES) return false
+  if (!Array.isArray(run.stars) || run.stars.length >= BOARDS.length || !run.stars.every(count => count >= 1 && count <= 3)) return false
+  // A finished board is only kept for the moment before the next is dealt.
+  return !solved(run.tiles) || run.stars.length > 0
 }
 
-export function loadSlide(): { best: number; saved: Run | null } {
+const whole = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0 ? value as number : 0
+
+/** Runs used to go on forever, so those scores live on as a classic best. */
+export function loadSlide(): { best: number; classic: number; saved: Run | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; saved?: Run | null }
-    const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
-    return { best, saved: valid(data.saved) ? data.saved : null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; classic?: number; saved?: Run | null }
+    const old = data.classic === undefined
+    const saved = old && data.saved ? { ...data.saved, par: data.saved.size === 4 ? 60 : 24, picture: 0, score: 0, stars: [] } : data.saved
+    return { best: old ? 0 : whole(data.best), classic: whole(old ? data.best : data.classic), saved: valid(saved) ? saved : null }
   } catch {
-    return { best: 0, saved: null }
+    return { best: 0, classic: 0, saved: null }
   }
 }
 
 export function saveSlide(run: Run | null): { best: number } {
   const prev = loadSlide()
   const best = Math.max(prev.best, run?.score ?? 0)
-  const fresh = !run || (run.moves === 0 && run.score === 0 && run.solvedCount === 0)
-  localStorage.setItem(KEY, JSON.stringify({ best, saved: fresh || !valid(run) ? null : run }))
+  const fresh = !run || (run.moves === 0 && !run.stars.length)
+  writeSlot(KEY, JSON.stringify({ best, classic: prev.classic, saved: fresh || !valid(run) ? null : run }))
   return { best }
 }
 

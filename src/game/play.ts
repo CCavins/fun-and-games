@@ -1,30 +1,45 @@
 import {
+  BOONS,
+  BOON_EVERY,
+  BOSSES,
   MAX_LEVEL,
   NOVA_COOLDOWN,
-  NOVA_SECONDS,
-  RUSH_SECONDS,
   SELL_RATIO,
   SPECS,
   TOWERS,
   TOWER_ORDER,
   TOWER_UNLOCK,
+  bossFor,
   towerUnlocked,
-  upgradeCost,
+  wavePreview,
+  type BoonId,
   type SpecId,
   type TowerKind,
 } from './balance.ts'
-import { PADS } from './map.ts'
-import { isMuted, setMuted, sfx } from './audio.ts'
-import { drawBoard, fitView, screenToBoard, type View } from './render.ts'
+import { BOARD_H, BOARD_W, MAPS, type MapId } from './map.ts'
+import { loadAtlas, drawFrame } from '../sprites.ts'
+import { countDown } from '../countdown.ts'
+import { boonIcon } from './boons.ts'
+import frames from './atlas.json'
+import atlasUrl from './atlas.webp'
+import { buzz, isMuted, setMuted, sfx } from './audio.ts'
+import { TOWER_ART, drawBoard, enemyArt, fitView, screenToBoard, terrainOf, type View } from './render.ts'
 import {
   callWave,
   canUsePower,
+  chargeSeconds,
+  chipIce,
+  chooseBoon,
   chooseSpec,
+  costOf,
   createRun,
   livingEnemies,
+  maxCharges,
+  novaSeconds,
   placeMine,
   placeTower,
   restoreRun,
+  rushSeconds,
   sellTower,
   snapshotRun,
   statsOf,
@@ -34,25 +49,19 @@ import {
   usePower,
   type SavedRun,
 } from './sim.ts'
-import { CHARGE_SECONDS, MAX_CHARGES, MAX_MINES } from './balance.ts'
-import { clearRun, loadMuted, loadRun, loadSeenHelp, saveBest, saveMuted, saveRun, saveSeenHelp } from '../storage.ts'
+import { MAX_MINES } from './balance.ts'
+import { nextGoal, rewardList, settle } from '../results.ts'
+import { clearRun, loadBest, loadMapBests, loadMuted, loadRun, loadSeenHelp, saveBest, saveMapBest, saveMuted, saveRun, saveSeenHelp } from '../storage.ts'
+import '../styles/shell.css'
+import './play.css'
 
 export interface PlayHandle {
   destroy: () => void
   isActive: () => boolean
 }
 
-const towerIcon: Record<TowerKind, string> = {
-  bolt: 'M4 20 19 5 M9 20H4v-5 M10 17l-3-3 M13 5l7-1-1 7',
-  cannon: 'M4 13 17 4l4 6-11 7 M14 6l5 5 M10 20h10 M10 17a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
-  frost: 'M12 2v20 M4 7l16 10 M4 17 20 7 M9 4l3 3 3-3 M9 20l3-3 3 3 M4 11l4-2-1-4 M20 13l-4 2 1 4 M4 13l4 2-1 4 M20 11l-4-2 1-4',
-  arc: 'M14 2 4 14h7l-1 8 10-13h-7Z',
-  longbow: 'M4 4q16 0 16 16L4 4 M4 20 20 4 M16 4h4v4',
-  flame: 'M11 2q2 5-4 9l-2-2c-6 17 22 17 13-1l-2 4q1-6-5-10Z',
-  lance: 'M3 21 14 10 M11 8l10-5-5 10Z M4 14l6 6',
-}
-
-export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
+export async function mountPlay(root: HTMLElement, onLeave: () => void): Promise<PlayHandle> {
+  const atlas = await loadAtlas(atlasUrl, frames)
   setMuted(loadMuted())
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -75,10 +84,12 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       <div class="stage">
         <canvas class="board" aria-label="Battlefield"></canvas>
         <div class="banner" data-k="banner" hidden></div>
+        <div class="countdown" aria-hidden="true" hidden></div>
       </div>
       <div class="dock">
         <button class="call-btn" data-act="call" type="button" disabled>
-          <strong></strong><span></span>
+          <span class="call-text"><strong></strong><span></span></span>
+          <span class="preview" data-k="preview"></span>
         </button>
         <div class="powers">
           <button class="power" data-act="mine" type="button"><strong>Mine</strong><span></span></button>
@@ -89,13 +100,19 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="inspect" data-k="inspect"></div>
         <div class="shop" data-k="shop"></div>
       </div>
-      <div class="overlay" data-k="help" ${loadSeenHelp() || restored ? 'hidden' : ''}>
-        <div class="sheet">
-          <p class="eyebrow">Siege Run</p>
-          <h2>Hold the keep</h2>
-          <p>Tap a + pad, then pick a tower. Tap it again to upgrade or switch targets. Clear 10 waves to unlock Arc.</p>
-          <p>Call the wave early for gold. Plant mines on the road or save charges for Rush and Nova during combat.</p>
-          <button class="primary" data-act="help" type="button">Start</button>
+      <div class="overlay" data-k="help" hidden>
+        <div class="sheet start">
+          <h2>Pick your ground</h2>
+          ${loadSeenHelp() ? '' : '<p>Tap a + pad to build a tower, and tap it again to upgrade. Stop the raiders before they reach your castle.</p>'}
+          <div class="maps" data-k="maps"></div>
+        </div>
+      </div>
+      <div class="overlay" data-k="boons" hidden>
+        <div class="sheet boons">
+          <p class="eyebrow" data-k="boon-count"></p>
+          <h2>Choose an upgrade</h2>
+          <div data-k="boon-list"></div>
+          <p class="fine">It lasts for this whole run.</p>
         </div>
       </div>
       <div class="overlay" data-k="pause" hidden>
@@ -113,6 +130,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
           <p class="eyebrow">Run over</p>
           <h2 data-k="final-score">0</h2>
           <p data-k="final-detail"></p>
+          <ul class="rewards" data-k="rewards"></ul>
+          <p data-k="next"></p>
           <button class="primary" data-act="again" type="button">Play again</button>
           <button class="ghost" data-act="home" type="button">Back to games</button>
         </div>
@@ -144,6 +163,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
 
   let run = restored ?? createRun()
   let selectedPad: number | null = null
+  let stopCount: (() => void) | null = null
+  let previewKey = ''
+  let lastBoom = 0
   let blueprint: TowerKind | null = null
   let paused = Boolean(restored)
   let speed = 1
@@ -178,9 +200,66 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     confirm: root.querySelector<HTMLElement>('[data-k="confirm"]')!,
     restart: root.querySelector<HTMLElement>('[data-k="restart"]')!,
     help: root.querySelector<HTMLElement>('[data-k="help"]')!,
+    boons: root.querySelector<HTMLElement>('[data-k="boons"]')!,
+    preview: root.querySelector<HTMLElement>('[data-k="preview"]')!,
+    counter: root.querySelector<HTMLElement>('.countdown')!,
     speed: root.querySelector<HTMLButtonElement>('[data-act="speed"]')!,
     mute: root.querySelector<HTMLButtonElement>('[data-act="mute"]')!,
     charges: root.querySelector('[data-k="charges"]')!,
+  }
+
+  /** Fill every sprite placeholder inside an element. */
+  function paint(box: HTMLElement): void {
+    for (const icon of box.querySelectorAll<HTMLCanvasElement>('canvas[data-sprite]')) {
+      const name = icon.dataset.sprite!
+      const [, , w, h, ax, ay] = atlas.frames[name]
+      const scale = Math.min(icon.width / w, icon.height / h)
+      drawFrame(icon.getContext('2d')!, atlas, name, (icon.width - w * scale) / 2 + ax * scale, (icon.height - h * scale) / 2 + ay * scale, { scale })
+    }
+  }
+
+  function showMaps(): void {
+    const bests = loadMapBests()
+    const list = root.querySelector<HTMLElement>('[data-k="maps"]')!
+    list.innerHTML = MAPS.map(map => `<button class="map" data-act="map" data-map="${map.id}" type="button">
+      <canvas width="120" height="187" aria-hidden="true"></canvas>
+      <span><strong>${map.name}</strong><span>${map.note}</span><em>${bests[map.id] ? `Best: ${bests[map.id]} waves` : 'Not played yet'}</em></span>
+    </button>`).join('')
+    list.querySelectorAll('canvas').forEach((mini, i) => mini.getContext('2d')!.drawImage(terrainOf(MAPS[i], atlas), 0, 0, 120, 120 * BOARD_H / BOARD_W))
+    hud.help.hidden = false
+  }
+
+  function showBoons(): void {
+    root.querySelector('[data-k="boon-count"]')!.textContent = `${run.boons.length * BOON_EVERY + BOON_EVERY} waves cleared`
+    root.querySelector('[data-k="boon-list"]')!.innerHTML = run.offer.map(id => {
+      const have = run.boons.filter(boon => boon === id).length
+      return `<button class="boon" data-act="boon" data-boon="${id}" type="button">${boonIcon(id)}<span><strong>${BOONS[id].name}</strong><span>${BOONS[id].blurb}</span></span>${have ? `<em>Have ${have}</em>` : ''}</button>`
+    }).join('')
+    hud.boons.hidden = false
+    sfx('power')
+    hud.boons.querySelector<HTMLElement>('.boon')!.focus({ preventScroll: true })
+  }
+
+  /** Give the player a moment to find their place when enemies are already on the road. */
+  function unpause(): void {
+    hud.pause.hidden = true
+    hud.confirm.hidden = true
+    stopCount?.()
+    const go = () => {
+      stopCount = null
+      paused = false
+      last = performance.now()
+    }
+    if (run.phase === 'wave') stopCount = countDown(hud.counter, reducedMotion, go)
+    else go()
+  }
+
+  function pause(): void {
+    stopCount?.()
+    stopCount = null
+    paused = true
+    persist()
+    hud.pause.hidden = false
   }
 
   function resize(): void {
@@ -191,7 +270,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     canvas.style.width = `${rect.width}px`
     canvas.style.height = `${rect.height}px`
     view = fitView(rect.width, rect.height, dpr)
-    drawBoard(ctx, run, view, selectedPad, reducedMotion)
+    drawBoard(ctx, atlas, run, view, selectedPad, reducedMotion)
   }
 
   function text(el: Element, value: string | number): void {
@@ -215,14 +294,23 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     const pending = run.spawnQueue.length - run.spawnIndex
     const canCall = prep && run.towers.length > 0
     if (hud.call.disabled === canCall) hud.call.disabled = !canCall
-    const label = run.wave % 10 === 0 ? 'Boss wave' : 'Wave'
-    text(hud.call.children[0], canCall ? `Call wave · +${Math.ceil(run.countdown * 5)} gold` : `${label} ${run.wave}`)
-    text(hud.call.children[1], awaitingBuild() ? 'Build to start' : prep ? `${label} in ${Math.ceil(run.countdown)}s` : `${active} on road · ${pending} incoming`)
-    const refill = awaitingBuild() ? 'build to recharge' : run.charges >= MAX_CHARGES ? 'full' : `+1 in ${Math.ceil(CHARGE_SECONDS - run.chargeClock)}s`
-    text(hud.charges, `${run.charges}/${MAX_CHARGES} charges · ${refill}  •  Mines ${run.mines.length}/${MAX_MINES}`)
+    const label = run.wave % 10 === 0 ? 'Boss' : 'Wave'
+    const callText = hud.call.children[0]
+    text(callText.children[0], canCall ? `Call wave · +${Math.ceil(run.countdown * 5)} gold` : run.wave % 10 === 0 ? BOSSES[bossFor(run.wave)].name : `Wave ${run.wave}`)
+    text(callText.children[1], awaitingBuild() ? 'Build to start' : prep ? `${label} in ${Math.ceil(run.countdown)}s` : `${active} here · ${pending} to come`)
+    if (previewKey !== String(run.wave)) {
+      previewKey = String(run.wave)
+      const list = wavePreview(run.wave)
+      hud.preview.ariaLabel = 'Coming: ' + list.map(({ kind, count }) => `${count} ${kind}`).join(', ')
+      hud.preview.innerHTML = list.map(({ kind, count }) => `<span><canvas data-sprite="${enemyArt(kind, bossFor(run.wave))}" width="60" height="60"></canvas><b>${count}</b></span>`).join('')
+      hud.preview.classList.toggle('tight', list.length > 5)
+      paint(hud.preview)
+    }
+    const refill = awaitingBuild() ? 'build to recharge' : run.charges >= maxCharges(run) ? 'full' : `+1 in ${Math.ceil(chargeSeconds(run) - run.chargeClock)}s`
+    text(hud.charges, `${run.charges}/${maxCharges(run)} charges · ${refill}  •  Mines ${run.mines.length}/${MAX_MINES}`)
     const rush = Math.ceil(run.overchargeUntil - run.time)
     const nova = Math.ceil(run.novaReadyAt - run.time)
-    const slow = nova - NOVA_COOLDOWN + NOVA_SECONDS
+    const slow = nova - NOVA_COOLDOWN + 3
     for (const [button, power, boosted] of [
       [hud.mine, 'mine', run.mineMode],
       [hud.rush, 'overcharge', rush > 0],
@@ -232,17 +320,17 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (button.disabled === enabled) button.disabled = !enabled
       button.classList.toggle('active', boosted)
     }
-    text(hud.rush.children[1], rush > 0 ? `Active · ${rush}s` : `+40% fire · ${RUSH_SECONDS}s`)
-    text(hud.nova.children[1], slow > 0 ? `Slowed · ${slow}s` : nova > 0 ? `Ready in ${nova}s` : `−60% speed · ${NOVA_SECONDS}s`)
+    text(hud.rush.children[1], rush > 0 ? `Active · ${rush}s` : `+40% fire · ${rushSeconds(run)}s`)
+    text(hud.nova.children[1], slow > 0 ? `Slowed · ${slow}s` : nova > 0 ? `Ready in ${nova}s` : `−60% speed · ${novaSeconds(run)}s`)
     text(hud.mine.children[1], run.mineMode ? 'Tap to cancel' : run.mines.length >= MAX_MINES ? 'Limit reached' : 'Trap the road')
     renderDock()
   }
 
   function renderDock(): void {
     const tower = selectedPad === null ? undefined : towerOnPad(run, selectedPad)
-    const nextCost = tower ? upgradeCost(tower.kind, tower.level) : 0
+    const nextCost = tower ? costOf(run, tower) : 0
     const key = [selectedPad, blueprint, tower?.id, tower?.level, tower?.spec, tower?.priority,
-      run.mineMode, run.wavesCleared, tower ? run.gold >= nextCost : TOWER_ORDER.map(kind => run.gold >= TOWERS[kind].cost)].join('|')
+      run.mineMode, run.wavesCleared, run.boons.length, tower ? run.gold >= nextCost : TOWER_ORDER.map(kind => run.gold >= TOWERS[kind].cost)].join('|')
     if (key === dockKey) return
     dockKey = key
     hud.shop.hidden = Boolean(tower) || run.mineMode
@@ -251,7 +339,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       return
     }
     if (tower) {
-      const stats = statsOf(tower)
+      const stats = statsOf(run, tower)
       const def = TOWERS[tower.kind]
       const specName = tower.spec ? SPECS[tower.spec].name : tower.level === 3 ? 'Pick a specialty' : def.role
       let actions = ''
@@ -287,22 +375,29 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       const afford = run.gold >= def.cost
       const locked = !unlocked
       return `<button class="tower-btn" data-act="buy" data-kind="${kind}" type="button" aria-pressed="${blueprint === kind}" title="${def.role}" ${locked || !afford ? 'disabled' : ''}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" stroke="${def.color}" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${towerIcon[kind]}"/></svg>
+        <canvas data-sprite="${TOWER_ART[kind]}" width="68" height="68" aria-hidden="true"></canvas>
         <strong>${def.name}</strong>
         <span>${locked ? `Clear ${TOWER_UNLOCK[kind]}` : `${def.cost} gold`}</span>
       </button>`
     }).join('')
+    paint(hud.shop)
   }
 
   function finishRun(): void {
     if (ended) return
     ended = true
     clearRun()
+    const previous = loadBest().score
     const best = saveBest(run.score, run.wavesCleared)
+    saveMapBest(run.map.id, run.wavesCleared)
+    const rewards = settle('siege', run.score, previous, true)
+    root.querySelector('[data-k="rewards"]')!.innerHTML = rewardList(rewards)
+    root.querySelector('[data-k="next"]')!.textContent = nextGoal('siege', run.score, previous)
+    if (rewards.length) sfx('fanfare')
     const scoreEl = root.querySelector('[data-k="final-score"]')!
     const detail = root.querySelector('[data-k="final-detail"]')!
     scoreEl.textContent = String(run.score)
-    detail.textContent = `Cleared ${run.wavesCleared} waves · ${run.kills} kills · Best ${best.score}`
+    detail.textContent = `${run.map.name} · Cleared ${run.wavesCleared} waves · ${run.kills} kills · Best ${best.score}`
     hud.over.hidden = false
   }
 
@@ -310,7 +405,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     if (destroyed) return
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
-    if (!paused && !awaitingBuild() && run.phase !== 'over' && hud.help.hidden) {
+    if (!paused && !awaitingBuild() && run.phase !== 'over' && hud.help.hidden && hud.boons.hidden) {
       acc += dt * (run.phase === 'prep' ? 1 : speed)
       let steps = 0
       while (acc >= 1 / 60 && steps < 5) {
@@ -321,6 +416,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (run.kills > lastKills) sfx('kill')
       if (run.lives < lastLives) sfx('leak')
       if (run.wave !== lastWave && run.phase === 'prep') sfx('wave')
+      if (run.offer.length) showBoons()
+      if (run.shake > lastBoom + 0.3) buzz(30)
+      lastBoom = run.shake
       if (run.shots > lastShots && now - lastShotSound > 70) {
         sfx('shot')
         lastShotSound = now
@@ -331,7 +429,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       lastShots = run.shots
     }
     if (!paused && !ended && hud.help.hidden) {
-      drawBoard(ctx, run, view, selectedPad, reducedMotion)
+      drawBoard(ctx, atlas, run, view, selectedPad, reducedMotion)
       syncHud()
       if (run.phase === 'over') finishRun()
     }
@@ -343,10 +441,12 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     saveRun(snapshotRun(run))
   }
 
-  function beginFreshRun(): void {
+  function beginFreshRun(map: MapId = run.map.id): void {
     discarded = true
     clearRun()
-    run = createRun()
+    stopCount?.()
+    stopCount = null
+    run = createRun(map)
     discarded = false
     selectedPad = null
     blueprint = null
@@ -358,6 +458,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     lastWave = run.wave
     lastShots = 0
     dockKey = ''
+    previewKey = ''
+    hud.boons.hidden = true
     hud.over.hidden = true
     hud.pause.hidden = true
     hud.confirm.hidden = true
@@ -380,12 +482,17 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     }
     let best: number | null = null
     let bestD = Math.max(24, 22 / view.scale)
-    for (const pad of PADS) {
+    for (const pad of run.map.pads) {
       const d = Math.hypot(pad.x - board.x, pad.y - board.y)
       if (d < bestD) {
         bestD = d
         best = pad.id
       }
+    }
+    const iced = best === null ? undefined : towerOnPad(run, best)
+    if (iced && chipIce(run, iced)) {
+      sfx('brick')
+      return
     }
     if (blueprint && best !== null && !towerOnPad(run, best)) {
       if (placeTower(run, best, blueprint)) sfx('place')
@@ -400,17 +507,19 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     const btn = (ev.target as HTMLElement).closest<HTMLElement>('[data-act]')
     if (!btn) return
     const act = btn.dataset.act
-    if (act === 'help') {
-      hud.help.hidden = true
+    if (act === 'map') {
       saveSeenHelp()
+      beginFreshRun(btn.dataset.map as MapId)
       sfx('wave')
-    } else if (act === 'pause') {
-      paused = true
-      hud.pause.hidden = false
-    } else if (act === 'resume') {
-      paused = false
-      hud.pause.hidden = true
+    } else if (act === 'boon') {
+      if (chooseBoon(run, btn.dataset.boon as BoonId)) sfx('upgrade')
+      hud.boons.hidden = true
       last = performance.now()
+      persist()
+    } else if (act === 'pause') {
+      pause()
+    } else if (act === 'resume') {
+      unpause()
     } else if (act === 'speed') {
       speed = speed === 1 ? 2 : 1
       hud.speed.textContent = `${speed}x`
@@ -448,6 +557,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       if (tower && sellTower(run, tower.id)) sfx('place')
     } else if (act === 'again') {
       beginFreshRun()
+      showMaps()
     } else if (act === 'restart') {
       paused = true
       hud.pause.hidden = true
@@ -455,6 +565,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       hud.restart.hidden = false
     } else if (act === 'restart-yes') {
       beginFreshRun()
+      showMaps()
     } else if (act === 'restart-no') {
       hud.restart.hidden = true
       hud.pause.hidden = false
@@ -467,9 +578,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     } else if (act === 'save-exit') {
       onLeave()
     } else if (act === 'stay') {
-      hud.confirm.hidden = true
-      paused = false
-      last = performance.now()
+      unpause()
     } else if (act === 'quit' || act === 'home') {
       discarded = true
       clearRun()
@@ -479,11 +588,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   }
 
   function onVis(): void {
-    if (document.hidden && !paused && hud.help.hidden && run.phase !== 'over') {
-      paused = true
-      hud.pause.hidden = false
-      persist()
-    }
+    if (document.hidden && (!paused || stopCount) && hud.help.hidden && run.phase !== 'over') pause()
   }
 
   function onHide(): void {
@@ -491,16 +596,13 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   }
 
   function onKey(ev: KeyboardEvent): void {
-    if (!hud.confirm.hidden || !hud.restart.hidden || !hud.help.hidden || ended) return
+    if (!hud.confirm.hidden || !hud.restart.hidden || !hud.help.hidden || !hud.boons.hidden || ended) return
+    // Space on a focused button should press it.
+    if (ev.key === ' ' && (ev.target as Element | null)?.closest?.('button, a')) return
     if (ev.key === ' ' || ev.key === 'Escape') {
       ev.preventDefault()
-      if (paused) {
-        paused = false
-        hud.pause.hidden = true
-      } else {
-        paused = true
-        hud.pause.hidden = false
-      }
+      if (paused && !stopCount) unpause()
+      else pause()
     }
   }
 
@@ -514,6 +616,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
   window.addEventListener('keydown', onKey)
   window.addEventListener('pagehide', onHide)
   if (restored) hud.pause.hidden = false
+  else showMaps()
   resize()
   syncHud()
   raf = requestAnimationFrame(frame)
@@ -523,6 +626,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     isActive: () => run.phase !== 'over' && run.time > 0.2,
     destroy: () => {
       destroyed = true
+      stopCount?.()
       persist()
       window.clearInterval(saveTimer)
       cancelAnimationFrame(raf)

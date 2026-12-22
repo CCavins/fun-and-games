@@ -35,14 +35,14 @@
   box-shadow: 0 12px 24px #2d5a3040;
   background: #d7f0c4;
 }
-.pad {
+.steer {
   width: min(100%, 220px);
   margin: 10px auto 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
-.pad button {
+.steer button {
   min-height: 44px;
   border: 0;
   border-radius: 14px;
@@ -51,7 +51,6 @@
   font-size: 16px;
   box-shadow: 0 3px 0 #8fbf84;
 }
-.pad span { min-height: 44px; }
 .snake .hint {
   margin: 8px 0 0;
   text-align: center;
@@ -77,5 +76,7 @@
 .snake-menu :is(a, [data-audio], .secondary) { background: none; color: #483aaa; box-shadow: none; }
 @media (max-height: 700px) {
   .snake canvas { max-height: calc(100dvh - 230px); }
-  .pad button { min-height: 40px; }
+  .steer button { min-height: 40px; }
 }
+.steer [data-dir="up"] { grid-column: 2; }
+.steer [data-dir="left"] { grid-column: 1; }

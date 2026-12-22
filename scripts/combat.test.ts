@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_LEVEL, MAX_MINES, TOWER_ORDER, towerStats, upgradeCost } from '../src/game/balance.ts'
+import { MAX_LEVEL, MAX_MINES, TOWER_ORDER, towerStats, upgradeCost, waveSpawns } from '../src/game/balance.ts'
 import { callWave, createRun, placeMine, placeTower, restoreRun, snapshotRun, step, usePower } from '../src/game/sim.ts'
 
 function encounter() {
@@ -66,4 +66,12 @@ test('mines only cost a charge on placement and respect the cap', () => {
   }
   run.charges = 1
   assert.equal(usePower(run, 'mine'), false)
+})
+
+test('later waves mix enemy types instead of sending them in blocks', () => {
+  for (const wave of [8, 14, 23]) {
+    const kinds = waveSpawns(wave).map(spawn => spawn.kind)
+    const switches = kinds.filter((kind, i) => i && kind !== kinds[i - 1]).length
+    assert.ok(switches >= new Set(kinds).size * 2, `wave ${wave} switched ${switches} times`)
+  }
 })

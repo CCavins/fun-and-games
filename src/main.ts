@@ -3,99 +3,70 @@ import './styles/main.css'
 import './styles/menu.css'
 import { applyTheme, watchTheme } from './theme.ts'
 import { renderArcade } from './arcade.ts'
-import { currentRoute, go } from './router.ts'
-import { mountPlay } from './game/play.ts'
-import { mountHop } from './hop/play.ts'
-import { mountMerge } from './merge/play.ts'
-import { mountBounce } from './bounce/play.ts'
-import { mountStack } from './stack/play.ts'
-import { mountMatch } from './match/play.ts'
-import { mountSnake } from './snake/play.ts'
-import { mountPop } from './pop/play.ts'
-import { mountEcho } from './echo/play.ts'
-import { mountCatch } from './catch/play.ts'
-import { mountSlide } from './slide/play.ts'
-import { mountDash } from './dash/play.ts'
+import { library } from './games.ts'
+import { backdrops } from './covers.ts'
+import { dailyGame, openGame } from './profile.ts'
+import { enterDaily, leaveDaily } from './slot.ts'
+import { currentRoute } from './router.ts'
 
 applyTheme()
 watchTheme(() => {
-  if (!play) render()
+  if (!/^\/(play|daily)/.test(currentRoute())) void render()
 })
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 let play: { destroy(): void } | null = null
+let visit = 0
+/** The visit whose game is still downloading, if any. */
+let loading = 0
 
-function render(): void {
+async function render(): Promise<void> {
+  const current = ++visit
+  loading = 0
   play?.destroy()
   play = null
+  leaveDaily()
   const path = currentRoute()
   window.scrollTo(0, 0)
   document.body.dataset.route = path
   document.body.classList.remove('route-in')
   void document.body.offsetWidth
   document.body.classList.add('route-in')
-  if (path === '/play/hop') {
-    document.title = 'Cloud Hop · Fun & Games'
-    play = mountHop(app)
+  const games = library()
+  const featured = path === '/daily' ? dailyGame(games.filter(item => item.daily).map(item => item.id)) : ''
+  const game = games.find(item => path === `/play/${item.id}` || item.id === featured)
+  if (game && backdrops[game.id]) {
+    document.body.dataset.backdrop = game.id
+    document.body.style.setProperty('--backdrop', backdrops[game.id]!)
+  } else delete document.body.dataset.backdrop
+  if (!game) {
+    renderArcade(app, path)
     return
   }
-  if (path === '/play/siege') {
-    document.title = 'Siege Run · Fun & Games'
-    play = mountPlay(app, () => go('/'))
-    return
+  if (featured) enterDaily(featured)
+  openGame(game.id, Boolean(featured))
+  document.title = `${game.name} · Fun & Games`
+  app.innerHTML = '<p class="loading" role="status">Loading…</p>'
+  loading = current
+  try {
+    const mounted = await game.mount(app)
+    // The player may have left while the game was still downloading.
+    if (current === visit) {
+      play = mounted
+      loading = 0
+    } else {
+      mounted.destroy()
+      // The late game drew over the page. A newer one still on its way will replace it.
+      if (!loading) void render()
+    }
+  } catch (error) {
+    console.error(error)
+    if (current !== visit) return
+    loading = 0
+    app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Check your connection and try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
+    app.querySelector('button')!.onclick = () => location.reload()
   }
-  if (path === '/play/merge') {
-    document.title = 'Berry Merge · Fun & Games'
-    play = mountMerge(app)
-    return
-  }
-  if (path === '/play/bounce') {
-    document.title = 'Brick Bounce · Fun & Games'
-    play = mountBounce(app)
-    return
-  }
-  if (path === '/play/stack') {
-    document.title = 'Moon Stack · Fun & Games'
-    play = mountStack(app)
-    return
-  }
-  if (path === '/play/match') {
-    document.title = 'Lantern Match · Fun & Games'
-    play = mountMatch(app)
-    return
-  }
-  if (path === '/play/snake') {
-    document.title = 'Garden Snake · Fun & Games'
-    play = mountSnake(app)
-    return
-  }
-  if (path === '/play/pop') {
-    document.title = 'Pond Pop · Fun & Games'
-    play = mountPop(app)
-    return
-  }
-  if (path === '/play/echo') {
-    document.title = 'Echo Chime · Fun & Games'
-    play = mountEcho(app)
-    return
-  }
-  if (path === '/play/catch') {
-    document.title = 'Star Catch · Fun & Games'
-    play = mountCatch(app)
-    return
-  }
-  if (path === '/play/slide') {
-    document.title = 'Tile Slide · Fun & Games'
-    play = mountSlide(app)
-    return
-  }
-  if (path === '/play/dash') {
-    document.title = 'Lane Dash · Fun & Games'
-    play = mountDash(app)
-    return
-  }
-  renderArcade(app, path)
 }
 
-window.addEventListener('hashchange', render)
-render()
+window.addEventListener('hashchange', () => void render())
+void render()

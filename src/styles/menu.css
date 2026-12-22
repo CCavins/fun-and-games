@@ -40,7 +40,7 @@ dialog.game-menu :is(button, a):not([hidden]) {
 }
 dialog.game-menu button, dialog.game-menu a { font-weight: 700; border: 0; text-decoration: none; }
 dialog.game-menu .launch-btn { margin-top: 4px; }
-dialog.game-menu :is(a, [data-audio], [data-help], .secondary) {
+dialog.game-menu :is(a, [data-audio], [data-music], [data-help], .secondary) {
   background: none;
   color: var(--menu-link);
   box-shadow: none;
@@ -56,11 +56,11 @@ dialog.game-menu [hidden] { display: none; }
   border: 1px solid var(--menu-line);
 }
 .overlay { background: var(--menu-backdrop); }
-:is(.hop, .merge, .bounce, .stack, .match, .snake, .pop, .echo, .catch, .slide, .dash) {
+.game-shell {
   overflow: hidden;
 }
-:is(.hop, .merge, .bounce, .stack, .match, .snake, .pop, .echo, .catch, .slide, .dash) > header,
-:is(.hop-stats, .merge-stats, .bounce-stats, .stack-stats, .match-stats, .snake-stats, .pop-stats, .echo-stats, .catch-stats, .slide-stats, .dash-stats) {
+.game-shell > header,
+[class$='-stats'] {
   position: relative;
   z-index: 4;
   flex: none;

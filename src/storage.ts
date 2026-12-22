@@ -29,6 +29,23 @@ export function saveBest(score: number, wave: number): BestRun {
   return next
 }
 
+const MAPS_KEY = 'fag.siege.maps'
+
+/** Most waves cleared on each map. */
+export function loadMapBests(): Record<string, number> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MAPS_KEY) ?? '{}') as Record<string, number> | null
+    return saved && typeof saved === 'object' ? saved : {}
+  } catch {
+    return {}
+  }
+}
+
+export function saveMapBest(map: string, waves: number): void {
+  const bests = loadMapBests()
+  localStorage.setItem(MAPS_KEY, JSON.stringify({ ...bests, [map]: Math.max(bests[map] ?? 0, waves) }))
+}
+
 export function loadMuted(): boolean {
   return localStorage.getItem(MUTE_KEY) === '1'
 }

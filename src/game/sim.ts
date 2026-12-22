@@ -1,5 +1,15 @@
 import {
+  BOONS,
+  BOON_EVERY,
+  BOSSES,
+  BOSS_POWER_SECONDS,
   ENEMIES,
+  FREEZE_SECONDS,
+  RHINO_CHARGE,
+  RHINO_WINDUP,
+  SHIELD_DELAY,
+  SHIELD_SHARE,
+  bossFor,
   CHARGE_SECONDS,
   MAX_CHARGES,
   MAX_LEVEL,
@@ -21,6 +31,8 @@ import {
   upgradeCost,
   waveClearBonus,
   waveSpawns,
+  type BoonId,
+  type BossId,
   type EnemyKind,
   type Spawn,
   type PowerId,
@@ -28,7 +40,7 @@ import {
   type TowerKind,
   type TowerStats,
 } from './balance.ts'
-import { BUILT_PATH, PADS, closestPathDist, pointAt, type Pad } from './map.ts'
+import { closestPathDist, mapById, pointAt, type BuiltPath, type GameMap, type MapId, type Pad } from './map.ts'
 
 export interface Enemy {
   id: number
@@ -51,6 +63,14 @@ export interface Enemy {
   hitFlash: number
   born: number
   alive: boolean
+  /** Shield goblins only. */
+  shield?: number
+  maxShield?: number
+  hitAt?: number
+  /** Bosses only. */
+  boss?: BossId
+  powerAt?: number
+  chargeUntil?: number
 }
 
 export interface Tower {
@@ -64,6 +84,7 @@ export interface Tower {
   spent: number
   angle: number
   recoil: number
+  frozenUntil?: number
 }
 
 export interface Projectile {
@@ -120,6 +141,13 @@ export interface FloatText {
 }
 
 export interface Run {
+  map: GameMap
+  seed: number
+  boons: BoonId[]
+  /** Three upgrades to choose from. The next wave waits until one is picked. */
+  offer: BoonId[]
+  /** Slimes that split this tick, added once the tick is done. */
+  newborn: Enemy[]
   time: number
   gold: number
   lives: number
@@ -153,10 +181,13 @@ export interface Run {
   mineMode: boolean
 }
 
-const PATH = BUILT_PATH
-
-export function createRun(): Run {
+export function createRun(map: MapId = 'hollow', seed = Math.floor(Math.random() * 2 ** 31)): Run {
   return {
+    map: mapById(map),
+    seed,
+    boons: [],
+    offer: [],
+    newborn: [],
     time: 0,
     gold: START_GOLD,
     lives: START_LIVES,
@@ -191,22 +222,84 @@ export function createRun(): Run {
   }
 }
 
-export function padById(id: number): Pad | undefined {
-  return PADS.find((p) => p.id === id)
+/** Seeded, so a saved run plays on exactly as it would have. */
+function roll(run: Run): number {
+  run.seed = (run.seed + 0x6d2b79f5) | 0
+  let t = run.seed
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+
+export function boonCount(run: Run, id: BoonId): number {
+  return run.boons.filter(boon => boon === id).length
+}
+
+export function maxCharges(run: Run): number {
+  return MAX_CHARGES + boonCount(run, 'reserve')
+}
+
+export function chargeSeconds(run: Run): number {
+  return CHARGE_SECONDS * 0.8 ** boonCount(run, 'battery')
+}
+
+export function rushSeconds(run: Run): number {
+  return RUSH_SECONDS + boonCount(run, 'hourglass') * 2
+}
+
+export function novaSeconds(run: Run): number {
+  return NOVA_SECONDS + boonCount(run, 'hourglass') * 2
+}
+
+function offerBoons(run: Run): void {
+  const open = (Object.keys(BOONS) as BoonId[]).filter(id => boonCount(run, id) < BOONS[id].max)
+  while (run.offer.length < 3 && open.length) run.offer.push(...open.splice(Math.floor(roll(run) * open.length), 1))
+}
+
+export function chooseBoon(run: Run, id: BoonId): boolean {
+  if (!run.offer.includes(id)) return false
+  run.boons.push(id)
+  run.offer = []
+  if (id === 'reserve') run.charges += 1
+  if (id === 'repairs') run.lives += 5
+  // Long waits are for choosing. Leave a few seconds to spend gold afterward.
+  run.countdown = Math.max(run.countdown, 6)
+  return true
+}
+
+export function padById(run: Run, id: number): Pad | undefined {
+  return run.map.pads.find((p) => p.id === id)
 }
 
 export function towerOnPad(run: Run, padId: number): Tower | undefined {
   return run.towers.find((t) => t.padId === padId)
 }
 
-export function statsOf(tower: Tower): TowerStats {
-  return towerStats(tower.kind, tower.level, tower.spec)
+export function statsOf(run: Run, tower: Tower): TowerStats {
+  const stats = towerStats(tower.kind, tower.level, tower.spec)
+  stats.damage *= 1 + boonCount(run, 'might') * 0.12
+  stats.cooldown /= 1 + boonCount(run, 'haste') * 0.1
+  stats.range *= 1 + boonCount(run, 'reach') * 0.08
+  return stats
+}
+
+export function costOf(run: Run, tower: Tower): number {
+  return Math.round(upgradeCost(tower.kind, tower.level) * (1 - boonCount(run, 'mason') * 0.1))
+}
+
+/** Tap a frozen tower to chip a second off its ice. */
+export function chipIce(run: Run, tower: Tower): boolean {
+  if ((tower.frozenUntil ?? 0) <= run.time) return false
+  tower.frozenUntil! -= 1
+  const pad = padById(run, tower.padId)!
+  pushBurst(run, pad.x, pad.y, '#b8f0ff', 18)
+  return true
 }
 
 export function placeTower(run: Run, padId: number, kind: TowerKind): boolean {
   if (run.phase === 'over') return false
   if (towerOnPad(run, padId)) return false
-  if (!padById(padId)) return false
+  if (!padById(run, padId)) return false
   const cost = TOWERS[kind].cost
   if (!towerUnlocked(kind, run.wavesCleared)) return false
   if (run.gold < cost) return false
@@ -230,7 +323,7 @@ export function upgradeTower(run: Run, towerId: number): boolean {
   if (!tower || run.phase === 'over') return false
   if (tower.level >= MAX_LEVEL) return false
   if (tower.level === 3 && !tower.spec) return false
-  const cost = upgradeCost(tower.kind, tower.level)
+  const cost = costOf(run, tower)
   if (run.gold < cost) return false
   run.gold -= cost
   tower.spent += cost
@@ -274,15 +367,15 @@ export function usePower(run: Run, power: PowerId): boolean {
   run.charges -= 1
   run.mineMode = false
   if (power === 'overcharge') {
-    run.overchargeUntil = run.time + RUSH_SECONDS
+    run.overchargeUntil = run.time + rushSeconds(run)
     run.banner = 'Rush: towers fire faster'
     run.bannerLife = 1.2
   } else {
     for (const enemy of run.enemies) {
       if (!enemy.alive) continue
-      enemy.novaUntil = run.time + NOVA_SECONDS
+      enemy.novaUntil = run.time + novaSeconds(run)
     }
-    run.novaReadyAt = run.time + NOVA_COOLDOWN
+    run.novaReadyAt = run.time + NOVA_COOLDOWN + novaSeconds(run) - NOVA_SECONDS
     run.banner = 'Nova: all enemies slowed'
     run.bannerLife = 1.2
   }
@@ -291,10 +384,10 @@ export function usePower(run: Run, power: PowerId): boolean {
 
 export function placeMine(run: Run, x: number, y: number): boolean {
   if (!run.mineMode || run.charges < 1 || run.phase === 'over') return false
-  const hit = closestPathDist(x, y)
+  const hit = closestPathDist(x, y, run.map.road)
   if (hit.gap > 34) return false
   if (run.mines.length >= MAX_MINES) return false
-  const p = pointAt(PATH, hit.dist)
+  const p = pointAt(run.map.road, hit.dist)
   run.mines.push({ id: run.nextId++, dist: hit.dist, x: p.x, y: p.y })
   run.charges -= 1
   run.mineMode = false
@@ -302,7 +395,7 @@ export function placeMine(run: Run, x: number, y: number): boolean {
 }
 
 export function callWave(run: Run): boolean {
-  if (run.phase !== 'prep' || run.countdown <= 0) return false
+  if (run.phase !== 'prep' || run.countdown <= 0 || run.offer.length) return false
   const bonus = Math.ceil(run.countdown * 5)
   run.gold += bonus
   run.calledEarly = true
@@ -316,7 +409,7 @@ function beginWave(run: Run): void {
   run.spawnIndex = 0
   run.waveClock = 0
   run.countdown = 0
-  run.banner = run.wave % 10 === 0 ? `Boss wave ${run.wave}` : `Wave ${run.wave}`
+  run.banner = run.wave % 10 === 0 ? `Boss: ${BOSSES[bossFor(run.wave)].name}` : `Wave ${run.wave}`
   run.bannerLife = 1.5
 }
 
@@ -334,15 +427,17 @@ export function step(run: Run, dt: number): void {
   run.shake = Math.max(0, run.shake - dt * 8)
   run.bannerLife = Math.max(0, run.bannerLife - dt)
   run.chargeClock += dt
-  if (run.chargeClock >= CHARGE_SECONDS && run.charges < MAX_CHARGES) {
+  if (run.chargeClock >= chargeSeconds(run) && run.charges < maxCharges(run)) {
     run.chargeClock = 0
     run.charges += 1
-  } else if (run.charges >= MAX_CHARGES) {
+  } else if (run.charges >= maxCharges(run)) {
     run.chargeClock = 0
   }
 
   if (run.phase === 'prep') {
-    run.countdown -= dt
+    // Counting picks owed also gives runs saved before upgrades existed their fair share.
+    if (!run.offer.length && run.boons.length < Math.floor(run.wavesCleared / BOON_EVERY)) offerBoons(run)
+    if (!run.offer.length) run.countdown -= dt
     if (run.countdown <= 0) beginWave(run)
   }
 
@@ -355,11 +450,14 @@ export function step(run: Run, dt: number): void {
   }
 
   moveEnemies(run, dt)
+  useBossPowers(run)
   triggerMines(run)
   healEnemies(run, dt)
+  growShields(run, dt)
   fireTowers(run, dt)
   moveProjectiles(run, dt)
   decayFx(run, dt)
+  if (run.newborn.length) run.enemies.push(...run.newborn.splice(0))
 
   if (run.lives <= 0) {
     run.lives = 0
@@ -392,15 +490,15 @@ export function step(run: Run, dt: number): void {
   }
 }
 
-function spawnEnemy(run: Run, kind: EnemyKind): void {
+function makeEnemy(run: Run, kind: EnemyKind, dist = 0): Enemy {
   const def = ENEMIES[kind]
-  const hp = enemyHp(kind, run.wave)
-  run.enemies.push({
+  const hp = Math.round(enemyHp(kind, run.wave) * run.map.tough)
+  const enemy: Enemy = {
     id: run.nextId++,
     kind,
     hp,
     maxHp: hp,
-    dist: 0,
+    dist,
     speed: def.speed * speedScale(run.wave),
     radius: def.radius,
     gold: enemyGold(kind, run.wave),
@@ -415,16 +513,75 @@ function spawnEnemy(run: Run, kind: EnemyKind): void {
     hitFlash: 0,
     born: run.time,
     alive: true,
-  })
+  }
+  if (kind === 'shielded') enemy.shield = enemy.maxShield = Math.round(hp * SHIELD_SHARE)
+  return enemy
+}
+
+function spawnEnemy(run: Run, kind: EnemyKind): void {
+  const enemy = makeEnemy(run, kind)
+  run.enemies.push(enemy)
   if (kind === 'boss') {
-    run.banner = 'Boss incoming'
+    enemy.boss = bossFor(run.wave, run.enemies.filter(e => e.boss).length)
+    enemy.powerAt = run.time + 4
+    run.banner = BOSSES[enemy.boss].warning
     run.bannerLife = 1.8
     run.shake = Math.min(1, run.shake + 0.35)
   }
 }
 
-function enemyPos(enemy: Enemy): { x: number; y: number } {
-  const p = pointAt(PATH, enemy.dist)
+function routeOf(run: Run, enemy: Enemy): BuiltPath {
+  return enemy.flying ? run.map.air : run.map.road
+}
+
+function useBossPowers(run: Run): void {
+  for (const enemy of run.enemies) {
+    if (!enemy.alive || !enemy.boss || run.time < (enemy.powerAt ?? 0)) continue
+    enemy.powerAt = run.time + BOSS_POWER_SECONDS
+    const p = enemyPos(run, enemy)
+    if (enemy.boss === 'warlord') {
+      for (let i = 0; i < 3; i++) {
+        const grunt = makeEnemy(run, 'grunt', Math.max(0, enemy.dist - 14 - i * 13))
+        // Reinforcements pay almost nothing, so stalling a warlord isn't a gold mine.
+        grunt.gold = 1
+        run.newborn.push(grunt)
+      }
+      pushBurst(run, p.x, p.y, '#ff9b5a', 34)
+    } else if (enemy.boss === 'queen') {
+      let target: Tower | null = null
+      let near = 150
+      for (const tower of run.towers) {
+        if ((tower.frozenUntil ?? 0) > run.time) continue
+        const pad = padById(run, tower.padId)
+        const gap = pad ? Math.hypot(pad.x - p.x, pad.y - p.y) : Infinity
+        if (gap < near) [target, near] = [tower, gap]
+      }
+      if (!target) continue
+      target.frozenUntil = run.time + FREEZE_SECONDS
+      const pad = padById(run, target.padId)!
+      run.beams.push({ x1: p.x, y1: p.y - 14, x2: pad.x, y2: pad.y, life: 0.14, color: '#b8f0ff' })
+      pushBurst(run, pad.x, pad.y, '#b8f0ff', 26)
+    } else {
+      enemy.chargeUntil = run.time + RHINO_WINDUP + RHINO_CHARGE
+    }
+  }
+}
+
+function growShields(run: Run, dt: number): void {
+  for (const enemy of run.enemies) {
+    if (!enemy.alive || !enemy.maxShield || run.time - (enemy.hitAt ?? -9) < SHIELD_DELAY) continue
+    enemy.shield = Math.min(enemy.maxShield, (enemy.shield ?? 0) + enemy.maxShield * 0.4 * dt)
+  }
+}
+
+/** 'windup' while the rhino paws the ground, 'charge' while it runs. */
+export function rhinoState(enemy: Enemy, time: number): 'windup' | 'charge' | null {
+  const left = (enemy.chargeUntil ?? 0) - time
+  return left <= 0 ? null : left > RHINO_CHARGE ? 'windup' : 'charge'
+}
+
+export function enemyPos(run: Run, enemy: Enemy): { x: number; y: number } {
+  const p = pointAt(routeOf(run, enemy), enemy.dist)
   if (enemy.flying) return { x: p.x, y: p.y - 8 }
   return p
 }
@@ -437,16 +594,18 @@ function moveEnemies(run: Run, dt: number): void {
     let factor = enemy.slowFactor
     if (run.time < enemy.stunUntil) factor = 0
     else if (run.time < (enemy.novaUntil ?? 0)) factor = Math.min(factor, 0.4)
+    const rhino = rhinoState(enemy, run.time)
+    if (rhino) factor = rhino === 'charge' ? 2.7 : 0
     if (run.time < (enemy.burnUntil ?? 0)) {
       applyDamage(run, enemy, (enemy.burnDps ?? 0) * dt, 0, 0, true, true)
       if (!enemy.alive) continue
     }
     enemy.dist += enemy.speed * factor * dt
-    if (enemy.dist >= PATH.total) {
+    if (enemy.dist >= routeOf(run, enemy).total) {
       enemy.alive = false
       run.lives -= enemy.leak
       run.shake = Math.min(1, run.shake + 0.45)
-      const end = pointAt(PATH, PATH.total)
+      const end = pointAt(run.map.road, run.map.road.total)
       pushBurst(run, end.x, end.y, '#ff6b5a', 16)
     }
   }
@@ -467,10 +626,11 @@ function triggerMines(run: Run): void {
       kept.push(mine)
       continue
     }
-    const damage = Math.max(34 + run.wave * 5, enemyHp('grunt', run.wave))
+    const powder = boonCount(run, 'powder')
+    const damage = Math.max(34 + run.wave * 5, enemyHp('grunt', run.wave)) * (1 + powder * 0.6)
     for (const enemy of run.enemies) {
       if (!enemy.alive || enemy.flying) continue
-      if (Math.abs(enemy.dist - mine.dist) > 42) continue
+      if (Math.abs(enemy.dist - mine.dist) > 42 + powder * 12) continue
       applyDamage(run, enemy, damage, 0.2, 0, true)
     }
     pushBurst(run, mine.x, mine.y, '#f0c27a', 28)
@@ -484,10 +644,10 @@ function healEnemies(run: Run, dt: number): void {
   if (healers.length === 0) return
   const rate = 7 + run.wave * 0.15
   for (const healer of healers) {
-    const origin = enemyPos(healer)
+    const origin = enemyPos(run, healer)
     for (const other of run.enemies) {
       if (!other.alive || other.id === healer.id) continue
-      const p = enemyPos(other)
+      const p = enemyPos(run, other)
       if (Math.hypot(p.x - origin.x, p.y - origin.y) <= 46) {
         other.hp = Math.min(other.maxHp, other.hp + rate * dt)
       }
@@ -497,14 +657,15 @@ function healEnemies(run: Run, dt: number): void {
 
 function fireTowers(run: Run, dt: number): void {
   for (const tower of run.towers) {
+    if (run.time < (tower.frozenUntil ?? 0)) continue
     tower.cooldown -= dt * (run.time < run.overchargeUntil ? 1.4 : 1)
     tower.recoil = Math.max(0, tower.recoil - dt * 6)
-    const pad = padById(tower.padId)
+    const pad = padById(run, tower.padId)
     if (!pad) continue
-    const stats = statsOf(tower)
+    const stats = statsOf(run, tower)
     const target = pickTarget(run, pad.x, pad.y, stats.range, tower.priority)
     if (target) {
-      const p = enemyPos(target)
+      const p = enemyPos(run, target)
       tower.angle = Math.atan2(p.y - pad.y, p.x - pad.x)
     }
     if (tower.cooldown > 0 || !target) continue
@@ -539,13 +700,15 @@ function fireTowers(run: Run, dt: number): void {
 
 function pickTarget(run: Run, x: number, y: number, range: number, priority: Tower['priority']): Enemy | null {
   let best: Enemy | null = null
+  // Roads differ in length, so "first" means closest to the keep.
+  const left = (enemy: Enemy) => routeOf(run, enemy).total - enemy.dist
   for (const enemy of run.enemies) {
     if (!enemy.alive) continue
-    const p = enemyPos(enemy)
+    const p = enemyPos(run, enemy)
     if (Math.hypot(p.x - x, p.y - y) > range) continue
     if (!best || (priority === 'strong' && enemy.hp !== best.hp
       ? enemy.hp > best.hp
-      : enemy.dist > best.dist)) best = enemy
+      : left(enemy) < left(best))) best = enemy
   }
   return best
 }
@@ -558,7 +721,7 @@ function fireArc(run: Run, tower: Tower, pad: Pad, stats: TowerStats, first: Ene
   let jumps = 0
   const maxJumps = stats.chains + 1
   while (current && jumps < maxJumps) {
-    const p = enemyPos(current)
+    const p = enemyPos(run, current)
     run.beams.push({
       x1: fromX,
       y1: fromY,
@@ -568,7 +731,7 @@ function fireArc(run: Run, tower: Tower, pad: Pad, stats: TowerStats, first: Ene
       color: TOWERS[tower.kind].color,
     })
     applyDamage(run, current, stats.damage * Math.pow(0.86, jumps), 0, stats.shatter, false)
-    if (stats.stunChance > 0 && Math.random() < stats.stunChance) {
+    if (stats.stunChance > 0 && roll(run) < stats.stunChance) {
       current.stunUntil = run.time + 0.4
     }
     hit.add(current.id)
@@ -580,12 +743,12 @@ function fireArc(run: Run, tower: Tower, pad: Pad, stats: TowerStats, first: Ene
 }
 
 function nextChain(run: Run, from: Enemy, range: number, hit: Set<number>): Enemy | null {
-  const origin = enemyPos(from)
+  const origin = enemyPos(run, from)
   let best: Enemy | null = null
   let bestD = range
   for (const enemy of run.enemies) {
     if (!enemy.alive || hit.has(enemy.id)) continue
-    const p = enemyPos(enemy)
+    const p = enemyPos(run, enemy)
     const d = Math.hypot(p.x - origin.x, p.y - origin.y)
     if (d <= bestD) {
       best = enemy
@@ -603,7 +766,7 @@ function moveProjectiles(run: Run, dt: number): void {
       shot.ttl = 0
       continue
     }
-    const p = enemyPos(target)
+    const p = enemyPos(run, target)
     const dx = p.x - shot.x
     const dy = p.y - shot.y
     const dist = Math.hypot(dx, dy)
@@ -623,10 +786,10 @@ function moveProjectiles(run: Run, dt: number): void {
 
 function impact(run: Run, shot: Projectile, target: Enemy): void {
   if (shot.splash > 0) {
-    const origin = enemyPos(target)
+    const origin = enemyPos(run, target)
     for (const enemy of run.enemies) {
       if (!enemy.alive) continue
-      const p = enemyPos(enemy)
+      const p = enemyPos(run, enemy)
       if (Math.hypot(p.x - origin.x, p.y - origin.y) > shot.splash + enemy.radius) continue
       let dmg = enemy.id === target.id ? shot.damage : shot.damage * 0.72
       if (enemy.kind === 'armored') dmg *= 0.62
@@ -665,27 +828,36 @@ function applyDamage(
   damage *= 1 - armor
   if (shatter > 0 && isSlowed(enemy, run.time)) damage *= 1 + shatter
   else if (isShattered(run, enemy)) damage *= 1.28
-  enemy.hp -= damage
+  if (enemy.flying) damage *= 1 + boonCount(run, 'skywatch') * 0.4
+  if (enemy.boss) damage *= 1 + boonCount(run, 'giants') * 0.25
+  if (isSlowed(enemy, run.time)) damage *= 1 + boonCount(run, 'chill') * 0.18
+  enemy.hitAt = run.time
+  const blocked = Math.min(enemy.shield ?? 0, damage)
+  if (blocked) enemy.shield! -= blocked
+  enemy.hp -= damage - blocked
   if (!quiet) {
     enemy.hitFlash = 0.08
     if (enemy.kind === 'boss') run.shake = Math.min(1, run.shake + 0.08)
   }
   if (!quiet && run.floats.length < 28) {
-    const p = enemyPos(enemy)
+    const p = enemyPos(run, enemy)
     run.floats.push({
       x: p.x,
       y: p.y - enemy.radius,
       text: String(Math.max(1, Math.round(damage))),
       life: 0.55,
-      color: splash ? '#ffd0b0' : '#fff6e8',
+      color: blocked ? '#9fe4ff' : splash ? '#ffd0b0' : '#fff6e8',
     })
   }
   if (enemy.hp <= 0) {
     enemy.alive = false
     enemy.hp = 0
     run.kills += 1
-    run.gold += enemy.gold
-    const p = enemyPos(enemy)
+    run.gold += Math.round(enemy.gold * (1 + boonCount(run, 'bounty') * 0.15))
+    if (enemy.kind === 'slime') {
+      run.newborn.push(makeEnemy(run, 'slimelet', Math.max(0, enemy.dist - 9)), makeEnemy(run, 'slimelet', enemy.dist + 5))
+    }
+    const p = enemyPos(run, enemy)
     pushBurst(run, p.x, p.y, enemy.kind === 'boss' ? '#ffd27a' : '#f3e6d4', enemy.radius + 6)
   }
 }
@@ -696,12 +868,12 @@ export function isSlowed(enemy: Enemy, time: number): boolean {
 
 function isShattered(run: Run, enemy: Enemy): boolean {
   if (!isSlowed(enemy, run.time)) return false
-  const p = enemyPos(enemy)
+  const p = enemyPos(run, enemy)
   for (const tower of run.towers) {
     if (tower.spec !== 'shatter') continue
-    const pad = padById(tower.padId)
+    const pad = padById(run, tower.padId)
     if (!pad) continue
-    const stats = statsOf(tower)
+    const stats = statsOf(run, tower)
     if (Math.hypot(p.x - pad.x, p.y - pad.y) <= stats.range) return true
   }
   return false
@@ -770,6 +942,11 @@ export interface SavedRun {
   overchargeUntil: number
   novaReadyAt?: number
   calledEarly: boolean
+  // Added with maps and upgrades. Older saves don't have these.
+  map?: MapId
+  seed?: number
+  boons?: BoonId[]
+  offer?: BoonId[]
 }
 
 export function snapshotRun(run: Run): SavedRun {
@@ -797,12 +974,18 @@ export function snapshotRun(run: Run): SavedRun {
     overchargeUntil: run.overchargeUntil,
     novaReadyAt: run.novaReadyAt,
     calledEarly: run.calledEarly,
+    map: run.map.id,
+    seed: run.seed,
+    boons: run.boons,
+    offer: run.offer,
   }
 }
 
 export function restoreRun(saved: SavedRun): Run | null {
   if (!saved || saved.v !== 2 || saved.phase === 'over') return null
-  const run = createRun()
+  const run = createRun(saved.map, saved.seed)
+  run.boons = (saved.boons ?? []).filter(id => id in BOONS)
+  run.offer = (saved.offer ?? []).filter(id => id in BOONS)
   run.time = saved.time
   run.gold = saved.gold
   run.lives = saved.lives
@@ -817,6 +1000,10 @@ export function restoreRun(saved: SavedRun): Run | null {
   run.waveClock = saved.waveClock
   run.enemies = saved.enemies ?? []
   run.projectiles = saved.projectiles ?? []
+  if (!saved.map) {
+    // Flyers used to follow the road. Keep them as far along as they were.
+    for (const enemy of run.enemies) if (enemy.flying) enemy.dist *= run.map.air.total / run.map.road.total
+  }
   run.towers = saved.towers ?? []
   run.mines = saved.mines ?? []
   run.nextId = saved.nextId
