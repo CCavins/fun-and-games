@@ -6,6 +6,9 @@ import { mountPlay } from './game/play.ts'
 import { mountHop } from './hop/play.ts'
 import { mountMerge } from './merge/play.ts'
 import { mountBounce } from './bounce/play.ts'
+import { mountStack } from './stack/play.ts'
+import { mountMatch } from './match/play.ts'
+import { mountSnake } from './snake/play.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 let play: { destroy(): void } | null = null
@@ -37,6 +40,21 @@ function render(): void {
   if (path === '/play/bounce') {
     document.title = 'Brick Bounce · Fun & Games'
     play = mountBounce(app)
+    return
+  }
+  if (path === '/play/stack') {
+    document.title = 'Moon Stack · Fun & Games'
+    play = mountStack(app)
+    return
+  }
+  if (path === '/play/match') {
+    document.title = 'Lantern Match · Fun & Games'
+    play = mountMatch(app)
+    return
+  }
+  if (path === '/play/snake') {
+    document.title = 'Garden Snake · Fun & Games'
+    play = mountSnake(app)
     return
   }
   renderArcade(app, path)
