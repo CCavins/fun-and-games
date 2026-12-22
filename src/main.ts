@@ -13,6 +13,9 @@ import { mountMatch } from './match/play.ts'
 import { mountSnake } from './snake/play.ts'
 import { mountPop } from './pop/play.ts'
 import { mountEcho } from './echo/play.ts'
+import { mountCatch } from './catch/play.ts'
+import { mountSlide } from './slide/play.ts'
+import { mountDash } from './dash/play.ts'
 
 applyTheme()
 watchTheme(() => {
@@ -74,6 +77,21 @@ function render(): void {
   if (path === '/play/echo') {
     document.title = 'Echo Chime · Fun & Games'
     play = mountEcho(app)
+    return
+  }
+  if (path === '/play/catch') {
+    document.title = 'Star Catch · Fun & Games'
+    play = mountCatch(app)
+    return
+  }
+  if (path === '/play/slide') {
+    document.title = 'Tile Slide · Fun & Games'
+    play = mountSlide(app)
+    return
+  }
+  if (path === '/play/dash') {
+    document.title = 'Lane Dash · Fun & Games'
+    play = mountDash(app)
     return
   }
   renderArcade(app, path)

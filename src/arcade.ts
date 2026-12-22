@@ -13,6 +13,9 @@ import { clearMatch, loadMatch } from './match/storage.ts'
 import { clearSnake, loadSnake } from './snake/storage.ts'
 import { clearPop, loadPop } from './pop/storage.ts'
 import { clearEcho, loadEcho } from './echo/storage.ts'
+import { clearCatch, loadCatch } from './catch/storage.ts'
+import { clearSlide, loadSlide } from './slide/storage.ts'
+import { clearDash, loadDash } from './dash/storage.ts'
 import { icon } from './icons.ts'
 import { applyTheme, cycleTheme, loadTheme, themeLabel } from './theme.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
@@ -27,6 +30,9 @@ function library() {
   const snake = loadSnake()
   const pop = loadPop()
   const echo = loadEcho()
+  const caught = loadCatch()
+  const slide = loadSlide()
+  const dash = loadDash()
   const siege = loadBest()
   return [
     {
@@ -124,6 +130,39 @@ function library() {
       ],
     },
     {
+      id: 'catch', name: 'Star Catch', category: 'Arcade', symbol: 'basket' as const,
+      description: 'Catch falling stars before they slip past.',
+      best: caught.best, saved: Boolean(caught.saved), note: '',
+      reset: clearCatch,
+      rules: [
+        'Drag across the sky, or use the arrow keys, to move the basket.',
+        'A plain star is worth 10 points. A gold star is worth 25.',
+        'A missed star costs a life. The run ends after three misses. Progress saves on this device.',
+      ],
+    },
+    {
+      id: 'slide', name: 'Tile Slide', category: 'Puzzle', symbol: 'tiles' as const,
+      description: 'Slide numbered tiles back into order.',
+      best: slide.best, saved: Boolean(slide.saved), note: '',
+      reset: clearSlide,
+      rules: [
+        'Tap a tile next to the empty space to slide it into the gap.',
+        'Put the numbers in order to solve the board. Fewer moves earn a bigger bonus.',
+        'The first boards are 3 by 3. After two solves, a 4 by 4 board appears. Progress saves on this device.',
+      ],
+    },
+    {
+      id: 'dash', name: 'Lane Dash', category: 'Casual', symbol: 'lane' as const,
+      description: 'Switch lanes and dodge the falling rocks.',
+      best: dash.best, saved: Boolean(dash.saved), note: '',
+      reset: clearDash,
+      rules: [
+        'Tap the left or right side of the road, or use the arrow keys, to change lanes.',
+        'The score rises as you travel. Rocks fall faster the longer you last.',
+        'Hitting a rock costs a life. The run ends after three hits. Progress saves on this device.',
+      ],
+    },
+    {
       id: 'siege', name: 'Siege Run', category: 'Strategy', symbol: 'shield' as const,
       description: 'Defend your keep against endless waves.',
       best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
@@ -150,6 +189,9 @@ function cover(game: Game): string {
     : game.id === 'snake' ? '<i class="berry"></i><i class="coil"></i><i class="coil"></i><i class="coil"></i>'
     : game.id === 'pop' ? '<i class="drop"></i><i class="drop"></i><i class="drop"></i><i class="drop"></i><i class="drop"></i>'
     : game.id === 'echo' ? '<i class="bell"></i><i class="bell"></i><i class="bell"></i><i class="bell"></i>'
+    : game.id === 'catch' ? '<i class="falling"></i><i class="falling"></i><i class="falling"></i><i class="basket"></i>'
+    : game.id === 'slide' ? '<i class="num">1</i><i class="num">2</i><i class="num">3</i><i class="num">4</i>'
+    : game.id === 'dash' ? '<i class="road"></i><i class="rock"></i><i class="rider"></i>'
     : ''
   return `<div class="cover ${game.id}-art" aria-hidden="true">
     <div class="scene">

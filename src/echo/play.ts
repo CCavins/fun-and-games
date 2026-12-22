@@ -78,7 +78,7 @@ export function mountEcho(root: HTMLElement) {
     stopWatch()
     watching = true
     hud()
-    const gap = reduce ? 280 : 520
+    const gap = reduce ? 360 : 640
     let index = 0
     const flash = () => {
       if (menu.open || run.over) return
@@ -112,7 +112,7 @@ export function mountEcho(root: HTMLElement) {
         lit = -1
         hud()
       }
-    }, 160)
+    }, 280)
     if (result.event === 'miss') {
       sfx('deny')
       persist()
