@@ -15,6 +15,7 @@ import hillsUrl from './hills.webp'
 import treesUrl from './trees.webp'
 import groundUrl from './ground.webp'
 import cloudUrl from '../hop/cloud.svg'
+import musicUrl from './music.m4a'
 import './play.css'
 
 /** Drawn height of each character in field units. */
@@ -49,6 +50,7 @@ export async function mountRampart(root: HTMLElement) {
 
   const shell = mountShell(root, {
     id: 'rampart',
+    music: musicUrl,
     name: 'Rampart Rush',
     countdown: () => run.phase === 'battle',
     body: `

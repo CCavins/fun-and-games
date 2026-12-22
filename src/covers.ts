@@ -11,6 +11,16 @@ import snake from './covers/snake.webp'
 import stack from './covers/stack.webp'
 import swarm from './covers/swarm.webp'
 import words from './covers/words.webp'
+import keep from './styles/keep.svg'
+import sky from './hop/sky.svg'
 
 /** Illustrated covers. Cloud Hop, Berry Merge and Siege Run draw theirs in CSS. */
 export const covers: Partial<Record<string, string>> = { bounce, catch: caught, dash, echo, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+
+/** What fills the space beside each board on wide screens. */
+export const backdrops: Partial<Record<string, string>> = {
+  ...Object.fromEntries(Object.entries(covers).map(([id, cover]) => [id, `url("${cover}")`])),
+  hop: `url("${sky}")`,
+  siege: `url("${keep}")`,
+  merge: 'radial-gradient(circle at 12% 25%, #ff6f7d 0 13%, #0000 14%), radial-gradient(circle at 90% 70%, #c77bd6 0 13%, #0000 14%), radial-gradient(circle at 10% 88%, #ffd23f 0 11%, #0000 12%), radial-gradient(circle at 88% 12%, #7fc94a 0 10%, #0000 11%), linear-gradient(#ffd9a0, #ff9d5c)',
+}

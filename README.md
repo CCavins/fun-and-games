@@ -1,21 +1,33 @@
 # Fun & Games
 
-A portrait-first arcade with twelve games. Select artwork or **Play** to start, use the info button for instructions, or choose **Surprise me**. **My scores** tracks personal bests. Each game saves its own progress on this device, including across a refresh.
+A portrait-first arcade with sixteen games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
-- **Cloud Hop** (`#/play/hop`): tap anywhere in the sky or press Space when the cloud lines up. Land in the center for bonus points and catch a star every fifth hop. There’s no timer. The run ends after three misses.
-- **Berry Merge** (`#/play/merge`): swipe or use the arrow keys to slide fruit. Matching fruit merge and raise your score. The run ends when the board is full and nothing can merge.
-- **Brick Bounce** (`#/play/bounce`): drag the paddle and launch the ball to clear each wall of bricks. You have three lives. Later levels add rows and speed.
-- **Moon Stack** (`#/play/stack`): tap or press Space to drop the moving block. Lined-up drops keep the full width. The run ends when a block misses the tower.
-- **Lantern Match** (`#/play/match`): flip two lanterns at a time and find every pair before the moves run out. Clearing a board opens a larger round.
-- **Garden Snake** (`#/play/snake`): swipe, tap an arrow, or use the arrow keys to eat berries. The run ends if the snake hits a wall or its tail.
-- **Pond Pop** (`#/play/pop`): tap a group of three or more matching lily pads. Bigger groups score more. The run ends when no group remains.
-- **Echo Chime** (`#/play/echo`): watch the chimes, then repeat the pattern. Each round adds a step. Three misses end the run.
-- **Star Catch** (`#/play/catch`): drag the basket and catch falling stars. Three misses end the run.
-- **Tile Slide** (`#/play/slide`): slide numbered tiles into order. Solving a board deals another one.
-- **Lane Dash** (`#/play/dash`): switch lanes and dodge falling rocks. Three hits end the run.
-- **Siege Run** (`#/play/siege`): build towers, choose upgrades and defend the keep against endless waves. The run ends when the keep falls.
+**New**
 
-The arcade and pause menus follow the device theme. Use the theme button to choose system, light, or dark. Berry Merge can undo the last slide. Moon Stack perfect drops can grow a narrowed block.
+- **Rampart Rush** (`#/play/rampart`): a side-scrolling castle defense. Lead a hero, send troops, hold outposts and choose upgrades between waves.
+- **Firefly Swarm** (`#/play/swarm`): walk while your powers fire on their own. Collect light, combine powers and outlast the bugs.
+- **Comet Golf** (`#/play/comet`): sling a comet around planets and into the cup. Every run is a new nine-hole course.
+- **Word Vine** (`#/play/words`): trace touching letters into words before the thorns bite.
+
+**Arcade and strategy**
+
+- **Siege Run** (`#/play/siege`): build towers on three maps, choose upgrades and defend the keep against endless waves and bosses.
+- **Lane Dash** (`#/play/dash`): switch lanes, jump logs and collect coins.
+- **Brick Bounce** (`#/play/bounce`): break walls of bricks, catch pickups and bring down boss walls.
+- **Garden Snake** (`#/play/snake`): eat berries in a chain through a series of gardens.
+- **Star Catch** (`#/play/catch`): catch falling stars and dodge meteors.
+
+**Puzzle, casual and memory**
+
+- **Cloud Hop** (`#/play/hop`): hop when the cloud lines up. Perfect landings build a streak.
+- **Moon Stack** (`#/play/stack`): drop moon blocks. Centered drops grow the block back.
+- **Berry Merge** (`#/play/merge`): slide matching fruit together and fill orders for powers.
+- **Pond Pop** (`#/play/pop`): pop groups of lily pads to hit each level's target.
+- **Tile Slide** (`#/play/slide`): rebuild five pictures in as few moves as you can.
+- **Lantern Match** (`#/play/match`): find every pair before the moves run out.
+- **Echo Chime** (`#/play/echo`): repeat a growing pattern of chimes, sometimes backward.
+
+The arcade and menus follow the device theme, or choose system, light or dark with the theme button. Games respect the reduced motion setting. Rampart Rush and Firefly Swarm have music, with its own switch in the pause menu.
 
 ## Play locally
 
@@ -33,7 +45,7 @@ npm run build
 npm run preview
 ```
 
-`npm test` (Node 22.18+ or newer) checks Cloud Hop landing windows, Berry Merge slides and saves, Brick Bounce collisions and saves, Moon Stack drops, Lantern Match pairs, Garden Snake movement, Pond Pop groups, Echo Chime patterns, Star Catch, Tile Slide, Lane Dash, plus Siege Run tower specialties, powers, save compatibility, pad placement and two scripted defenses. The focused build should unlock Lance after wave 40 and eventually fall.
+`npm test` (Node 22.18 or newer) checks each game's rules, saves from older versions and damaged saves. Scripted players also play most games from start to finish to check that skill pays off and every run ends. `npm run balance` runs only the Siege Run defenses.
 
 ## GitHub Pages
 
@@ -52,4 +64,14 @@ Play at [ccavins.github.io/fun-and-games/](https://ccavins.github.io/fun-and-gam
 
 ## Adding a game
 
-Add a game entry to `library()` in `src/arcade.ts`, a cover style in `src/styles/arcade.css` and a play route in `src/main.ts`. Return a `destroy()` handler from the game to release its listeners and animation loop when switching routes. Cloud Hop lives under `src/hop/`, Berry Merge under `src/merge/`, Brick Bounce under `src/bounce/`, Moon Stack under `src/stack/`, Lantern Match under `src/match/`, Garden Snake under `src/snake/`, Pond Pop under `src/pop/`, Echo Chime under `src/echo/`, Star Catch under `src/catch/`, Tile Slide under `src/slide/`, Lane Dash under `src/dash/` and Siege Run under `src/game/`.
+Each game has a folder in `src/`, named after its id, except Siege Run, which lives in `src/game/`.
+
+- `game.ts` holds the rules, with no drawing and an injectable `random`, so tests and the daily challenge can replay a run.
+- `storage.ts` loads and saves through `readSlot` and `writeSlot` in `src/slot.ts`, and rejects damaged saves.
+- `play.ts` draws the game. `mountShell` in `src/shell.ts` supplies the header, pause menu, countdown, results and cleanup.
+
+Then add the game to `library()` in `src/games.ts`, its medal scores to `src/medals.ts`, its name to `src/profile.ts`, a cover to `src/covers.ts` and a test to `scripts/`.
+
+## Credits
+
+Word Vine's word list comes from ENABLE, which is in the public domain, with offensive words removed. The covers, most of the game art and the two music loops were generated with Higgsfield.

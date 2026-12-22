@@ -10,6 +10,7 @@ import {
 import { loadSwarm, saveSwarm } from './storage.ts'
 import frames from './atlas.json'
 import atlasUrl from './atlas.webp'
+import musicUrl from './music.m4a'
 import './play.css'
 
 const LOOKS: Record<Foe['kind'], [string, number]> = { moth: ['bug0', 34], beetle: ['bug1', 34], wasp: ['bug2', 34], grub: ['bug3', 34], king: ['boss0', 112], queen: ['boss1', 112] }
@@ -43,6 +44,7 @@ export async function mountSwarm(root: HTMLElement) {
 
   const shell = mountShell(root, {
     id: 'swarm',
+    music: musicUrl,
     name: 'Firefly Swarm',
     countdown: () => !run.offers.length,
     body: `
@@ -218,7 +220,8 @@ export async function mountSwarm(root: HTMLElement) {
     }
 
     for (const foe of run.foes) things.push({ y: foe.y + FOES[foe.kind].size, draw: () => drawFoe(foe) })
-    things.push({ y: run.y + 16, draw: drawHero })
+    // Always on top, so you can find yourself in a crowd.
+    things.push({ y: Infinity, draw: drawHero })
     for (const friend of friends(run)) {
       things.push({ y: friend.y + 10, draw: () => {
         glow(friend.x, friend.y, 20, '#ffd23f88')

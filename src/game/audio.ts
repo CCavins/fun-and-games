@@ -26,6 +26,12 @@ function audio(): AudioContext | null {
   return ctx
 }
 
+/** The shared output, for music. */
+export function output(): { ac: AudioContext; master: AudioNode } | null {
+  const ac = audio()
+  return ac && master ? { ac, master } : null
+}
+
 interface Tone {
   freq: number
   dur: number

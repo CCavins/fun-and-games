@@ -40,7 +40,7 @@ dialog.game-menu :is(button, a):not([hidden]) {
 }
 dialog.game-menu button, dialog.game-menu a { font-weight: 700; border: 0; text-decoration: none; }
 dialog.game-menu .launch-btn { margin-top: 4px; }
-dialog.game-menu :is(a, [data-audio], [data-help], .secondary) {
+dialog.game-menu :is(a, [data-audio], [data-music], [data-help], .secondary) {
   background: none;
   color: var(--menu-link);
   box-shadow: none;

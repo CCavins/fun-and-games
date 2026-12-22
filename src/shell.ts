@@ -1,5 +1,6 @@
 import { icon } from './icons.ts'
 import { isMuted, setMuted, sfx } from './game/audio.ts'
+import { musicOn, playMusic, setMusic } from './music.ts'
 import { loadMuted, saveMuted } from './storage.ts'
 import { nextGoal, rewardList, settle } from './results.ts'
 import { countDown } from './countdown.ts'
@@ -13,6 +14,8 @@ export interface ShellOptions {
   body: string
   /** Real-time games count down before play starts or resumes. */
   countdown?: boolean | (() => boolean)
+  /** A loop that plays during the run, with its own switch in the menu. */
+  music?: string
   isOver(): boolean
   score(): number
   /** The best score before this run began, used to spot a new record. */
@@ -75,6 +78,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        ${options.music ? '<button data-music></button>' : ''}
         <a href="#/games/${id}" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
@@ -112,6 +116,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
 
   function begin(): void {
     stopCount()
+    if (options.music) playMusic(options.music)
     const counts = typeof options.countdown === 'function' ? options.countdown() : options.countdown
     if (!counts) {
       options.onResume?.()
@@ -127,12 +132,17 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
 
   function soundLabel(): void {
     get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
+    const music = main.querySelector<HTMLButtonElement>('[data-music]')
+    if (!music) return
+    music.textContent = musicOn() && !isMuted() ? 'Music on' : 'Music off'
+    music.disabled = isMuted()
   }
 
   function showMenu(): void {
     if (menu.open || destroyed) return
     stopCount()
     cancelAnimationFrame(frame)
+    playMusic(null)
     options.onPause?.()
     options.save()
     draw?.()
@@ -175,6 +185,10 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
     saveMuted(isMuted())
     soundLabel()
     sfx('land')
+  }
+  if (options.music) get('[data-music]').onclick = () => {
+    setMusic(!musicOn())
+    soundLabel()
   }
   menu.oncancel = event => {
     event.preventDefault()
@@ -229,6 +243,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
       options.save()
       if (!settled) settle(id, options.score(), options.previousBest(), options.isOver())
       destroyed = true
+      playMusic(null)
       stopCount()
       cancelAnimationFrame(frame)
       cleanups.forEach(cleanup => cleanup())

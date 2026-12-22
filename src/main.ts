@@ -4,7 +4,7 @@ import './styles/menu.css'
 import { applyTheme, watchTheme } from './theme.ts'
 import { renderArcade } from './arcade.ts'
 import { library } from './games.ts'
-import { covers } from './covers.ts'
+import { backdrops } from './covers.ts'
 import { dailyGame, openGame } from './profile.ts'
 import { enterDaily, leaveDaily } from './slot.ts'
 import { currentRoute } from './router.ts'
@@ -35,9 +35,9 @@ async function render(): Promise<void> {
   const games = library()
   const featured = path === '/daily' ? dailyGame(games.filter(item => item.daily).map(item => item.id)) : ''
   const game = games.find(item => path === `/play/${item.id}` || item.id === featured)
-  if (game && covers[game.id]) {
+  if (game && backdrops[game.id]) {
     document.body.dataset.backdrop = game.id
-    document.body.style.setProperty('--backdrop', `url("${covers[game.id]}")`)
+    document.body.style.setProperty('--backdrop', backdrops[game.id]!)
   } else delete document.body.dataset.backdrop
   if (!game) {
     renderArcade(app, path)
