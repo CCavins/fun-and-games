@@ -1,7 +1,7 @@
 import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
-import { jump, offset, startClimb, target } from './game.ts'
+import { HEART_STREAK, jump, multiplier, offset, startClimb, target, widthAt } from './game.ts'
 import { loadClimb, saveClimb } from './storage.ts'
 import './play.css'
 
@@ -10,7 +10,6 @@ export function mountHop(root: HTMLElement) {
   let climb = saved ?? startClimb()
   let record = best
   let previousBest = best
-  let streak = 0
 
   const shell = mountShell(root, {
     id: 'hop',
@@ -28,6 +27,7 @@ export function mountHop(root: HTMLElement) {
         <span class="puff base"></span>
         <span class="puff target"></span>
         <span class="rabbit"></span>
+        <span class="streak"></span>
         <span class="result"></span>
         <span class="prompt">Tap to hop</span>
         <span class="tip">Wait for the cloud to line up above you</span>
@@ -43,7 +43,6 @@ export function mountHop(root: HTMLElement) {
     restart() {
       previousBest = record
       flight = null
-      streak = 0
       climb = startClimb()
       saveClimb(climb)
       sky.classList.remove('jumping')
@@ -67,21 +66,31 @@ export function mountHop(root: HTMLElement) {
   let x = 0
   let flight: ReturnType<typeof jump> | null = null
   let progress = 0
+  let sprung = false
 
   function score() {
     // A new stretch of sky every ten hops, without interrupting the climb.
-    shell.main.dataset.sky = ['day', 'sunset', 'twilight'][Math.floor(climb.hops / 10) % 3]
+    shell.main.dataset.sky = ['day', 'sunset', 'twilight', 'night'][Math.floor(climb.hops / 10) % 4]
     get('.points').textContent = climb.score.toLocaleString()
     get('.record b').textContent = record.toLocaleString()
     shell.hearts(climb.hearts)
+    const { kind, star } = target(climb.hops)
+    get('.streak').textContent = climb.streak >= 3 ? `Streak ${climb.streak} · ×${multiplier(climb.streak)}` : ''
     get('.tip').textContent = climb.hops === 0 ? 'Wait for the cloud to line up above you'
-      : target(climb.hops).star ? 'Catch the star for 25 extra points'
-      : `${climb.hops} ${climb.hops === 1 ? 'hop' : 'hops'} · Land in the middle for +5`
+      : kind === 'spring' ? 'Springy cloud: bounce up two at once'
+      : kind === 'fade' ? 'Fading cloud: it shrinks while you wait'
+      : kind === 'stop' ? 'Stop-start cloud: catch it when it rests'
+      : star ? 'Catch the star for 25 extra points'
+      : climb.hearts < 3 && climb.streak >= 3 ? `${HEART_STREAK - climb.streak % HEART_STREAK} more perfect for a heart`
+      : `${climb.hops} ${climb.hops === 1 ? 'hop' : 'hops'} · Three perfect landings double your points`
   }
 
   function positionClouds() {
     const { width, star } = target(climb.hops)
     moving.style.width = `${width / 3.6}%`
+    moving.dataset.kind = target(climb.hops).kind
+    future.dataset.kind = target(climb.hops + 1).kind
+    moving.style.opacity = ''
     moving.classList.toggle('with-star', star)
     future.classList.toggle('with-star', target(climb.hops + 1).star)
     future.style.width = `${target(climb.hops + 1).width / 3.6}%`
@@ -99,14 +108,20 @@ export function mountHop(root: HTMLElement) {
 
   function aim() {
     x = offset(climb.hops, elapsed)
-    const aligned = Math.abs(x) <= target(climb.hops).width / 2
+    const width = widthAt(climb.hops, elapsed)
+    const aligned = Math.abs(x) <= width / 2
+    if (target(climb.hops).kind === 'fade') {
+      moving.style.width = `${width / 3.6}%`
+      moving.style.opacity = String(0.35 + 0.65 * width / target(climb.hops).width)
+    }
     sky.classList.toggle('aligned', aligned)
     moving.style.left = `${50 + x / 3.6}%`
   }
 
   function hop() {
     if (flight || !shell.playing()) return
-    flight = jump(climb, x)
+    flight = jump(climb, x, widthAt(climb.hops, elapsed))
+    sprung = flight.next.hops > climb.hops + 1
     // Persist immediately so exiting mid-jump never loses or repeats the move.
     record = saveClimb(flight.next)
     progress = 0
@@ -117,7 +132,7 @@ export function mountHop(root: HTMLElement) {
   function animateHop(dt: number) {
     if (!flight) return
     progress = Math.min(1, progress + dt / (reduce ? 0.18 : 0.52))
-    const { next, points, perfect } = flight
+    const { next, points, perfect, healed } = flight
     const arc = Math.sin(progress * Math.PI)
     if (!reduce) {
       if (points) {
@@ -130,16 +145,18 @@ export function mountHop(root: HTMLElement) {
         base.style.transform = `translateY(${180 * scroll}%)`
         base.style.opacity = String(1 - scroll)
       }
-      bunny.style.transform = `translateY(${-arc * (points ? 205 : 112)}%) rotate(${arc * (points ? 10 : -18)}deg)`
+      bunny.style.transform = `translateY(${-arc * (sprung ? 290 : points ? 205 : 112)}%) rotate(${arc * (sprung ? 360 / Math.max(arc, 0.01) * progress : points ? 10 : -18)}deg)`
     }
     if (progress < 1) return
+    const before = climb
     climb = next
     flight = null
     sky.classList.remove('jumping')
     score()
     positionClouds()
-    streak = perfect ? streak + 1 : 0
-    if (perfect) comboNote(streak - 1)
+    if (healed) sfx('power')
+    else if (Math.floor(climb.hops / 10) > Math.floor(before.hops / 10)) sfx('fanfare')
+    else if (perfect) comboNote(climb.streak - 1)
     else sfx(points ? 'land' : 'hurt')
     if (!points) buzz(50)
     if (!reduce && points) {
@@ -151,7 +168,7 @@ export function mountHop(root: HTMLElement) {
         { scale: perfect ? 1.6 : 1.3, opacity: 0 },
       ], 440)
     }
-    result.textContent = points ? `${perfect ? 'Perfect! ' : ''}+${points}` : 'Miss! −1 ♥'
+    result.textContent = points ? `${healed ? '+1 ♥ ' : perfect ? 'Perfect! ' : ''}+${points}` : 'Miss! −1 ♥'
     result.classList.toggle('miss', !points)
     result.getAnimations().forEach(animation => animation.cancel())
     result.animate([{ opacity: 1 }, { opacity: 1, offset: 0.65 }, { opacity: 0, translate: reduce ? '0' : '0 -24px' }], 720)

@@ -54,8 +54,9 @@ export function library() {
       reset: () => saveClimb(startClimb()),
       rules: [
         'Tap anywhere on the sky or press Space when the moving cloud is above the bunny. The cloud glows green when you can land.',
-        'Each hop earns 10 points. Land in the middle for 5 extra points. Every fifth cloud carries a star worth 25 more.',
-        'Take your time. Clouds get faster and smaller as you climb, but there’s no timer. You get three misses per run.',
+        'Each hop earns 10 points. Land in the middle for 5 extra. Every fifth cloud carries a star worth 25 more. Three perfect landings in a row double your points, and longer streaks reach four times.',
+        'Pink clouds are springy and bounce you up two at once. Purple clouds shrink while you wait. Yellow clouds stop and start.',
+        'You get three misses per run. Eight perfect landings in a row win back a heart.',
       ],
     },
     {
@@ -80,8 +81,9 @@ export function library() {
       reset: clearBounce,
       rules: [
         'Drag across the field, or hold the arrow keys, to move the paddle. A short tap launches the ball, and so do Space and Enter.',
-        'Each brick is worth points, and tougher bricks take two hits. Clear the wall to earn a level bonus. Later levels add rows and speed up the ball.',
-        'You start with three lives. Missing the paddle costs one life. The run saves between visits, and your best score stays after you start over.',
+        'Break bricks without touching the paddle to build a combo worth up to five times the points. Dots show how many hits a brick needs. Bombs blow up everything near them.',
+        'Coin bricks always drop a pickup, and other bricks sometimes do. Catch them for extra balls, a wider paddle, a fireball or a lost life.',
+        'Every fifth level is a boss wall. Break the moving core and the whole wall comes down. You lose a life when your last ball falls, and the run ends after three.',
       ],
     },
     {
@@ -93,8 +95,9 @@ export function library() {
       reset: clearStack,
       rules: [
         'Tap the sky, or press Space, to drop the moving block onto the tower.',
-        'Any part that hangs past the block below is sliced away, so the next block is narrower. A lined-up drop earns bonus points and can grow the block back.',
-        'The run saves as you climb. It ends when a drop misses the tower. Your best score and best height stay after you start over.',
+        'Any part that hangs past the block below is sliced away, so the next block is narrower. A centered drop earns bonus points and grows the block back.',
+        'Five perfect drops in a row start a moonglow, which doubles your points until a drop is off center.',
+        'Orange blocks surge and slow down. Purple blocks grow and shrink. The run ends when a drop misses the tower.',
       ],
     },
     {
@@ -119,8 +122,9 @@ export function library() {
       reset: clearSnake,
       rules: [
         'Swipe on the garden, tap an arrow, or use the arrow keys to steer. The snake starts when you choose a direction.',
-        'Each berry grows the snake and adds points. Later berries are worth more, and the snake speeds up as it grows.',
-        'The run ends if the snake hits a wall or its own tail. Progress saves on this device, and your best score stays.',
+        'Each berry grows the snake and adds points. Eat berries quickly to build a chain worth up to four times the points.',
+        'Golden berries are worth more the sooner you reach them. A snail shell slows you down for a while, and a mushroom makes you shorter. All three disappear if you wait.',
+        'Every eight berries you enter a new garden with stones to avoid. The run ends if the snake hits a wall, a stone or its own tail.',
       ],
     },
     {
@@ -156,8 +160,9 @@ export function library() {
       reset: clearCatch,
       rules: [
         'Drag across the sky, or use the arrow keys, to move the basket.',
-        'A plain star is worth 10 points. A gold star is worth 25.',
-        'A missed star costs a life. The run ends after three misses. Progress saves on this device.',
+        'A plain star is worth 10 points and a gold star 25. Ten catches in a row double your points, and longer streaks reach four times. Missing a star costs a life, except during a star shower.',
+        'Let meteors fall past. Catching one costs a life.',
+        'Magnets pull stars to you, hourglasses slow everything down, arrows widen the basket and hearts restore a life.',
       ],
     },
     {
@@ -179,9 +184,10 @@ export function library() {
       best: dash.best, saved: Boolean(dash.saved), note: '',
       reset: clearDash,
       rules: [
-        'Tap the left or right side of the road, or use the arrow keys, to change lanes.',
-        'The score rises as you travel. Rocks fall faster the longer you last.',
-        'Hitting a rock costs a life. The run ends after three hits. Progress saves on this device.',
+        'Tap a side of the road, swipe, or use the arrow keys to change lanes. Swipe up, or press Space, to jump.',
+        'Steer around boulders and jump the logs, which block every lane. Close calls and clean jumps earn 10 extra points.',
+        'Collect coins in a row for more points each. A shield blocks one crash, and a magnet pulls in coins.',
+        'The road speeds up and changes as you travel. The run ends after three crashes.',
       ],
     },
     {

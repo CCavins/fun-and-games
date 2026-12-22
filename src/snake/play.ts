@@ -1,8 +1,9 @@
 import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx } from '../fx.ts'
+import { drawItem, loadItems } from '../art.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
-import { COLS, ROWS, pace, startRun, step, turn, type Cell, type Dir } from './game.ts'
+import { CHAIN_STEPS, COLS, ROWS, chainMultiplier, gardenOf, pace, startRun, step, turn, type Cell, type Dir } from './game.ts'
 import { loadSnake, saveSnake } from './storage.ts'
 import './play.css'
 
@@ -14,12 +15,17 @@ const KEYS: Record<string, Dir> = {
   w: 'up', s: 'down', a: 'left', d: 'right',
 }
 
-export function mountSnake(root: HTMLElement) {
+const GROUND = [['#c5e6ae', '#d7f0c4'], ['#f0dfae', '#f8ecc8'], ['#bfe3e0', '#d5f1ee'], ['#e9c9df', '#f6dfef'], ['#c9cdf0', '#dee1fa']]
+const TREATS = { gold: ['snake2', 'Golden!'], slow: ['snake3', 'Slow down'], shrink: ['snake4', 'Shorter!'] } as const
+
+export async function mountSnake(root: HTMLElement) {
+  const atlas = await loadItems()
   const loaded = loadSnake()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
   let previousBest = loaded.best
   let wait = 0
+  let clock = 0
   let previous: Cell[] = run.snake
 
   const shell = mountShell(root, {
@@ -72,7 +78,7 @@ export function mountSnake(root: HTMLElement) {
     shell.get('[data-score]').textContent = run.score.toLocaleString()
     shell.get('[data-best]').textContent = record.toLocaleString()
     shell.get('[data-length]').textContent = String(run.snake.length)
-    shell.get('.hint').textContent = run.live ? 'Eat the berries. Avoid the wall and your tail.'
+    shell.get('.hint').textContent = run.live ? 'Eat quickly to build a chain'
       : `Swipe or tap an arrow to ${run.eaten ? 'continue' : 'start'}.`
   }
 
@@ -95,24 +101,26 @@ export function mountSnake(root: HTMLElement) {
 
   function draw() {
     fx.begin(ctx)
+    const ground = GROUND[gardenOf(run.eaten) % GROUND.length]
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
-        ctx.fillStyle = (x + y) % 2 ? '#c5e6ae' : '#d7f0c4'
+        ctx.fillStyle = ground[(x + y) % 2]
         ctx.fillRect(x * CELL, y * CELL, CELL + 0.5, CELL + 0.5)
       }
     }
-    const foodX = (run.food.x + 0.5) * CELL
-    const foodY = (run.food.y + 0.5) * CELL
-    ctx.fillStyle = '#e23d4a'
-    ctx.beginPath()
-    ctx.arc(foodX, foodY + 1, CELL * 0.3, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#ff9aa2'
-    ctx.beginPath()
-    ctx.arc(foodX - 3, foodY - 2, 2.4, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.fillStyle = '#3f8f46'
-    ctx.fillRect(foodX - 2, foodY - CELL * 0.4, 4, 7)
+    const bob = shell.reduce ? 0 : Math.sin(clock * 5) * 1.5
+    for (const stone of run.stones) drawItem(ctx, atlas, 'snake5', (stone.x + 0.5) * CELL, (stone.y + 0.5) * CELL, CELL - 3)
+    drawItem(ctx, atlas, 'snake1', (run.food.x + 0.5) * CELL, (run.food.y + 0.5) * CELL + bob, CELL - 4)
+    // A treat blinks just before it goes.
+    if (run.treat && (run.treat.left > 9 || run.treat.left % 2)) {
+      const x = (run.treat.x + 0.5) * CELL
+      const y = (run.treat.y + 0.5) * CELL
+      ctx.fillStyle = '#ffffff77'
+      ctx.beginPath()
+      ctx.arc(x, y, CELL * 0.52 + bob, 0, Math.PI * 2)
+      ctx.fill()
+      drawItem(ctx, atlas, TREATS[run.treat.kind][0], x, y, CELL - 3)
+    }
 
     // Slide each segment from where it was so the snake glides between steps.
     const t = run.live && !shell.reduce ? Math.min(1, wait / pace(run)) : 1
@@ -122,7 +130,7 @@ export function mountSnake(root: HTMLElement) {
     })
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    for (const [color, width] of [['#2f7a45', CELL - 5], ['#49a35c', CELL - 10]] as const) {
+    for (const [color, width] of [['#2f7a45', CELL - 6], [run.slow ? '#5cb8d8' : '#5fbe5a', CELL - 11]] as const) {
       ctx.strokeStyle = color
       ctx.lineWidth = width
       ctx.beginPath()
@@ -133,21 +141,18 @@ export function mountSnake(root: HTMLElement) {
     ctx.save()
     ctx.translate(head.x, head.y)
     ctx.rotate({ right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[run.dir])
-    ctx.fillStyle = '#2f7a45'
-    ctx.beginPath()
-    ctx.arc(1, 0, CELL / 2 - 1, 0, Math.PI * 2)
-    ctx.fill()
-    for (const side of [-1, 1]) {
-      ctx.fillStyle = '#fff'
-      ctx.beginPath()
-      ctx.arc(5, side * 5.5, 3.8, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#16351f'
-      ctx.beginPath()
-      ctx.arc(6.2, side * 5.5, 1.9, 0, Math.PI * 2)
-      ctx.fill()
-    }
+    // Flip rather than turn upside down when heading left.
+    if (run.dir === 'left') ctx.scale(1, -1)
+    drawItem(ctx, atlas, 'snake0', 2, 0, CELL + 3)
     ctx.restore()
+    if (run.chain >= 3 && run.live) {
+      ctx.font = '900 20px "Outfit Variable", sans-serif'
+      ctx.textAlign = 'right'
+      ctx.fillStyle = '#b4531a'
+      ctx.fillText(`×${chainMultiplier(run.chain)}`, W - 10, 24)
+      ctx.fillStyle = '#b4531a55'
+      ctx.fillRect(W - 50, 30, 40 * Math.max(0, 1 - run.since / CHAIN_STEPS), 4)
+    }
     fx.end(ctx)
   }
 
@@ -173,6 +178,7 @@ export function mountSnake(root: HTMLElement) {
   }
 
   shell.loop(dt => {
+    clock += dt
     fx.step(dt)
     if (!run.live) return
     wait += dt * 1000
@@ -190,6 +196,17 @@ export function mountSnake(root: HTMLElement) {
         fx.burst(x, y, ['#e23d4a', '#ff9aa2'], { count: 10, speed: 110 })
         fx.float(x, y - 10, `+${run.score - before.score}`, '#fff')
         shell.say(`Berry eaten. Length ${run.snake.length}.`)
+        if (result.garden) {
+          sfx('fanfare')
+          fx.float(W / 2, H / 2, `Garden ${gardenOf(run.eaten) + 1}`, '#fff', 34)
+        }
+        persist()
+      } else if (result.event === 'gold' || result.event === 'slow' || result.event === 'shrink') {
+        const head = { x: (run.snake[0].x + 0.5) * CELL, y: (run.snake[0].y + 0.5) * CELL }
+        sfx(result.event === 'gold' ? 'coin' : 'power')
+        fx.ring(head.x, head.y, '#ffd23f', 46)
+        fx.burst(head.x, head.y, ['#ffd23f', '#fff'], { count: 16 })
+        fx.float(Math.max(50, Math.min(W - 50, head.x)), head.y - 14, `${TREATS[result.event][1]} +${run.score - before.score}`, '#fff', 18)
         persist()
       } else if (result.event === 'crash') {
         sfx('hurt')

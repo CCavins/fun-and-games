@@ -3,67 +3,146 @@ import { random as roll } from '../slot.ts'
 export const W = 360
 export const H = 520
 
+export type DropKind = 'star' | 'gold' | 'meteor' | 'magnet' | 'slow' | 'wide' | 'heart'
 export interface Drop {
+  kind: DropKind
   x: number
   y: number
   vy: number
-  gold: boolean
+  /** Shower stars can be missed without losing a life. */
+  free?: boolean
 }
 
 export interface Run {
   basket: number
   drops: Drop[]
+  /** Stars on their way as part of a pattern. */
+  queue: { x: number; wait: number; kind: DropKind; free?: boolean }[]
   score: number
   lives: number
   caught: number
+  combo: number
+  time: number
   spawn: number
+  shower: number
+  magnet: number
+  slow: number
+  wide: number
   over: boolean
 }
 
+export type Event =
+  | { type: 'catch'; kind: DropKind; x: number; y: number; gained: number }
+  | { type: 'miss' | 'burn'; x: number } | { type: 'shower' }
+
 export function startRun(): Run {
-  return { basket: W / 2, drops: [], score: 0, lives: 3, caught: 0, spawn: 0.4, over: false }
+  return {
+    basket: W / 2, drops: [], queue: [], score: 0, lives: 3, caught: 0, combo: 0, time: 0, spawn: 0.4, shower: 22,
+    magnet: 0, slow: 0, wide: 0, over: false,
+  }
 }
+
+export const reach = (run: Run) => run.wide > 0 ? 66 : 42
+export const multiplier = (combo: number) => combo >= 45 ? 4 : combo >= 25 ? 3 : combo >= 10 ? 2 : 1
+/** Falling speed keeps climbing, so a run can't settle. */
+export const pace = (time: number) => 1 + time / 105
 
 export function moveBasket(run: Run, x: number): Run {
   return { ...run, basket: Math.min(W - 36, Math.max(36, x)) }
 }
 
-export function step(run: Run, dt: number, random: () => number = roll): { run: Run; event: 'none' | 'catch' | 'miss' } {
-  if (run.over) return { run, event: 'none' }
-  let event: 'none' | 'catch' | 'miss' = 'none'
-  const speed = 1 + Math.min(1.4, run.caught / 18)
-  let spawn = run.spawn - dt
-  const drops = run.drops.map(drop => ({ ...drop, y: drop.y + drop.vy * speed * dt }))
-  if (spawn <= 0) {
-    drops.push({
-      x: 28 + random() * (W - 56),
-      y: -16,
-      vy: 150 + random() * 70,
-      gold: random() < 0.16,
-    })
-    spawn = Math.max(0.38, 0.95 - run.caught * 0.02)
+function pattern(run: Run, random: () => number): Run['queue'] {
+  const kind = random()
+  const x = 40 + random() * (W - 80)
+  if (run.caught >= 8 && kind < 0.2) {
+    // A slanted line that sweeps toward the roomier side.
+    const step = (x < W / 2 ? 1 : -1) * (34 + random() * 18)
+    return Array.from({ length: 4 }, (_, i) => ({ x: Math.min(W - 28, Math.max(28, x + step * i)), wait: i ? 0.3 : 0, kind: i === 3 ? 'gold' as const : 'star' as const }))
   }
-  let score = run.score
-  let lives = run.lives
-  let caught = run.caught
-  const kept: Drop[] = []
+  if (run.caught >= 14 && kind < 0.36) {
+    // A gold star guarded by a meteor close beside it.
+    const side = x < W / 2 ? 1 : -1
+    return [{ x, wait: 0, kind: 'gold' }, { x: x + side * 78, wait: 0.05, kind: 'meteor' }]
+  }
+  const queue: Run['queue'] = [{ x, wait: 0, kind: random() < 0.15 ? 'gold' : 'star' }]
+  if (run.caught >= 6 && random() < Math.min(0.5, 0.16 + run.time / 300)) {
+    queue.push({ x: 28 + random() * (W - 56), wait: 0.28, kind: 'meteor' })
+  }
+  const prize = random()
+  if (run.caught >= 5 && prize < 0.09) {
+    const kinds: DropKind[] = run.lives < 3 ? ['magnet', 'slow', 'wide', 'heart'] : ['magnet', 'slow', 'wide']
+    queue.push({ x: 40 + random() * (W - 80), wait: 0.35, kind: kinds[Math.floor(random() * kinds.length)] })
+  }
+  return queue
+}
+
+export function step(run: Run, dt: number, random: () => number = roll): { run: Run; events: Event[] } {
+  if (run.over) return { run, events: [] }
+  const events: Event[] = []
+  const next: Run = {
+    ...run,
+    time: run.time + dt,
+    spawn: run.spawn - dt,
+    shower: run.shower - dt,
+    magnet: Math.max(0, run.magnet - dt),
+    slow: Math.max(0, run.slow - dt),
+    wide: Math.max(0, run.wide - dt),
+    queue: run.queue.map(item => ({ ...item })),
+    drops: [],
+  }
+  const fall = pace(run.time) * (run.slow > 0 ? 0.5 : 1)
+  const drops = run.drops.map(drop => ({ ...drop, y: drop.y + drop.vy * fall * dt }))
+
+  if (next.shower <= 0) {
+    next.shower = 26
+    next.spawn = 3.4
+    const swing = random() * 6
+    next.queue = Array.from({ length: 16 }, (_, i) => ({ x: W / 2 + Math.sin(swing + i * 0.55) * 128, wait: i ? 0.16 : 0.6, kind: i % 5 === 4 ? 'gold' as const : 'star' as const, free: true }))
+    events.push({ type: 'shower' })
+  } else if (next.spawn <= 0 && !next.queue.length) {
+    next.queue = pattern(run, random)
+    next.spawn = Math.max(0.5, 1.1 - run.time * 0.0036)
+  }
+  if (next.queue.length) next.queue[0].wait -= dt
+  while (next.queue.length && next.queue[0].wait <= 0) {
+    const { x, kind, free } = next.queue.shift()!
+    drops.push({ kind, x, y: -20, vy: free ? 210 : kind === 'meteor' ? 215 : 172, free })
+  }
+
   for (const drop of drops) {
-    const caughtNow = drop.y >= H - 58 && drop.y <= H - 18 && Math.abs(drop.x - run.basket) < 40
-    if (caughtNow) {
-      score += drop.gold ? 25 : 10
-      caught++
-      event = 'catch'
+    if (next.magnet > 0 && drop.kind !== 'meteor' && drop.y > 150) {
+      drop.x += (next.basket - drop.x) * Math.min(1, dt * 5)
+    }
+    const gap = Math.abs(drop.x - next.basket)
+    if (drop.y >= H - 92 && drop.y <= H - 40 && gap < (drop.kind === 'meteor' ? reach(next) - 14 : reach(next))) {
+      let gained = 0
+      if (drop.kind === 'meteor') {
+        next.lives--
+        next.combo = 0
+        events.push({ type: 'burn', x: drop.x })
+        continue
+      }
+      if (drop.kind === 'star' || drop.kind === 'gold') {
+        next.combo++
+        next.caught++
+        gained = (drop.kind === 'gold' ? 25 : 10) * multiplier(next.combo)
+        next.score += gained
+      } else if (drop.kind === 'heart') next.lives = Math.min(3, next.lives + 1)
+      else next[drop.kind] = drop.kind === 'slow' ? 5 : 8
+      events.push({ type: 'catch', kind: drop.kind, x: drop.x, y: drop.y, gained })
       continue
     }
     if (drop.y > H + 10) {
-      lives--
-      event = 'miss'
+      if ((drop.kind === 'star' || drop.kind === 'gold') && !drop.free) {
+        next.lives--
+        next.combo = 0
+        events.push({ type: 'miss', x: drop.x })
+      }
       continue
     }
-    kept.push(drop)
+    next.drops.push(drop)
   }
-  return {
-    run: { ...run, drops: kept, score, lives, caught, spawn, over: lives <= 0 },
-    event: lives <= 0 ? 'miss' : event,
-  }
+  next.lives = Math.max(0, next.lives)
+  next.over = next.lives === 0
+  return { run: next, events }
 }

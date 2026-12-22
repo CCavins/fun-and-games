@@ -10,7 +10,8 @@ export function loadClimb(): { best: number; saved: Climb | null } {
       && saved.hearts > 0 && saved.hearts <= 3 && saved.hops >= 0 && saved.score >= 0
     return {
       best: Number.isSafeInteger(best) && best > 0 ? best : 0,
-      saved: valid ? saved : null,
+      // Saves from before streaks start a new one.
+      saved: valid ? { hops: saved.hops, score: saved.score, hearts: saved.hearts, streak: Number.isSafeInteger(saved.streak) && saved.streak >= 0 ? saved.streak : 0 } : null,
     }
   } catch {
     return { best: 0, saved: null }

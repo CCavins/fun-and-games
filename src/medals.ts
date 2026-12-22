@@ -1,17 +1,17 @@
 /** Bronze, silver and gold score targets for each game. */
 export const MEDALS = {
   rampart: [900, 3000, 6500],
-  hop: [250, 700, 1500],
+  hop: [300, 1000, 2500],
   merge: [1500, 6000, 16000],
-  bounce: [600, 2500, 7000],
-  stack: [200, 600, 1500],
+  bounce: [500, 2000, 6000],
+  stack: [400, 1500, 3500],
   match: [300, 900, 2200],
-  snake: [120, 400, 1000],
+  snake: [250, 1200, 4000],
   pop: [600, 2000, 5000],
   echo: [300, 900, 2100],
-  catch: [250, 800, 2000],
+  catch: [400, 1500, 4000],
   slide: [300, 900, 1800],
-  dash: [400, 1200, 3000],
+  dash: [500, 2000, 5000],
   siege: [3000, 9000, 20000],
 } satisfies Record<string, readonly [number, number, number]>
 
