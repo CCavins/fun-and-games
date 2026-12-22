@@ -52,3 +52,12 @@ test('refresh restores a launched run and a finished run keeps the record', () =
   saveBounce({ ...run, over: true, lives: 0, score: 90 })
   assert.deepEqual(loadBounce(), { best: 90, level: 1, saved: null })
 })
+
+test('the launch follows the aim line and never goes flat', () => {
+  const left = launch(startRun(), -0.8)
+  const right = launch(startRun(), 0.8)
+  assert.ok(left.ball.vx < 0 && right.ball.vx > 0)
+  const wild = launch(startRun(), 9)
+  assert.ok(wild.ball.vy < 0, 'an extreme angle still sends the ball up')
+  assert.ok(Math.abs(Math.hypot(wild.ball.vx, wild.ball.vy) - Math.hypot(left.ball.vx, left.ball.vy)) < 0.001)
+})

@@ -70,7 +70,7 @@
   font-weight: 800;
   color: #5a3b2c;
 }
-.tile.pop { animation: pop .28s ease; }
+.tile.pop { animation: fruit-pop .28s ease; }
 .merge .undo {
   align-self: center;
   min-height: 44px;
@@ -107,12 +107,29 @@
 .merge-menu :is(button, a):not([hidden]) { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; }
 .merge-menu button, .merge-menu a { font-weight: 700; border: 0; text-decoration: none; }
 .merge-menu :is(a, [data-audio], .secondary) { background: none; color: #483aaa; box-shadow: none; }
-@keyframes pop { 50% { scale: 1.08; } }
+.tile.fresh-fruit { animation: fruit-in .2s ease; }
+.merge-float {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  z-index: 2;
+  translate: -50% 0;
+  font-size: 34px;
+  font-weight: 900;
+  color: #fff;
+  -webkit-text-stroke: 6px #6a4330;
+  paint-order: stroke fill;
+  pointer-events: none;
+  animation: fruit-score .65s ease forwards;
+}
+@keyframes fruit-in { from { scale: .3; opacity: 0; } }
+@keyframes fruit-score { to { translate: -50% -40px; opacity: 0; } }
+@keyframes fruit-pop { 50% { scale: 1.08; } }
 @media (prefers-reduced-motion: reduce) {
   .tile { transition: none; }
-  .tile.pop { animation: none; }
+  .tile.pop, .tile.fresh-fruit, .merge-float { animation: none; }
 }
 @media (max-height: 640px) {
-  .hint { font-size: 14px; padding: 4px 8px; }
+  .merge .hint { font-size: 14px; padding: 4px 8px; }
   .merge { padding-top: 4px; }
 }

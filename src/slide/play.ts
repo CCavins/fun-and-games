@@ -1,141 +1,117 @@
 import { icon } from '../icons.ts'
-import { isMuted, setMuted, sfx } from '../game/audio.ts'
-import { loadMuted, saveMuted } from '../storage.ts'
+import { sfx } from '../game/audio.ts'
+import { mountShell } from '../shell.ts'
 import { slide, startRun } from './game.ts'
 import { loadSlide, saveSlide } from './storage.ts'
 import './play.css'
+
+const HINT = 'Tap a tile beside the gap, or use the arrow keys.'
 
 export function mountSlide(root: HTMLElement) {
   const loaded = loadSlide()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
-  setMuted(loadMuted())
+  let previousBest = loaded.best
+  let pieces = new Map<number, HTMLButtonElement>()
 
-  root.innerHTML = `
-    <main class="slide" aria-label="Tile Slide">
-      <header>
-        <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
-        <strong>Tile Slide</strong>
-        <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
-      </header>
+  const shell = mountShell(root, {
+    id: 'slide',
+    name: 'Tile Slide',
+    body: `
       <div class="slide-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span>Moves <b data-moves></b></span>
       </div>
       <div class="slide-wrap">
-        <div class="slide-board" role="grid" aria-label="Sliding tiles"></div>
-        <p class="hint">Tap a tile beside the gap to slide it.</p>
-      </div>
-      <div class="sr-only" role="status"></div>
-      <dialog class="slide-menu game-menu" aria-labelledby="slide-title">
-        <h2 id="slide-title"></h2>
-        <p></p>
-        <button class="launch-btn" data-resume>Resume</button>
-        <button class="launch-btn" data-again>Start over</button>
-        <button data-audio></button>
-        <a href="#/games/slide" data-help>How to play</a>
-        <a href="#/">Back to games</a>
-      </dialog>
-    </main>`
+        <div class="slide-board" role="group" aria-label="Sliding tiles"></div>
+        <p class="hint">${HINT}</p>
+      </div>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · ${run.solvedCount} solved · Best ${record.toLocaleString()}`,
+    save: persist,
+    restart() {
+      previousBest = record
+      run = startRun()
+      shell.get('.hint').textContent = HINT
+      deal()
+      persist()
+    },
+    onKey(event) {
+      // An arrow pushes the tile next to the gap in that direction.
+      const { size } = run
+      const gap = run.tiles.indexOf(0)
+      const col = gap % size
+      const row = Math.floor(gap / size)
+      const from = event.key === 'ArrowLeft' ? col < size - 1 ? gap + 1 : -1
+        : event.key === 'ArrowRight' ? col > 0 ? gap - 1 : -1
+        : event.key === 'ArrowUp' ? row < size - 1 ? gap + size : -1
+        : event.key === 'ArrowDown' ? row > 0 ? gap - size : -1
+        : null
+      if (from === null) return
+      event.preventDefault()
+      if (from < 0) sfx('deny')
+      else choose(from)
+    },
+  })
+  const board = shell.get('.slide-board')
 
-  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!
-  const board = get('.slide-board')
-  const menu = root.querySelector('dialog')!
+  /** Each tile keeps its own element, so moves glide and focus follows. */
+  function deal() {
+    board.style.setProperty('--size', String(run.size))
+    board.innerHTML = Array.from({ length: run.tiles.length - 1 }, (_, i) => `<button class="piece" data-tile="${i + 1}">${i + 1}</button>`).join('')
+    pieces = new Map([...board.querySelectorAll<HTMLButtonElement>('.piece')].map(piece => [Number(piece.dataset.tile), piece]))
+    paint()
+  }
 
   function paint() {
-    get('[data-score]').textContent = run.score.toLocaleString()
-    get('[data-best]').textContent = record.toLocaleString()
-    get('[data-moves]').textContent = String(run.moves)
-    board.style.setProperty('--size', String(run.size))
-    board.innerHTML = run.tiles.map((tile, index) => tile
-      ? `<button class="piece" data-tile="${index}">${tile}</button>`
-      : `<span class="gap" data-tile="${index}"></span>`).join('')
+    run.tiles.forEach((tile, i) => {
+      const piece = pieces.get(tile)
+      if (!piece) return
+      const row = Math.floor(i / run.size)
+      const col = i % run.size
+      piece.style.setProperty('--row', String(row))
+      piece.style.setProperty('--col', String(col))
+      piece.classList.toggle('home', tile === i + 1)
+      piece.ariaLabel = `Tile ${tile}, row ${row + 1}, column ${col + 1}`
+    })
   }
 
   function persist() {
     record = saveSlide(run).best
-    paint()
+    shell.get('[data-score]').textContent = run.score.toLocaleString()
+    shell.get('[data-best]').textContent = record.toLocaleString()
+    shell.get('[data-moves]').textContent = String(run.moves)
   }
 
   function choose(index: number) {
-    if (menu.open) return
+    if (!shell.playing()) return
     const result = slide(run, index)
     if (!result.moved) {
       sfx('deny')
       return
     }
     run = result.run
-    sfx(result.solvedNow ? 'perfect' : 'slide')
-    persist()
     if (result.solvedNow) {
-      get('.hint').textContent = run.size === 4 ? 'Solved! A bigger board is next.' : 'Solved! Another board is ready.'
-      get('[role=status]').textContent = `Board solved. Score ${run.score}.`
+      sfx('fanfare')
+      deal()
+      shell.get('.hint').textContent = run.size === 4 ? 'Solved! A bigger board is next.' : 'Solved! Another board is ready.'
+      shell.say(`Board solved. Score ${run.score}.`)
+    } else {
+      sfx('slide')
+      paint()
     }
-  }
-
-  function soundLabel() {
-    get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
-  }
-
-  function showMenu() {
-    if (menu.open) return
     persist()
-    get('h2').textContent = 'Paused'
-    get('.slide-menu p').textContent = `${run.score.toLocaleString()} points · ${run.solvedCount} solved · Best ${record.toLocaleString()}`
-    get('[data-resume]').hidden = false
-    soundLabel()
-    menu.showModal()
-  }
-
-  function resume() {
-    menu.close()
-  }
-
-  function restart() {
-    run = startRun()
-    saveSlide(run)
-    get('.hint').textContent = 'Tap a tile beside the gap to slide it.'
-    paint()
-    resume()
   }
 
   board.onclick = event => {
     const button = (event.target as HTMLElement).closest<HTMLElement>('[data-tile]')
-    if (button) choose(Number(button.dataset.tile))
+    if (button) choose(run.tiles.indexOf(Number(button.dataset.tile)))
   }
-  get('[data-pause]').onclick = showMenu
-  get('[data-resume]').onclick = resume
-  get('[data-again]').onclick = restart
-  get('[data-audio]').onclick = () => {
-    setMuted(!isMuted())
-    saveMuted(isMuted())
-    soundLabel()
-    sfx('land')
-  }
-  menu.oncancel = event => {
-    event.preventDefault()
-    resume()
-  }
-  function key(event: KeyboardEvent) {
-    if (event.key === 'Escape' && !menu.open) {
-      event.preventDefault()
-      showMenu()
-    }
-  }
-  function visibility() { if (document.hidden) showMenu() }
-  function leave() { saveSlide(run) }
-  document.addEventListener('keydown', key)
-  document.addEventListener('visibilitychange', visibility)
-  window.addEventListener('pagehide', leave)
-  paint()
-  return {
-    destroy() {
-      saveSlide(run)
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('pagehide', leave)
-      menu.close()
-    },
-  }
+  deal()
+  persist()
+  shell.start()
+  return shell
 }

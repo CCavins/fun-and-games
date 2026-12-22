@@ -35,30 +35,48 @@
   display: grid;
   grid-template-columns: repeat(var(--cols), 1fr);
   grid-template-rows: repeat(var(--rows), 1fr);
+  aspect-ratio: var(--cols) / var(--rows);
   gap: 8px;
 }
 .lantern {
-  aspect-ratio: auto;
   border: 0;
-  border-radius: 16px;
-  background: #5b4ad6;
-  box-shadow: 0 4px 0 #3d3199;
-  display: grid;
-  place-items: center;
-  padding: 6px;
+  padding: 0;
+  background: none;
+  perspective: 500px;
   min-height: 0;
   min-width: 0;
 }
-.lantern span {
-  width: 42%;
-  aspect-ratio: 1;
-  border-radius: 50% 50% 40% 40%;
-  background: #ffe08a;
-  box-shadow: 0 0 0 4px #ffffff33;
+.turn {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform .3s ease;
 }
-.lantern.open { background: #fff8ea; box-shadow: 0 4px 0 #d7c39a; }
-.lantern.matched { background: #e7f8ee; box-shadow: 0 4px 0 #9dceb0; }
-.lantern svg { width: 78%; height: 78%; }
+.lantern.open .turn { transform: rotateY(180deg); }
+.turn > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.turn .back { background: linear-gradient(#6d5ce8, #5b4ad6); box-shadow: 0 4px 0 #3d3199; }
+.turn .back::before {
+  content: '';
+  height: 46%;
+  max-width: 60%;
+  aspect-ratio: .82;
+  border-radius: 44% 44% 36% 36%;
+  background: radial-gradient(#fff6cf, #ffd76a 70%);
+  box-shadow: 0 0 0 4px #ffffff2e, 0 0 18px #ffe08a88;
+}
+.turn .front { transform: rotateY(180deg); background: #fff8ea; box-shadow: 0 4px 0 #d7c39a; }
+.lantern.matched .front { background: #e7f8ee; box-shadow: 0 4px 0 #9dceb0; }
+.front svg { width: 78%; height: 78%; min-height: 0; }
 .match .hint {
   margin: 0;
   text-align: center;
@@ -88,5 +106,6 @@
 @media (max-height: 640px) {
   .match { padding-top: 4px; }
   .match-board { gap: 6px; }
-  .lantern { border-radius: 12px; padding: 4px; }
+  .turn > span { border-radius: 12px; }
 }
+@media (prefers-reduced-motion: reduce) { .turn { transition: none; } }

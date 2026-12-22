@@ -1,0 +1,24 @@
+.game-shell { position: relative; }
+.game-shell .countdown {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  font-size: clamp(90px, 30vw, 150px);
+  font-weight: 900;
+  color: #fff;
+  -webkit-text-stroke: 3px #20203d;
+  paint-order: stroke fill;
+  text-shadow: 0 6px 0 #20203d55;
+  pointer-events: none;
+}
+.game-shell .countdown[hidden] { display: none; }
+dialog.game-menu .goal {
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--menu-link) 12%, transparent);
+  color: var(--menu-link);
+  font-weight: 700;
+}

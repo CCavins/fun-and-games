@@ -407,18 +407,18 @@ export function waveSpawns(wave: number): Spawn[] {
   }
 
   // Deterministic interleave so the same wave always plays the same way.
-  mixed.sort((a, b) => hashKind(a, w) - hashKind(b, w))
+  const order = mixed.map((kind, i) => ({ kind, key: mixKey(i, w) })).sort((a, b) => a.key - b.key)
   let t = 0.35
-  for (const kind of mixed) {
+  for (const { kind } of order) {
     out.push({ kind, at: t })
     t += kind === 'armored' || kind === 'healer' ? gap + 0.18 : gap
   }
   return out
 }
 
-function hashKind(kind: EnemyKind, wave: number): number {
-  const n = kind.length * 17 + wave * 13 + kind.charCodeAt(0)
-  return (n * 9301 + 49297) % 233280
+// Key on position, not kind, so types interleave instead of arriving in blocks.
+function mixKey(index: number, wave: number): number {
+  return ((index * 7919 + wave * 104729) * 9301 + 49297) % 233280
 }
 
 export function waveClearBonus(wave: number): number {

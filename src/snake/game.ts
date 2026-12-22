@@ -12,6 +12,8 @@ export interface Run {
   snake: Cell[]
   dir: Dir
   nextDir: Dir
+  /** A second quick turn, taken on the step after next. */
+  queued?: Dir
   food: Cell
   score: number
   eaten: number
@@ -67,7 +69,13 @@ export function startRun(random: () => number = Math.random): Run {
 }
 
 export function turn(run: Run, dir: Dir): Run {
-  if (run.over || opposite(run.dir, dir)) return run
+  if (run.over) return run
+  // Hold a second quick turn instead of letting it replace the first.
+  if (run.live && run.nextDir !== run.dir) {
+    if (dir === run.nextDir || opposite(run.nextDir, dir)) return run
+    return { ...run, queued: dir }
+  }
+  if (opposite(run.dir, dir)) return run
   return { ...run, nextDir: dir, live: true }
 }
 
@@ -84,15 +92,16 @@ export function step(run: Run, random: () => number = Math.random): { run: Run; 
   if (wall || self) return { run: { ...run, dir, nextDir: dir, over: true, live: false }, event: 'crash' }
 
   const snake = [next, ...body]
-  if (!eating) return { run: { ...run, snake, dir, nextDir: dir }, event: 'move' }
+  const after = run.queued ?? dir
+  if (!eating) return { run: { ...run, snake, dir, nextDir: after, queued: undefined }, event: 'move' }
 
   const eaten = run.eaten + 1
   const score = run.score + 10 + Math.floor(run.eaten / 4) * 5
   if (snake.length >= COLS * ROWS) {
-    return { run: { ...run, snake, dir, nextDir: dir, eaten, score, over: true, live: false }, event: 'eat' }
+    return { run: { ...run, snake, dir, nextDir: after, queued: undefined, eaten, score, over: true, live: false }, event: 'eat' }
   }
   return {
-    run: { ...run, snake, dir, nextDir: dir, food: placeFood(snake, random), eaten, score },
+    run: { ...run, snake, dir, nextDir: after, queued: undefined, food: placeFood(snake, random), eaten, score },
     event: 'eat',
   }
 }

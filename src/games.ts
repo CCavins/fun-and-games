@@ -1,0 +1,186 @@
+import { go } from './router.ts'
+import { clearRun, hasSavedRun, loadBest } from './storage.ts'
+import { loadClimb, saveClimb } from './hop/storage.ts'
+import { startClimb } from './hop/game.ts'
+import { loadMerge, saveMerge } from './merge/storage.ts'
+import { fruitName } from './merge/game.ts'
+import { clearBounce, loadBounce } from './bounce/storage.ts'
+import { clearStack, loadStack } from './stack/storage.ts'
+import { clearMatch, loadMatch } from './match/storage.ts'
+import { clearSnake, loadSnake } from './snake/storage.ts'
+import { clearPop, loadPop } from './pop/storage.ts'
+import { clearEcho, loadEcho } from './echo/storage.ts'
+import { clearCatch, loadCatch } from './catch/storage.ts'
+import { clearSlide, loadSlide } from './slide/storage.ts'
+import { clearDash, loadDash } from './dash/storage.ts'
+
+export function library() {
+  const hop = loadClimb()
+  const merge = loadMerge()
+  const bounce = loadBounce()
+  const stack = loadStack()
+  const match = loadMatch()
+  const snake = loadSnake()
+  const pop = loadPop()
+  const echo = loadEcho()
+  const caught = loadCatch()
+  const slide = loadSlide()
+  const dash = loadDash()
+  const siege = loadBest()
+  return [
+    {
+      id: 'hop', mount: async (app: HTMLElement) => (await import('./hop/play.ts')).mountHop(app),
+      name: 'Cloud Hop', category: 'Casual', symbol: 'cloud' as const,
+      description: 'Hop between clouds and collect stars.',
+      best: hop.best, saved: Boolean(hop.saved), note: '',
+      reset: () => saveClimb(startClimb()),
+      rules: [
+        'Tap anywhere on the sky or press Space when the moving cloud is above the bunny. The cloud glows green when you can land.',
+        'Each hop earns 10 points. Land in the middle for 5 extra points. Every fifth cloud carries a star worth 25 more.',
+        'Take your time. Clouds get faster and smaller as you climb, but there’s no timer. You get three misses per run.',
+      ],
+    },
+    {
+      id: 'merge', mount: async (app: HTMLElement) => (await import('./merge/play.ts')).mountMerge(app),
+      name: 'Berry Merge', category: 'Puzzle', symbol: 'berry' as const,
+      description: 'Slide fruit together and grow a bigger harvest.',
+      best: merge.best, saved: Boolean(merge.saved),
+      note: merge.tile ? `Best fruit ${fruitName(merge.tile)}` : '',
+      reset: () => saveMerge(null),
+      rules: [
+        'Swipe on the board, or use the arrow keys, to slide every fruit. Undo last slide takes back the previous move. A new cherry or strawberry appears after each successful slide.',
+        'Two matching fruit merge into the next fruit and add that value to your score. Cherries become strawberries, then blueberries, all the way to a starfruit.',
+        'The board saves as you play. The run ends when the board is full and no two neighbors match. Your best score and best fruit stay.',
+      ],
+    },
+    {
+      id: 'bounce', mount: async (app: HTMLElement) => (await import('./bounce/play.ts')).mountBounce(app),
+      name: 'Brick Bounce', category: 'Arcade', symbol: 'brick' as const,
+      description: 'Bounce the ball and clear every brick.',
+      best: bounce.best, saved: Boolean(bounce.saved),
+      note: bounce.level ? `Best level ${bounce.level}` : '',
+      reset: clearBounce,
+      rules: [
+        'Drag across the field, or hold the arrow keys, to move the paddle. A short tap launches the ball, and so do Space and Enter.',
+        'Each brick is worth points, and tougher bricks take two hits. Clear the wall to earn a level bonus. Later levels add rows and speed up the ball.',
+        'You start with three lives. Missing the paddle costs one life. The run saves between visits, and your best score stays after you start over.',
+      ],
+    },
+    {
+      id: 'stack', mount: async (app: HTMLElement) => (await import('./stack/play.ts')).mountStack(app),
+      name: 'Moon Stack', category: 'Casual', symbol: 'moon' as const,
+      description: 'Drop moon blocks and build a tall tower.',
+      best: stack.best, saved: Boolean(stack.saved),
+      note: stack.height ? `Best height ${stack.height}` : '',
+      reset: clearStack,
+      rules: [
+        'Tap the sky, or press Space, to drop the moving block onto the tower.',
+        'Any part that hangs past the block below is sliced away, so the next block is narrower. A lined-up drop earns bonus points and can grow the block back.',
+        'The run saves as you climb. It ends when a drop misses the tower. Your best score and best height stay after you start over.',
+      ],
+    },
+    {
+      id: 'match', mount: async (app: HTMLElement) => (await import('./match/play.ts')).mountMatch(app),
+      name: 'Lantern Match', category: 'Memory', symbol: 'lantern' as const,
+      description: 'Flip lanterns and find every matching pair.',
+      best: match.best, saved: Boolean(match.saved),
+      note: match.round ? `Best round ${match.round}` : '',
+      reset: clearMatch,
+      rules: [
+        'Tap two lanterns to flip them. A matching pair stays lit and scores points. A miss turns both lanterns back over.',
+        'Each round has a move limit. Clear the board to reach a larger round with more pairs.',
+        'The board saves between visits. The run ends when the moves run out. Your best score and best round stay.',
+      ],
+    },
+    {
+      id: 'snake', mount: async (app: HTMLElement) => (await import('./snake/play.ts')).mountSnake(app),
+      name: 'Garden Snake', category: 'Arcade', symbol: 'snake' as const,
+      description: 'Steer through the garden and eat every berry.',
+      best: snake.best, saved: Boolean(snake.saved),
+      note: snake.length ? `Best length ${snake.length}` : '',
+      reset: clearSnake,
+      rules: [
+        'Swipe on the garden, tap an arrow, or use the arrow keys to steer. The snake starts when you choose a direction.',
+        'Each berry grows the snake and adds points. Later berries are worth more, and the snake speeds up as it grows.',
+        'The run ends if the snake hits a wall or its own tail. Progress saves on this device, and your best score stays.',
+      ],
+    },
+    {
+      id: 'pop', mount: async (app: HTMLElement) => (await import('./pop/play.ts')).mountPop(app),
+      name: 'Pond Pop', category: 'Puzzle', symbol: 'pond' as const,
+      description: 'Pop matching lily pads before the pond locks.',
+      best: pop.best, saved: Boolean(pop.saved), note: '',
+      reset: clearPop,
+      rules: [
+        'Tap a lily pad that touches at least two other pads of the same color. The whole group pops and new pads drop in.',
+        'Bigger groups score more. A group of three is the smallest pop.',
+        'The pond saves as you play. The run ends when no group of three remains. Your best score stays.',
+      ],
+    },
+    {
+      id: 'echo', mount: async (app: HTMLElement) => (await import('./echo/play.ts')).mountEcho(app),
+      name: 'Echo Chime', category: 'Memory', symbol: 'chime' as const,
+      description: 'Watch the chimes, then repeat the pattern.',
+      best: echo.best, saved: Boolean(echo.saved),
+      note: echo.round ? `Best round ${echo.round}` : '',
+      reset: clearEcho,
+      rules: [
+        'Watch the chimes light up, then tap them in the same order. You can also use keys 1 through 4.',
+        'Each round adds one more chime to the pattern and scores more points.',
+        'A wrong chime costs a life and replays the pattern. The run ends after three misses. Progress saves on this device.',
+      ],
+    },
+    {
+      id: 'catch', mount: async (app: HTMLElement) => (await import('./catch/play.ts')).mountCatch(app),
+      name: 'Star Catch', category: 'Arcade', symbol: 'basket' as const,
+      description: 'Catch falling stars before they slip past.',
+      best: caught.best, saved: Boolean(caught.saved), note: '',
+      reset: clearCatch,
+      rules: [
+        'Drag across the sky, or use the arrow keys, to move the basket.',
+        'A plain star is worth 10 points. A gold star is worth 25.',
+        'A missed star costs a life. The run ends after three misses. Progress saves on this device.',
+      ],
+    },
+    {
+      id: 'slide', mount: async (app: HTMLElement) => (await import('./slide/play.ts')).mountSlide(app),
+      name: 'Tile Slide', category: 'Puzzle', symbol: 'tiles' as const,
+      description: 'Slide numbered tiles back into order.',
+      best: slide.best, saved: Boolean(slide.saved), note: '',
+      reset: clearSlide,
+      rules: [
+        'Tap a tile next to the empty space to slide it into the gap.',
+        'Put the numbers in order to solve the board. Fewer moves earn a bigger bonus.',
+        'The first boards are 3 by 3. After two solves, a 4 by 4 board appears. Progress saves on this device.',
+      ],
+    },
+    {
+      id: 'dash', mount: async (app: HTMLElement) => (await import('./dash/play.ts')).mountDash(app),
+      name: 'Lane Dash', category: 'Casual', symbol: 'lane' as const,
+      description: 'Switch lanes and dodge the falling rocks.',
+      best: dash.best, saved: Boolean(dash.saved), note: '',
+      reset: clearDash,
+      rules: [
+        'Tap the left or right side of the road, or use the arrow keys, to change lanes.',
+        'The score rises as you travel. Rocks fall faster the longer you last.',
+        'Hitting a rock costs a life. The run ends after three hits. Progress saves on this device.',
+      ],
+    },
+    {
+      id: 'siege', mount: async (app: HTMLElement) => (await import('./game/play.ts')).mountPlay(app, () => go('/')),
+      name: 'Siege Run', category: 'Strategy', symbol: 'shield' as const,
+      description: 'Defend your keep against endless waves.',
+      best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
+      rules: [
+        'Tap a + pad and pick a tower. The first wave waits for you to build. Call waves early to earn extra gold.',
+        'Tap a tower to upgrade or switch its aim. First targets the enemy nearest the keep. Strong targets the most remaining health in range.',
+        'Choose a specialty at level 3. Upgrades cost more after level 8 and stop at 30.',
+        'Each power costs one shared charge. You get one every 11 seconds, up to three. Plant up to six mines on the road with no cooldown.',
+        'Rush increases fire rate by 40% for 8 seconds. Nova slows current enemies by 60% for 3 seconds. Both powers need enemies on the road and take 8 seconds to recharge.',
+        'A boss arrives every 10 waves. Clear waves 10, 20, 30 and 40 to unlock Arc, Longbow, Flame and Lance. The run ends at zero lives.',
+      ],
+    },
+  ] as const
+}
+
+export type Game = ReturnType<typeof library>[number]

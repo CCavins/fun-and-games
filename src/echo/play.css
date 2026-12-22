@@ -40,10 +40,10 @@
   aspect-ratio: 1;
   border: 0;
   border-radius: 28px;
-  background: color-mix(in srgb, var(--tone) 28%, #0c0a1c);
+  background: color-mix(in srgb, var(--tone) 46%, #17142e);
   box-shadow: 0 8px 0 #0006;
   min-height: 72px;
-  filter: brightness(.7);
+  filter: brightness(1.1);
 }
 .chime.lit {
   filter: brightness(1.25) saturate(1.15);
@@ -57,3 +57,5 @@
   font-weight: 650;
   color: #efe9ff;
 }
+.chime { transition: scale .12s, filter .12s; }
+.echo:not(.watching) .chime:not(.lit) { filter: brightness(1.45); }

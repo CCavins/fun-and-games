@@ -1,4 +1,5 @@
 let ctx: AudioContext | null = null
+let master: AudioNode | null = null
 let muted = false
 
 export function setMuted(value: boolean): void {
@@ -13,48 +14,118 @@ function audio(): AudioContext | null {
   if (muted) return null
   const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   if (!Ctor) return null
-  if (!ctx) ctx = new Ctor()
+  if (!ctx) {
+    ctx = new Ctor()
+    // Layered sounds can stack up in busy moments; the limiter stops clipping.
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -14
+    limiter.connect(ctx.destination)
+    master = limiter
+  }
   if (ctx.state === 'suspended') void ctx.resume()
   return ctx
 }
 
-function tone(freq: number, dur: number, type: OscillatorType, gain: number): void {
+interface Tone {
+  freq: number
+  dur: number
+  type?: OscillatorType
+  gain?: number
+  delay?: number
+  /** Slide to this frequency by the end of the note. */
+  to?: number
+}
+
+function tone({ freq, dur, type = 'sine', gain = 0.05, delay = 0, to }: Tone): void {
   const ac = audio()
-  if (!ac) return
+  if (!ac || !master) return
+  const at = ac.currentTime + delay
   const osc = ac.createOscillator()
   const amp = ac.createGain()
   osc.type = type
-  osc.frequency.value = freq
-  amp.gain.value = gain
-  amp.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur)
+  osc.frequency.setValueAtTime(freq, at)
+  if (to) osc.frequency.exponentialRampToValueAtTime(to, at + dur)
+  amp.gain.setValueAtTime(0.0001, at)
+  amp.gain.exponentialRampToValueAtTime(gain, at + 0.008)
+  amp.gain.exponentialRampToValueAtTime(0.0001, at + dur)
   osc.connect(amp)
-  amp.connect(ac.destination)
-  osc.start()
-  osc.stop(ac.currentTime + dur)
+  amp.connect(master)
+  osc.start(at)
+  osc.stop(at + dur + 0.02)
 }
 
-export function sfx(kind: 'place' | 'upgrade' | 'shot' | 'kill' | 'leak' | 'wave' | 'deny' | 'hop' | 'land' | 'perfect' | 'slide' | 'merge' | 'bounce' | 'brick' | 'drop' | 'flip' | 'eat'): void {
-  if (kind === 'place') tone(420, 0.08, 'triangle', 0.04)
-  else if (kind === 'upgrade') tone(620, 0.1, 'triangle', 0.045)
-  else if (kind === 'shot') tone(280, 0.04, 'square', 0.015)
-  else if (kind === 'kill') tone(180, 0.07, 'sawtooth', 0.02)
-  else if (kind === 'leak') tone(110, 0.16, 'sawtooth', 0.05)
-  else if (kind === 'wave') tone(520, 0.14, 'sine', 0.04)
-  else if (kind === 'hop') tone(392, 0.14, 'sine', 0.09)
-  else if (kind === 'land') tone(587, 0.22, 'sine', 0.08)
-  else if (kind === 'perfect') {
-    tone(784, 0.28, 'sine', 0.06)
-    tone(1175, 0.18, 'sine', 0.04)
-  }
-  else if (kind === 'slide') tone(330, 0.08, 'triangle', 0.04)
-  else if (kind === 'merge') {
-    tone(523, 0.12, 'sine', 0.05)
-    tone(784, 0.16, 'sine', 0.04)
-  }
-  else if (kind === 'bounce') tone(460, 0.05, 'triangle', 0.03)
-  else if (kind === 'brick') tone(640, 0.07, 'square', 0.025)
-  else if (kind === 'drop') tone(240, 0.08, 'triangle', 0.04)
-  else if (kind === 'flip') tone(510, 0.06, 'sine', 0.035)
-  else if (kind === 'eat') tone(700, 0.09, 'sine', 0.045)
-  else tone(140, 0.08, 'square', 0.03)
+function noise(dur: number, gain: number, cutoff: number): void {
+  const ac = audio()
+  if (!ac || !master) return
+  const buffer = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length)
+  const source = ac.createBufferSource()
+  source.buffer = buffer
+  const filter = ac.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = cutoff
+  const amp = ac.createGain()
+  amp.gain.value = gain
+  source.connect(filter)
+  filter.connect(amp)
+  amp.connect(master)
+  source.start()
+}
+
+const SOUNDS = {
+  place: () => tone({ freq: 420, dur: 0.08, type: 'triangle', gain: 0.04 }),
+  upgrade: () => { tone({ freq: 520, dur: 0.1, type: 'triangle' }); tone({ freq: 780, dur: 0.14, type: 'triangle', delay: 0.07 }) },
+  shot: () => tone({ freq: 280, dur: 0.04, type: 'square', gain: 0.015 }),
+  kill: () => tone({ freq: 200, to: 90, dur: 0.09, type: 'sawtooth', gain: 0.02 }),
+  leak: () => tone({ freq: 130, to: 70, dur: 0.2, type: 'sawtooth' }),
+  wave: () => tone({ freq: 520, dur: 0.14, gain: 0.04 }),
+  deny: () => tone({ freq: 170, to: 110, dur: 0.12, type: 'square', gain: 0.03 }),
+  hop: () => tone({ freq: 330, to: 560, dur: 0.14, gain: 0.08 }),
+  land: () => tone({ freq: 587, dur: 0.22, gain: 0.08 }),
+  perfect: () => { tone({ freq: 784, dur: 0.28, gain: 0.06 }); tone({ freq: 1175, dur: 0.2, gain: 0.04, delay: 0.04 }) },
+  slide: () => tone({ freq: 330, dur: 0.08, type: 'triangle', gain: 0.04 }),
+  merge: () => { tone({ freq: 523, dur: 0.12 }); tone({ freq: 784, dur: 0.16, gain: 0.04, delay: 0.03 }) },
+  bounce: () => tone({ freq: 460, dur: 0.05, type: 'triangle', gain: 0.03 }),
+  brick: () => tone({ freq: 640, dur: 0.07, type: 'square', gain: 0.025 }),
+  drop: () => { tone({ freq: 240, to: 150, dur: 0.1, type: 'triangle' }); noise(0.06, 0.03, 700) },
+  flip: () => tone({ freq: 510, dur: 0.06, gain: 0.035 }),
+  eat: () => tone({ freq: 620, to: 880, dur: 0.1, gain: 0.045 }),
+  coin: () => { tone({ freq: 988, dur: 0.07, type: 'square', gain: 0.02 }); tone({ freq: 1319, dur: 0.18, type: 'square', gain: 0.02, delay: 0.06 }) },
+  power: () => [523, 659, 784, 1047].forEach((freq, i) => tone({ freq, dur: 0.14, type: 'triangle', delay: i * 0.05 })),
+  boom: () => { noise(0.35, 0.16, 900); tone({ freq: 120, to: 42, dur: 0.35, gain: 0.12 }) },
+  hurt: () => { noise(0.14, 0.07, 1400); tone({ freq: 220, to: 90, dur: 0.22, type: 'sawtooth', gain: 0.045 }) },
+  count: () => tone({ freq: 440, dur: 0.12, type: 'triangle', gain: 0.045 }),
+  fanfare: () => [523, 659, 784, 1047, 1319].forEach((freq, i) => tone({ freq, dur: 0.32, type: 'triangle', gain: 0.05, delay: i * 0.09 })),
+} satisfies Record<string, () => void>
+
+export type Sound = keyof typeof SOUNDS
+
+export function sfx(kind: Sound): void {
+  SOUNDS[kind]()
+}
+
+// A pentatonic ladder sounds good in any order, so a combo can climb it freely.
+const LADDER = [0, 2, 4, 7, 9]
+
+/** A note that rises with each step of a combo, up to two octaves. */
+export function comboNote(step: number): void {
+  const at = Math.max(0, Math.min(10, Math.floor(step)))
+  const semis = LADDER[at % 5] + 12 * Math.floor(at / 5)
+  const freq = 392 * Math.pow(2, semis / 12)
+  tone({ freq, dur: 0.18, type: 'triangle', gain: 0.06 })
+  tone({ freq: freq * 2, dur: 0.12, gain: 0.02 })
+}
+
+const CHIMES = [392, 523.25, 659.25, 783.99, 987.77, 1174.66]
+
+/** Each Echo Chime pad has its own bell, so patterns can be learned by ear. */
+export function chime(pad: number, dur = 0.5): void {
+  const freq = CHIMES[pad] ?? CHIMES[0]
+  tone({ freq, dur, gain: 0.09 })
+  tone({ freq: freq * 2.76, dur: dur * 0.45, gain: 0.018 })
+}
+
+export function buzz(pattern: number | number[]): void {
+  if (!muted) navigator.vibrate?.(pattern)
 }

@@ -80,10 +80,11 @@ export function serve(run: Run): Run {
   }
 }
 
-export function launch(run: Run): Run {
+/** Angle is measured from straight up, in radians. */
+export function launch(run: Run, angle = run.level % 2 ? 0.42 : -0.42): Run {
   if (!run.stuck || run.over || run.lives <= 0) return run
   const speed = ballSpeed(run.level)
-  const lean = run.level % 2 ? 0.42 : -0.42
+  const lean = Math.max(-1.1, Math.min(1.1, angle))
   return {
     ...run,
     stuck: false,

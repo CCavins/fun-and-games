@@ -1,7 +1,6 @@
-import { icon } from '../icons.ts'
-import { isMuted, setMuted, sfx } from '../game/audio.ts'
-import { loadMuted, saveMuted } from '../storage.ts'
-import { extend, startRun, tap } from './game.ts'
+import { buzz, chime, sfx } from '../game/audio.ts'
+import { mountShell } from '../shell.ts'
+import { PADS, extend, startRun, tap } from './game.ts'
 import { loadEcho, saveEcho } from './storage.ts'
 import './play.css'
 
@@ -13,206 +12,134 @@ export function mountEcho(root: HTMLElement) {
   let record = loaded.best
   let previousBest = loaded.best
   let watching = true
-  let lit = -1
   let timer = 0
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  setMuted(loadMuted())
+  let glow = 0
 
-  root.innerHTML = `
-    <main class="echo" aria-label="Echo Chime">
-      <header>
-        <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
-        <strong>Echo Chime</strong>
-        <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
-      </header>
+  const shell = mountShell(root, {
+    id: 'echo',
+    name: 'Echo Chime',
+    body: `
       <div class="echo-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>Round <b data-round></b></span>
       </div>
       <div class="chimes">
-        <div class="echo-board" aria-label="Four chimes">
+        <div class="echo-board" role="group" aria-label="Four chimes">
           ${TONES.map((tone, pad) => `<button class="chime" data-pad="${pad}" style="--tone:${tone}" aria-label="Chime ${pad + 1}"></button>`).join('')}
         </div>
         <p class="hint">Watch the chimes, then repeat the pattern.</p>
-      </div>
-      <div class="sr-only" role="status"></div>
-      <dialog class="echo-menu game-menu" aria-labelledby="echo-title">
-        <h2 id="echo-title"></h2>
-        <p></p>
-        <button class="launch-btn" data-resume>Resume</button>
-        <button class="launch-btn" data-again>Start over</button>
-        <button data-audio></button>
-        <a href="#/games/echo" data-help>How to play</a>
-        <a href="#/">Back to games</a>
-      </dialog>
-    </main>`
+      </div>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · Round ${run.round} · Best ${record.toLocaleString()}`,
+    save: persist,
+    onPause() {
+      stop()
+      if (!run.over) run = { ...run, step: 0 }
+    },
+    onResume: playSequence,
+    restart() {
+      previousBest = record
+      run = startRun()
+      persist()
+    },
+    onKey(event) {
+      const pad = Number(event.key) - 1
+      if (event.repeat || !(pad >= 0 && pad < PADS)) return
+      event.preventDefault()
+      choose(pad)
+    },
+  })
+  const pads = [...shell.main.querySelectorAll<HTMLButtonElement>('.chime')]
 
-  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!
-  const menu = root.querySelector('dialog')!
+  function light(pad: number) {
+    pads.forEach((button, i) => button.classList.toggle('lit', i === pad))
+  }
 
   function hud() {
-    get('[data-score]').textContent = run.score.toLocaleString()
-    get('[data-round]').textContent = String(run.round)
-    get('.hearts').innerHTML = [1, 2, 3].map(i => `<span class="${i > run.lives ? 'lost' : ''}">${icon('heart')}</span>`).join('')
-    get('.hearts').ariaLabel = `${run.lives} lives left`
-    get('.hint').textContent = watching ? 'Watch the pattern.' : 'Repeat the pattern.'
-    root.querySelectorAll<HTMLElement>('.chime').forEach((button, pad) => {
-      button.classList.toggle('lit', pad === lit)
-    })
+    shell.get('[data-score]').textContent = run.score.toLocaleString()
+    shell.get('[data-round]').textContent = String(run.round)
+    shell.hearts(run.lives)
+    shell.get('.hint').textContent = watching ? 'Watch and listen.' : `Your turn · ${run.step} of ${run.sequence.length}`
+    shell.main.classList.toggle('watching', watching)
   }
 
   function persist() {
-    const saved = saveEcho(run)
-    record = saved.best
+    record = saveEcho(run).best
     hud()
   }
 
-  function stopWatch() {
+  function stop() {
     window.clearTimeout(timer)
+    window.clearTimeout(glow)
     timer = 0
-    lit = -1
+    light(-1)
   }
 
   function playSequence() {
-    stopWatch()
+    stop()
     watching = true
     hud()
-    const gap = reduce ? 360 : 640
     let index = 0
+    const beat = Math.max(320, 640 - run.round * 18)
     const flash = () => {
-      if (menu.open || run.over) return
       if (index >= run.sequence.length) {
-        lit = -1
         watching = false
         hud()
         return
       }
-      lit = run.sequence[index]
-      sfx('flip')
-      hud()
+      const pad = run.sequence[index++]
+      light(pad)
+      chime(pad)
       timer = window.setTimeout(() => {
-        lit = -1
-        hud()
-        index++
-        timer = window.setTimeout(flash, gap * 0.35)
-      }, gap * 0.65)
+        light(-1)
+        timer = window.setTimeout(flash, beat * 0.35)
+      }, beat * 0.65)
     }
-    timer = window.setTimeout(flash, 350)
+    timer = window.setTimeout(flash, 650)
   }
 
   function choose(pad: number) {
-    if (menu.open || run.over || watching) return
+    if (watching || !shell.playing()) return
     const result = tap(run, pad)
+    if (result.event === 'ignore') return
     run = result.run
-    lit = pad
-    hud()
-    window.setTimeout(() => {
-      if (lit === pad) {
-        lit = -1
-        hud()
-      }
-    }, 280)
+    light(pad)
+    window.clearTimeout(glow)
+    glow = window.setTimeout(() => light(-1), 240)
     if (result.event === 'miss') {
-      sfx('deny')
+      watching = true
+      sfx('hurt')
+      buzz(70)
       persist()
-      get('[role=status]').textContent = `${run.lives} lives left.`
-      if (run.over) showMenu()
-      else playSequence()
+      shell.say(`Wrong chime. ${run.lives} lives left.`)
+      if (run.over) shell.showMenu()
+      else timer = window.setTimeout(playSequence, 600)
       return
     }
-    sfx('land')
+    chime(pad)
     if (result.event === 'round') {
-      sfx('perfect')
+      watching = true
       run = extend(run)
       persist()
-      get('[role=status]').textContent = `Round ${run.round - 1} cleared.`
-      playSequence()
+      shell.say(`Round ${run.round - 1} cleared.`)
+      timer = window.setTimeout(() => {
+        sfx('perfect')
+        playSequence()
+      }, 380)
       return
     }
-    persist()
+    hud()
   }
 
-  function soundLabel() {
-    get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
+  for (const [pad, button] of pads.entries()) {
+    button.onpointerdown = event => { if (event.isPrimary) choose(pad) }
+    button.onclick = event => { if (event.detail === 0) choose(pad) }
   }
-
-  function showMenu() {
-    if (menu.open) return
-    stopWatch()
-    persist()
-    const over = run.over
-    get('h2').textContent = !over ? 'Paused' : run.score > previousBest ? 'New high score!' : 'Nice try!'
-    get('.echo-menu p').textContent = `${run.score.toLocaleString()} points · Round ${run.round} · Best ${record.toLocaleString()}`
-    get('[data-resume]').hidden = over
-    get('[data-again]').textContent = over ? 'Play again' : 'Start over'
-    get('[data-again]').classList.toggle('secondary', !over)
-    soundLabel()
-    menu.showModal()
-  }
-
-  function resume() {
-    if (run.over) return
-    menu.close()
-    playSequence()
-  }
-
-  function restart() {
-    previousBest = record
-    run = startRun()
-    saveEcho(run)
-    resume()
-  }
-
-  root.querySelector('.echo-board')!.addEventListener('click', event => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pad]')
-    if (button) choose(Number(button.dataset.pad))
-  })
-  get('[data-pause]').onclick = showMenu
-  get('[data-resume]').onclick = resume
-  get('[data-again]').onclick = restart
-  get('[data-audio]').onclick = () => {
-    setMuted(!isMuted())
-    saveMuted(isMuted())
-    soundLabel()
-    sfx('land')
-  }
-  menu.oncancel = event => {
-    event.preventDefault()
-    if (!run.over) resume()
-  }
-  function key(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      if (!menu.open) showMenu()
-      return
-    }
-    if (menu.open || watching || run.over) return
-    const pad = Number(event.key) - 1
-    if (pad >= 0 && pad < 4) {
-      event.preventDefault()
-      choose(pad)
-    }
-  }
-  function visibility() {
-    if (document.hidden) showMenu()
-  }
-  function leave() {
-    if (!run.over) saveEcho(run)
-  }
-  document.addEventListener('keydown', key)
-  document.addEventListener('visibilitychange', visibility)
-  window.addEventListener('pagehide', leave)
+  shell.onDestroy(stop)
   hud()
-  playSequence()
-  return {
-    destroy() {
-      stopWatch()
-      if (!run.over) saveEcho(run)
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('pagehide', leave)
-      menu.close()
-    },
-  }
+  shell.start()
+  return shell
 }

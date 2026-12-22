@@ -1,6 +1,7 @@
 import { icon } from '../icons.ts'
-import { isMuted, setMuted, sfx } from '../game/audio.ts'
-import { loadMuted, saveMuted } from '../storage.ts'
+import { buzz, comboNote, sfx } from '../game/audio.ts'
+import { Fx } from '../fx.ts'
+import { mountShell, sharpCanvas } from '../shell.ts'
 import { H, W, moveBasket, startRun, step } from './game.ts'
 import { loadCatch, saveCatch } from './storage.ts'
 import './play.css'
@@ -10,68 +11,52 @@ export function mountCatch(root: HTMLElement) {
   let run = loaded.saved ?? startRun()
   let record = loaded.best
   let previousBest = loaded.best
-  let frame = 0
-  let last = performance.now()
-  setMuted(loadMuted())
+  let streak = 0
+  let holding = 0
 
-  root.innerHTML = `
-    <main class="catch" aria-label="Star Catch">
-      <header>
-        <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
-        <strong>Star Catch</strong>
-        <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
-      </header>
+  const shell = mountShell(root, {
+    id: 'catch',
+    name: 'Star Catch',
+    countdown: true,
+    body: `
       <div class="catch-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
-      <canvas width="${W}" height="${H}" aria-label="Night sky. Drag to catch the falling stars."></canvas>
-      <p class="hint">Drag the basket and catch the stars.</p>
-      <div class="sr-only" role="status"></div>
-      <dialog class="catch-menu game-menu" aria-labelledby="catch-title">
-        <h2 id="catch-title"></h2>
-        <p></p>
-        <button class="launch-btn" data-resume>Resume</button>
-        <button class="launch-btn" data-again>Start over</button>
-        <button data-audio></button>
-        <a href="#/games/catch" data-help>How to play</a>
-        <a href="#/">Back to games</a>
-      </dialog>
-    </main>`
-
-  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!
-  const canvas = root.querySelector('canvas')!
-  const ctx = canvas.getContext('2d')!
-  const menu = root.querySelector('dialog')!
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = W * dpr
-  canvas.height = H * dpr
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      <canvas aria-label="Night sky. Drag to catch the falling stars."></canvas>
+      <p class="hint">Drag the basket and catch the stars.</p>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · Best ${record.toLocaleString()}`,
+    save: persist,
+    onPause: () => { holding = 0 },
+    restart() {
+      previousBest = record
+      run = startRun()
+      streak = 0
+      fx.clear()
+      persist()
+    },
+    onKey(event) {
+      const dir = event.key === 'ArrowLeft' || event.key === 'a' ? -1 : event.key === 'ArrowRight' || event.key === 'd' ? 1 : 0
+      if (!dir) return
+      event.preventDefault()
+      holding = dir
+    },
+  })
+  const fx = new Fx(shell.reduce)
+  const canvas = shell.get<HTMLCanvasElement>('canvas')
+  const ctx = sharpCanvas(canvas, W, H)
+  const sky = ctx.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#17204f')
+  sky.addColorStop(1, '#3b2d6e')
 
   function hud() {
-    get('[data-score]').textContent = run.score.toLocaleString()
-    get('[data-best]').textContent = record.toLocaleString()
-    get('.hearts').innerHTML = [1, 2, 3].map(i => `<span class="${i > run.lives ? 'lost' : ''}">${icon('heart')}</span>`).join('')
-    get('.hearts').ariaLabel = `${run.lives} lives left`
-  }
-
-  function draw() {
-    const sky = ctx.createLinearGradient(0, 0, 0, H)
-    sky.addColorStop(0, '#17204f')
-    sky.addColorStop(1, '#3b2d6e')
-    ctx.fillStyle = sky
-    ctx.fillRect(0, 0, W, H)
-    for (const drop of run.drops) {
-      ctx.fillStyle = drop.gold ? '#ffe08a' : '#fff4c8'
-      ctx.beginPath()
-      ctx.arc(drop.x, drop.y, drop.gold ? 11 : 8, 0, Math.PI * 2)
-      ctx.fill()
-    }
-    ctx.fillStyle = '#f0c27a'
-    ctx.beginPath()
-    ctx.roundRect(run.basket - 36, H - 42, 72, 18, 9)
-    ctx.fill()
+    shell.get('[data-score]').textContent = run.score.toLocaleString()
+    shell.get('[data-best]').textContent = record.toLocaleString()
+    shell.hearts(run.lives)
   }
 
   function persist() {
@@ -79,112 +64,89 @@ export function mountCatch(root: HTMLElement) {
     hud()
   }
 
-  function tick(now: number) {
-    const dt = Math.min(0.032, (now - last) / 1000)
-    last = now
-    if (!menu.open && !run.over) {
-      const result = step(run, dt)
-      run = result.run
-      if (result.event === 'catch') sfx('eat')
-      else if (result.event === 'miss') sfx('deny')
-      if (result.event !== 'none') {
-        persist()
-        get('[role=status]').textContent = result.event === 'catch' ? `Caught. Score ${run.score}.` : `${run.lives} lives left.`
-        if (run.over) showMenu()
-      } else hud()
+  function star(x: number, y: number, radius: number, color: string, spin: number) {
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(spin)
+    ctx.beginPath()
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? radius * 0.48 : radius
+      const angle = (i / 10) * Math.PI * 2 - Math.PI / 2
+      ctx.lineTo(Math.cos(angle) * r, Math.sin(angle) * r)
     }
-    draw()
-    if (!menu.open && !run.over) frame = requestAnimationFrame(tick)
+    ctx.closePath()
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 4
+    ctx.strokeStyle = color
+    ctx.stroke()
+    ctx.fillStyle = color
+    ctx.fill()
+    ctx.restore()
+  }
+
+  function draw() {
+    fx.begin(ctx)
+    ctx.fillStyle = sky
+    ctx.fillRect(-20, -20, W + 40, H + 40)
+    ctx.fillStyle = '#ffffff33'
+    for (let i = 0; i < 26; i++) ctx.fillRect((i * 53) % W, (i * 97) % (H - 80), 2, 2)
+    for (const drop of run.drops) {
+      star(drop.x, drop.y, drop.gold ? 14 : 10, drop.gold ? '#ffcf4a' : '#fff4c8', shell.reduce ? 0 : drop.y / 60)
+    }
+    ctx.fillStyle = '#a9713a'
+    ctx.beginPath()
+    ctx.roundRect(run.basket - 32, H - 34, 64, 24, [4, 4, 14, 14])
+    ctx.fill()
+    ctx.fillStyle = '#f0c27a'
+    ctx.beginPath()
+    ctx.roundRect(run.basket - 38, H - 42, 76, 14, 7)
+    ctx.fill()
+    fx.end(ctx)
   }
 
   function aim(event: PointerEvent) {
+    if (!shell.playing()) return
     const box = canvas.getBoundingClientRect()
     run = moveBasket(run, ((event.clientX - box.left) / box.width) * W)
   }
-
-  function soundLabel() {
-    get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
-  }
-
-  function showMenu() {
-    if (menu.open) return
-    cancelAnimationFrame(frame)
-    persist()
-    draw()
-    const over = run.over
-    get('h2').textContent = !over ? 'Paused' : run.score > previousBest ? 'New high score!' : 'Nice try!'
-    get('.catch-menu p').textContent = `${run.score.toLocaleString()} points · Best ${record.toLocaleString()}`
-    get('[data-resume]').hidden = over
-    get('[data-again]').textContent = over ? 'Play again' : 'Start over'
-    get('[data-again]').classList.toggle('secondary', !over)
-    soundLabel()
-    menu.showModal()
-  }
-
-  function resume() {
-    if (run.over) return
-    menu.close()
-    last = performance.now()
-    frame = requestAnimationFrame(tick)
-  }
-
-  function restart() {
-    previousBest = record
-    run = startRun()
-    saveCatch(run)
-    hud()
-    resume()
-  }
-
   canvas.onpointerdown = event => {
-    if (!event.isPrimary || menu.open || run.over) return
+    if (!event.isPrimary) return
     canvas.setPointerCapture(event.pointerId)
     aim(event)
   }
   canvas.onpointermove = event => {
     if (canvas.hasPointerCapture(event.pointerId)) aim(event)
   }
-  get('[data-pause]').onclick = showMenu
-  get('[data-resume]').onclick = resume
-  get('[data-again]').onclick = restart
-  get('[data-audio]').onclick = () => {
-    setMuted(!isMuted())
-    saveMuted(isMuted())
-    soundLabel()
-    sfx('land')
-  }
-  menu.oncancel = event => {
-    event.preventDefault()
-    if (!run.over) resume()
-  }
-  function key(event: KeyboardEvent) {
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      if (!menu.open) showMenu()
-    } else if (!menu.open && !run.over && (event.key === 'ArrowLeft' || event.key === 'a')) {
-      event.preventDefault()
-      run = moveBasket(run, run.basket - 24)
-    } else if (!menu.open && !run.over && (event.key === 'ArrowRight' || event.key === 'd')) {
-      event.preventDefault()
-      run = moveBasket(run, run.basket + 24)
+  shell.listen('keyup', event => {
+    if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(event.key)) holding = 0
+  })
+
+  shell.loop(dt => {
+    if (holding) run = moveBasket(run, run.basket + holding * 420 * dt)
+    const move = fx.step(dt)
+    if (!move) return
+    const before = run
+    const result = step(run, move)
+    run = result.run
+    const gained = run.score - before.score
+    if (gained) {
+      comboNote(streak++)
+      fx.burst(run.basket, H - 44, gained >= 25 ? ['#ffcf4a', '#fff'] : '#fff4c8', { count: gained >= 25 ? 20 : 9 })
+      fx.float(run.basket, H - 62, `+${gained}`, gained >= 25 ? '#ffcf4a' : '#fff')
     }
-  }
-  function visibility() { if (document.hidden) showMenu() }
-  function leave() { if (!run.over) saveCatch(run) }
-  document.addEventListener('keydown', key)
-  document.addEventListener('visibilitychange', visibility)
-  window.addEventListener('pagehide', leave)
+    if (run.lives < before.lives) {
+      streak = 0
+      sfx('hurt')
+      buzz(50)
+      fx.shake(0.45)
+    }
+    if (result.event !== 'none') {
+      persist()
+      shell.say(result.event === 'catch' ? `Caught. Score ${run.score}.` : `${run.lives} lives left.`)
+      if (run.over) shell.showMenu()
+    }
+  }, draw)
   hud()
-  draw()
-  frame = requestAnimationFrame(tick)
-  return {
-    destroy() {
-      cancelAnimationFrame(frame)
-      if (!run.over) saveCatch(run)
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('pagehide', leave)
-      menu.close()
-    },
-  }
+  shell.start()
+  return shell
 }

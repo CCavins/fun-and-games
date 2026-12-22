@@ -1,6 +1,6 @@
-import { icon } from '../icons.ts'
-import { isMuted, setMuted, sfx } from '../game/audio.ts'
-import { loadMuted, saveMuted } from '../storage.ts'
+import { buzz, comboNote, sfx } from '../game/audio.ts'
+import { Fx } from '../fx.ts'
+import { mountShell, sharpCanvas } from '../shell.ts'
 import { BALL, H, W, launch, movePaddle, paddleWidth, startRun, step } from './game.ts'
 import { loadBounce, saveBounce } from './storage.ts'
 import './play.css'
@@ -12,102 +12,127 @@ export function mountBounce(root: HTMLElement) {
   let run = loaded.saved ?? startRun()
   let record = loaded.best
   let previousBest = loaded.best
-  let frame = 0
-  let last = performance.now()
   let holding = 0
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-  setMuted(loadMuted())
+  let clock = 0
+  let streak = 0
+  let hint = ''
 
-  root.innerHTML = `
-    <main class="bounce" aria-label="Brick Bounce">
-      <header>
-        <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
-        <strong>Brick Bounce</strong>
-        <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
-      </header>
+  const shell = mountShell(root, {
+    id: 'bounce',
+    name: 'Brick Bounce',
+    // A held ball already waits for the player, so only a live ball counts down.
+    countdown: () => !run.stuck,
+    body: `
       <div class="bounce-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>Level <b data-level></b></span>
       </div>
-      <canvas width="${W}" height="${H}" aria-label="Brick field. Drag to move the paddle. Tap to launch."></canvas>
-      <p class="hint"></p>
-      <div class="sr-only" role="status"></div>
-      <dialog class="bounce-menu game-menu" aria-labelledby="bounce-title">
-        <h2 id="bounce-title"></h2>
-        <p></p>
-        <button class="launch-btn" data-resume>Resume</button>
-        <button class="launch-btn" data-again>Start over</button>
-        <button data-audio></button>
-        <a href="#/games/bounce" data-help>How to play</a>
-        <a href="#/">Back to games</a>
-      </dialog>
-    </main>`
+      <canvas aria-label="Brick field. Drag to move the paddle. Tap to launch."></canvas>
+      <p class="hint"></p>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · Level ${run.level} · Best ${record.toLocaleString()}`,
+    save: persist,
+    onPause: () => { holding = 0 },
+    restart() {
+      previousBest = record
+      run = startRun()
+      streak = 0
+      hint = ''
+      fx.clear()
+      persist()
+    },
+    onKey(event) {
+      const dir = event.key === 'ArrowLeft' || event.key === 'a' ? -1 : event.key === 'ArrowRight' || event.key === 'd' ? 1 : 0
+      if (dir) {
+        event.preventDefault()
+        holding = dir
+      } else if ((event.code === 'Space' || event.key === 'Enter') && !event.repeat) {
+        event.preventDefault()
+        fire()
+      }
+    },
+  })
+  const fx = new Fx(shell.reduce)
+  const canvas = shell.get<HTMLCanvasElement>('canvas')
+  const ctx = sharpCanvas(canvas, W, H)
+  const sky = ctx.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#1d2a6b')
+  sky.addColorStop(1, '#5b3d8f')
 
-  const get = (selector: string) => root.querySelector<HTMLElement>(selector)!
-  const canvas = root.querySelector('canvas')!
-  const ctx = canvas.getContext('2d')!
-  const menu = root.querySelector('dialog')!
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = W * dpr
-  canvas.height = H * dpr
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  // The aim line sweeps side to side; launching locks in where it points.
+  const aimAngle = () => Math.sin(clock * 1.5) * 0.95
 
-  function hud() {
-    get('[data-score]').textContent = run.score.toLocaleString()
-    get('[data-level]').textContent = String(run.level)
-    get('.hearts').innerHTML = [1, 2, 3].map(i => `<span class="${i > run.lives ? 'lost' : ''}">${icon('heart')}</span>`).join('')
-    get('.hearts').ariaLabel = `${run.lives} lives left`
-    get('.hint').textContent = run.stuck ? 'Drag to aim, then tap to launch' : 'Keep the ball in play'
+  function fire() {
+    if (!run.stuck || !shell.playing()) return
+    run = launch(run, aimAngle())
+    hint = ''
+    sfx('hop')
+    persist()
   }
 
-  function roundRect(x: number, y: number, w: number, h: number, r: number) {
-    ctx.beginPath()
-    ctx.roundRect(x, y, w, h, r)
+  function hud() {
+    shell.get('[data-score]').textContent = run.score.toLocaleString()
+    shell.get('[data-level]').textContent = String(run.level)
+    shell.hearts(run.lives)
+    shell.get('.hint').textContent = hint || (run.stuck ? 'Drag to move. Tap to launch along the line.' : 'Keep the ball in play')
+  }
+
+  function persist() {
+    record = saveBounce(run).best
+    hud()
   }
 
   function draw() {
-    const sky = ctx.createLinearGradient(0, 0, 0, H)
-    sky.addColorStop(0, '#1d2a6b')
-    sky.addColorStop(1, '#5b3d8f')
+    fx.begin(ctx)
     ctx.fillStyle = sky
-    ctx.fillRect(0, 0, W, H)
+    ctx.fillRect(-20, -20, W + 40, H + 40)
     ctx.fillStyle = '#ffffff22'
     for (let i = 0; i < 18; i++) ctx.fillRect((i * 47) % W, (i * 73) % 180, 2, 2)
 
     for (const brick of run.bricks) {
       if (brick.hp <= 0) continue
-      const color = COLORS[(brick.row + run.level) % COLORS.length]
-      ctx.fillStyle = color
-      roundRect(brick.x, brick.y, brick.w, brick.h, 6)
+      ctx.fillStyle = COLORS[(brick.row + run.level) % COLORS.length]
+      ctx.beginPath()
+      ctx.roundRect(brick.x, brick.y, brick.w, brick.h, 6)
       ctx.fill()
       ctx.fillStyle = '#ffffff55'
-      roundRect(brick.x + 4, brick.y + 3, brick.w - 8, 4, 3)
+      ctx.beginPath()
+      ctx.roundRect(brick.x + 4, brick.y + 3, brick.w - 8, 4, 3)
       ctx.fill()
-      if (brick.hp < brick.max) {
-        ctx.strokeStyle = '#3a2458'
+      if (brick.max > 1) {
+        ctx.strokeStyle = brick.hp < brick.max ? '#3a2458' : '#ffffffcc'
         ctx.lineWidth = 2
         ctx.beginPath()
-        ctx.moveTo(brick.x + 12, brick.y + 4)
-        ctx.lineTo(brick.x + 22, brick.y + 14)
+        if (brick.hp < brick.max) {
+          ctx.moveTo(brick.x + 12, brick.y + 3)
+          ctx.lineTo(brick.x + 22, brick.y + 11)
+          ctx.lineTo(brick.x + 18, brick.y + 17)
+        } else ctx.roundRect(brick.x + 1, brick.y + 1, brick.w - 2, brick.h - 2, 5)
         ctx.stroke()
       }
     }
 
     const half = paddleWidth(run.level) / 2
     ctx.fillStyle = '#ffe08a'
-    roundRect(run.paddle - half, H - 36, half * 2, 14, 8)
+    ctx.beginPath()
+    ctx.roundRect(run.paddle - half, H - 36, half * 2, 14, 8)
     ctx.fill()
     ctx.fillStyle = '#fff6cc'
-    roundRect(run.paddle - half + 8, H - 33, half * 2 - 16, 4, 3)
+    ctx.beginPath()
+    ctx.roundRect(run.paddle - half + 8, H - 33, half * 2 - 16, 4, 3)
     ctx.fill()
 
-    if (run.stuck) {
-      ctx.strokeStyle = '#ffffff88'
-      ctx.setLineDash([4, 6])
+    if (run.stuck && !run.over) {
+      const angle = aimAngle()
+      ctx.strokeStyle = '#ffffffaa'
+      ctx.lineWidth = 3
+      ctx.setLineDash([5, 8])
       ctx.beginPath()
-      ctx.moveTo(run.ball.x, run.ball.y - BALL)
-      ctx.lineTo(run.ball.x + (run.level % 2 ? 28 : -28), run.ball.y - 70)
+      ctx.moveTo(run.ball.x + Math.sin(angle) * 16, run.ball.y - Math.cos(angle) * 16)
+      ctx.lineTo(run.ball.x + Math.sin(angle) * 110, run.ball.y - Math.cos(angle) * 110)
       ctx.stroke()
       ctx.setLineDash([])
     }
@@ -121,151 +146,65 @@ export function mountBounce(root: HTMLElement) {
     ctx.arc(run.ball.x - 3, run.ball.y - 1, 1.5, 0, Math.PI * 2)
     ctx.arc(run.ball.x + 3, run.ball.y - 1, 1.5, 0, Math.PI * 2)
     ctx.fill()
-  }
-
-  function persist() {
-    record = saveBounce(run).best
-    hud()
-  }
-
-  function tick(now: number) {
-    const dt = Math.min(0.032, (now - last) / 1000)
-    last = now
-    if (!menu.open && !run.over) {
-      if (holding) run = movePaddle(run, run.paddle + holding * 280 * dt)
-      const result = step(run, reduce ? Math.min(dt, 0.02) : dt)
-      if (result.event !== 'none') {
-        run = result.run
-        if (result.event === 'brick') sfx('brick')
-        else if (result.event === 'paddle' || result.event === 'wall') sfx('bounce')
-        else if (result.event === 'miss') sfx('deny')
-        else if (result.event === 'clear') sfx('perfect')
-        persist()
-        if (result.event === 'clear') get('.hint').textContent = `Level ${run.cleared} cleared. Tap to launch the next ball.`
-        get('[role=status]').textContent = result.event === 'clear'
-          ? `Level ${run.cleared} cleared. Score ${run.score}.`
-          : result.event === 'miss' ? `${run.lives} lives left.` : ''
-        if (run.over) showMenu()
-      } else run = result.run
-    }
-    draw()
-    if (!menu.open && !run.over) frame = requestAnimationFrame(tick)
-  }
-
-  function aim(event: PointerEvent) {
-    const box = canvas.getBoundingClientRect()
-    const x = ((event.clientX - box.left) / box.width) * W
-    run = movePaddle(run, x)
-  }
-
-  function soundLabel() {
-    get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
-  }
-
-  function showMenu() {
-    if (menu.open) return
-    cancelAnimationFrame(frame)
-    persist()
-    draw()
-    const over = run.over
-    get('h2').textContent = !over ? 'Paused' : run.score > previousBest ? 'New high score!' : 'Nice try!'
-    get('.bounce-menu p').textContent = `${run.score.toLocaleString()} points · Level ${run.level} · Best ${record.toLocaleString()}`
-    get('[data-resume]').hidden = over
-    get('[data-again]').textContent = over ? 'Play again' : 'Start over'
-    get('[data-again]').classList.toggle('secondary', !over)
-    soundLabel()
-    menu.showModal()
-  }
-
-  function resume() {
-    menu.close()
-    last = performance.now()
-    frame = requestAnimationFrame(tick)
-  }
-
-  function restart() {
-    previousBest = record
-    run = startRun()
-    saveBounce(run)
-    hud()
-    resume()
+    fx.end(ctx)
   }
 
   let downX = 0
+  function aim(event: PointerEvent) {
+    if (!shell.playing()) return
+    const box = canvas.getBoundingClientRect()
+    run = movePaddle(run, ((event.clientX - box.left) / box.width) * W)
+  }
   canvas.onpointerdown = event => {
-    if (!event.isPrimary || menu.open || run.over) return
+    if (!event.isPrimary) return
     canvas.setPointerCapture(event.pointerId)
     downX = event.clientX
-    aim(event)
+    if (!run.stuck) aim(event)
   }
   canvas.onpointermove = event => {
-    if (canvas.hasPointerCapture(event.pointerId)) aim(event)
+    if (canvas.hasPointerCapture(event.pointerId) && (!run.stuck || Math.abs(event.clientX - downX) > 8)) aim(event)
   }
   canvas.onpointerup = event => {
-    if (!run.stuck || run.over || menu.open) return
-    if (Math.abs(event.clientX - downX) > 14) return
-    run = launch(run)
-    sfx('hop')
-    persist()
+    if (event.isPrimary && Math.abs(event.clientX - downX) <= 8) fire()
   }
-  get('[data-pause]').onclick = showMenu
-  get('[data-resume]').onclick = resume
-  get('[data-again]').onclick = restart
-  get('[data-audio]').onclick = () => {
-    setMuted(!isMuted())
-    saveMuted(isMuted())
-    soundLabel()
-    sfx('land')
-  }
-  menu.oncancel = event => {
-    event.preventDefault()
-    if (!run.over) resume()
-  }
-  function key(event: KeyboardEvent) {
-    if (menu.open || run.over) return
-    if (event.key === 'ArrowLeft' || event.key === 'a') {
-      event.preventDefault()
-      holding = -1
-    } else if (event.key === 'ArrowRight' || event.key === 'd') {
-      event.preventDefault()
-      holding = 1
-    } else if ((event.code === 'Space' || event.key === 'Enter') && !event.repeat) {
-      event.preventDefault()
-      if (run.stuck) {
-        run = launch(run)
-        sfx('hop')
-        persist()
+  shell.listen('keyup', event => {
+    if (['ArrowLeft', 'ArrowRight', 'a', 'd'].includes(event.key)) holding = 0
+  })
+
+  shell.loop(dt => {
+    clock += dt
+    if (holding) run = movePaddle(run, run.paddle + holding * 380 * dt)
+    const move = fx.step(dt)
+    if (!move) return
+    const before = run
+    const result = step(run, move)
+    run = result.run
+    if (result.event === 'none') return
+    if (run.score > before.score) {
+      const broken = before.bricks.filter((brick, i) => brick.hp > 0 && (result.event === 'clear' || run.bricks[i]?.hp !== brick.hp))
+      for (const brick of broken.slice(0, 4)) {
+        fx.burst(brick.x + brick.w / 2, brick.y + brick.h / 2, COLORS[(brick.row + before.level) % COLORS.length], { count: 10 })
       }
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      showMenu()
+      comboNote(streak++)
     }
-  }
-  function keyup(event: KeyboardEvent) {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'a' || event.key === 'd') holding = 0
-  }
-  function visibility() {
-    if (document.hidden) showMenu()
-  }
-  function leave() {
-    if (!run.over) saveBounce(run)
-  }
-  document.addEventListener('keydown', key)
-  document.addEventListener('keyup', keyup)
-  document.addEventListener('visibilitychange', visibility)
-  window.addEventListener('pagehide', leave)
+    if (result.event === 'paddle') streak = 0
+    if (result.event === 'paddle' || result.event === 'wall') sfx('bounce')
+    else if (result.event === 'miss') {
+      streak = 0
+      sfx('hurt')
+      buzz(60)
+      fx.shake(0.6)
+      shell.say(`${run.lives} lives left.`)
+    } else if (result.event === 'clear') {
+      sfx('fanfare')
+      fx.float(W / 2, H / 2, `Level ${run.cleared} clear!`, '#ffe08a', 28)
+      hint = `Level ${run.cleared} cleared. Tap to launch the next ball.`
+      shell.say(`Level ${run.cleared} cleared. Score ${run.score}.`)
+    }
+    persist()
+    if (run.over) shell.showMenu()
+  }, draw)
   hud()
-  draw()
-  frame = requestAnimationFrame(tick)
-  return {
-    destroy() {
-      cancelAnimationFrame(frame)
-      if (!run.over) saveBounce(run)
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('keyup', keyup)
-      document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('pagehide', leave)
-      menu.close()
-    },
-  }
+  shell.start()
+  return shell
 }

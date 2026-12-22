@@ -38,3 +38,19 @@ test('refresh restores the garden and a finished run keeps the record', () => {
   assert.equal(loadSnake().best, 60)
   assert.equal(loadSnake().saved, null)
 })
+
+test('two quick turns are both kept, and a queued reverse is refused', () => {
+  let run = { ...turn(startRun(() => 0), 'right'), food: { x: 0, y: 0 } }
+  run = turn(turn(run, 'up'), 'left')
+  const head = run.snake[0]
+  run = step(run).run
+  assert.deepEqual(run.snake[0], { x: head.x, y: head.y - 1 })
+  run = step(run).run
+  assert.deepEqual(run.snake[0], { x: head.x - 1, y: head.y - 1 })
+
+  let safe = { ...turn(startRun(() => 0), 'right'), food: { x: 0, y: 0 } }
+  safe = turn(turn(safe, 'up'), 'down')
+  safe = step(step(safe).run).run
+  assert.equal(safe.over, false)
+  assert.equal(safe.snake[0].y, head.y - 2)
+})

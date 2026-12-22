@@ -1,0 +1,248 @@
+import { icon } from './icons.ts'
+import { isMuted, setMuted, sfx } from './game/audio.ts'
+import { loadMuted, saveMuted } from './storage.ts'
+import './styles/shell.css'
+
+export interface ShellOptions {
+  id: string
+  name: string
+  /** Markup between the header and the pause menu: stats, board and hint. */
+  body: string
+  /** Real-time games count down before play starts or resumes. */
+  countdown?: boolean | (() => boolean)
+  isOver(): boolean
+  score(): number
+  /** The best score before this run began, used to spot a new record. */
+  previousBest(): number
+  summary(): string
+  overTitle?(): string
+  /** The next thing to aim for, shown on the results screen. */
+  goal?(): string
+  save(): void
+  restart(): void
+  onPause?(): void
+  onResume?(): void
+  onKey?(event: KeyboardEvent): void
+}
+
+export interface Shell {
+  main: HTMLElement
+  reduce: boolean
+  get<T extends HTMLElement = HTMLElement>(selector: string): T
+  /** True only while the player can act: no menu and no countdown. */
+  playing(): boolean
+  showMenu(): void
+  start(): void
+  say(message: string): void
+  hearts(lives: number, max?: number): void
+  loop(step: (dt: number, now: number) => void, draw: () => void): void
+  listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void
+  onDestroy(cleanup: () => void): void
+  destroy(): void
+}
+
+export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
+  const { id, name } = options
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const cleanups: (() => void)[] = []
+  let frame = 0
+  let last = 0
+  let counting = 0
+  let destroyed = false
+  let step: ((dt: number, now: number) => void) | null = null
+  let draw: (() => void) | null = null
+  setMuted(loadMuted())
+
+  root.innerHTML = `
+    <main class="${id} game-shell" aria-label="${name}">
+      <header>
+        <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
+        <strong>${name}</strong>
+        <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
+      </header>
+      ${options.body}
+      <div class="sr-only" role="status"></div>
+      <div class="countdown" aria-hidden="true" hidden></div>
+      <dialog class="${id}-menu game-menu" aria-labelledby="${id}-title">
+        <h2 id="${id}-title"></h2>
+        <p data-summary></p>
+        <p class="goal" data-goal hidden></p>
+        <button class="launch-btn" data-resume>Resume</button>
+        <button class="launch-btn" data-again>Start over</button>
+        <button data-audio></button>
+        <a href="#/games/${id}" data-help>How to play</a>
+        <a href="#/">Back to games</a>
+      </dialog>
+    </main>`
+
+  const main = root.querySelector<HTMLElement>('main')!
+  const get = <T extends HTMLElement = HTMLElement>(selector: string) => main.querySelector<T>(selector)!
+  const menu = main.querySelector('dialog')!
+  const counter = get('.countdown')
+
+  function playing(): boolean {
+    return !destroyed && !menu.open && !counting && !options.isOver()
+  }
+
+  function tick(now: number): void {
+    const dt = Math.min(0.032, Math.max(0, (now - last) / 1000))
+    last = now
+    if (playing()) step?.(dt, now)
+    if (destroyed) return
+    draw?.()
+    if (!menu.open) frame = requestAnimationFrame(tick)
+  }
+
+  function run(): void {
+    cancelAnimationFrame(frame)
+    if (!step) return
+    last = performance.now()
+    frame = requestAnimationFrame(tick)
+  }
+
+  function stopCount(): void {
+    window.clearTimeout(counting)
+    counting = 0
+    counter.hidden = true
+  }
+
+  function begin(): void {
+    stopCount()
+    const counts = typeof options.countdown === 'function' ? options.countdown() : options.countdown
+    if (!counts) {
+      options.onResume?.()
+      run()
+      return
+    }
+    let left = 3
+    const beat = () => {
+      if (!left) {
+        stopCount()
+        options.onResume?.()
+        return
+      }
+      counter.hidden = false
+      counter.textContent = String(left)
+      if (!reduce) counter.animate([{ scale: 1.5, opacity: 0 }, { scale: 1, opacity: 1, offset: 0.3 }, { scale: 0.9, opacity: 0.7 }], 520)
+      sfx('count')
+      left--
+      counting = window.setTimeout(beat, 520)
+    }
+    beat()
+    run()
+  }
+
+  function soundLabel(): void {
+    get('[data-audio]').textContent = isMuted() ? 'Sound off' : 'Sound on'
+  }
+
+  function showMenu(): void {
+    if (menu.open || destroyed) return
+    stopCount()
+    cancelAnimationFrame(frame)
+    options.onPause?.()
+    options.save()
+    draw?.()
+    const over = options.isOver()
+    const record = over && options.score() > options.previousBest()
+    get(`#${id}-title`).textContent = !over ? 'Paused' : record ? 'New high score!' : options.overTitle?.() ?? 'Nice try!'
+    get('[data-summary]').textContent = options.summary()
+    const goal = options.goal?.() ?? ''
+    get('[data-goal]').textContent = goal
+    get('[data-goal]').hidden = !goal
+    get('[data-resume]').hidden = over
+    get('[data-again]').textContent = over ? 'Play again' : 'Start over'
+    get('[data-again]').classList.toggle('secondary', !over)
+    soundLabel()
+    if (record) sfx('fanfare')
+    menu.showModal()
+  }
+
+  function resume(): void {
+    if (options.isOver()) return
+    menu.close()
+    begin()
+  }
+
+  get('[data-pause]').onclick = showMenu
+  get('[data-resume]').onclick = resume
+  get('[data-again]').onclick = () => {
+    options.restart()
+    menu.close()
+    begin()
+  }
+  get('[data-audio]').onclick = () => {
+    setMuted(!isMuted())
+    saveMuted(isMuted())
+    soundLabel()
+    sfx('land')
+  }
+  menu.oncancel = event => {
+    event.preventDefault()
+    resume()
+  }
+
+  function listen<K extends keyof DocumentEventMap>(type: K, handler: (event: DocumentEventMap[K]) => void): void {
+    document.addEventListener(type, handler)
+    cleanups.push(() => document.removeEventListener(type, handler))
+  }
+
+  listen('keydown', event => {
+    if (menu.open) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      showMenu()
+      return
+    }
+    // Space and Enter on a header button should press that button, not play.
+    if ((event.target as Element | null)?.closest?.('header') && (event.key === ' ' || event.key === 'Enter')) return
+    if (playing()) options.onKey?.(event)
+  })
+  listen('visibilitychange', () => { if (document.hidden) showMenu() })
+  const leave = () => options.save()
+  window.addEventListener('pagehide', leave)
+  cleanups.push(() => window.removeEventListener('pagehide', leave))
+
+  return {
+    main,
+    reduce,
+    get,
+    playing,
+    showMenu,
+    start: begin,
+    say(message) { get('[role=status]').textContent = message },
+    hearts(lives, max = 3) {
+      const box = get('.hearts')
+      if (box.dataset.lives === String(lives)) return
+      box.dataset.lives = String(lives)
+      box.innerHTML = Array.from({ length: max }, (_, i) => `<span class="${i >= lives ? 'lost' : ''}">${icon('heart')}</span>`).join('')
+      box.ariaLabel = `${lives} lives left`
+    },
+    loop(nextStep, nextDraw) {
+      step = nextStep
+      draw = nextDraw
+      draw()
+    },
+    listen,
+    onDestroy(cleanup) { cleanups.push(cleanup) },
+    destroy() {
+      if (destroyed) return
+      options.save()
+      destroyed = true
+      stopCount()
+      cancelAnimationFrame(frame)
+      cleanups.forEach(cleanup => cleanup())
+      if (menu.open) menu.close()
+    },
+  }
+}
+
+/** Size a canvas for sharp drawing while keeping game coordinates fixed. */
+export function sharpCanvas(canvas: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D {
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  canvas.width = width * dpr
+  canvas.height = height * dpr
+  const ctx = canvas.getContext('2d')!
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  return ctx
+}
