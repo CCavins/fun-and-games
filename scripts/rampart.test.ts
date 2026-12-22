@@ -109,6 +109,16 @@ test('the hero falls, returns at the castle and cannot use abilities meanwhile',
   assert.ok(advance(run, 8).some(event => event.type === 'heroUp'))
 })
 
+test('a slam leaps first and hurts everyone nearby on landing', () => {
+  const run = quiet(startRun(() => 0.5))
+  run.foes = [{ id: 9, kind: 'raider', x: run.hero.x + 90, hp: 9999, max: 9999, wait: 0, swing: 0, hurt: 0, stun: 9, moving: false, facing: -1 }]
+  assert.ok(useAbility(run, 'slam'))
+  assert.ok(!advance(run, 0.2).some(event => event.type === 'slam'))
+  assert.equal(run.foes[0].hp, 9999)
+  assert.equal(advance(run, 0.3).filter(event => event.type === 'slam').length, 1)
+  assert.ok(run.foes[0].hp < 9999)
+})
+
 test('waves grow, introduce enemies gradually and bring a boss every five', () => {
   const kinds = (wave: number) => new Set(waveQueue(wave, seeded(3)).map(item => item.kind))
   assert.deepEqual([...kinds(1)], ['raider'])
