@@ -13,6 +13,7 @@ import { clearEcho, loadEcho } from './echo/storage.ts'
 import { clearCatch, loadCatch } from './catch/storage.ts'
 import { clearSlide, loadSlide } from './slide/storage.ts'
 import { clearRampart, loadRampart } from './rampart/storage.ts'
+import { clearSwarm, loadSwarm } from './swarm/storage.ts'
 import { clearDash, loadDash } from './dash/storage.ts'
 
 export function library() {
@@ -29,6 +30,7 @@ export function library() {
   const dash = loadDash()
   const siege = loadBest()
   const rampart = loadRampart()
+  const swarm = loadSwarm()
   return [
     {
       id: 'rampart' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./rampart/play.ts')).mountRampart(app),
@@ -44,6 +46,21 @@ export function library() {
         'Archers hit flyers twice as hard. Mages break the armor on ogres and rams. Shields stop climbers, who run past everyone else. Only quick damage stops a battering ram.',
         'Choose one of three upgrades after each wave. A warlord leads every fifth wave. If your hero falls, they return to the castle after 7 seconds.',
         'On a keyboard, use A and D to move, 1 to 4 for troops, Q for Slam and E for Rally. Drag the field or tap the map to look around.',
+      ],
+    },
+    {
+      id: 'swarm' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./swarm/play.ts')).mountSwarm(app),
+      name: 'Firefly Swarm', category: 'Arcade',
+      description: 'Carry the lantern and outlast the night bugs.',
+      best: swarm.best, saved: Boolean(swarm.saved),
+      note: swarm.time ? `Longest run ${Math.floor(swarm.time / 60)}:${String(swarm.time % 60).padStart(2, '0')}` : '',
+      reset: clearSwarm,
+      rules: [
+        'Drag anywhere, or use the arrow keys or WASD, to walk. Your powers fire on their own, so all you do is move.',
+        'Bugs drop light when they fall. Collect enough to level up, then choose one of three powers or charms.',
+        'You can carry four powers. Raise one to level 5 while holding its matching charm, and its final form appears the next time you level up.',
+        'The swarm thickens as time passes. Wasps are fast, beetles are tough and grubs spit from a distance. Pink shots hurt, so step around them.',
+        'A boss arrives every three minutes. It drops a heart and a pile of light. The run ends when your health runs out.',
       ],
     },
     {

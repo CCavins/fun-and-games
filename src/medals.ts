@@ -1,6 +1,7 @@
 /** Bronze, silver and gold score targets for each game. */
 export const MEDALS = {
   rampart: [900, 3000, 6500],
+  swarm: [1000, 3500, 8000],
   hop: [300, 1000, 2500],
   merge: [1500, 6000, 16000],
   bounce: [500, 2000, 6000],
