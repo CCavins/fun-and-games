@@ -71,6 +71,17 @@
   color: #5a3b2c;
 }
 .tile.pop { animation: pop .28s ease; }
+.merge .undo {
+  align-self: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff8;
+  color: #6a4330;
+  font-weight: 750;
+}
+.merge .undo:disabled { opacity: .45; }
 .merge .hint {
   margin: 0;
   text-align: center;

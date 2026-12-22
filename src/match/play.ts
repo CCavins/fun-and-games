@@ -32,12 +32,13 @@ export function mountMatch(root: HTMLElement) {
         <p class="hint"></p>
       </div>
       <div class="sr-only" role="status"></div>
-      <dialog class="match-menu" aria-labelledby="match-title">
+      <dialog class="match-menu game-menu" aria-labelledby="match-title">
         <h2 id="match-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        <a href="#/games/match" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
     </main>`
@@ -50,7 +51,9 @@ export function mountMatch(root: HTMLElement) {
     get('[data-score]').textContent = run.score.toLocaleString()
     get('[data-best]').textContent = record.toLocaleString()
     get('[data-moves]').textContent = `${remaining(run)} left`
-    get('.hint').textContent = `Round ${run.round}. Flip two lanterns to find a pair.`
+    const pairs = run.cards.length / 2
+    const found = run.cards.filter(card => card.matched).length / 2
+    get('.hint').textContent = `Round ${run.round}. ${found} of ${pairs} pairs found.`
     board.style.setProperty('--cols', String(run.cols))
     board.style.setProperty('--rows', String(run.rows))
     board.innerHTML = run.cards.map((card, index) => {

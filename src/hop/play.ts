@@ -35,12 +35,13 @@ export function mountHop(root: HTMLElement) {
         <span class="tip">Wait for the cloud to line up above you</span>
       </button>
       <div class="sr-only" role="status"></div>
-      <dialog class="hop-menu" aria-labelledby="hop-title">
+      <dialog class="hop-menu game-menu" aria-labelledby="hop-title">
         <h2 id="hop-title"></h2>
         <p></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
+        <a href="#/games/hop" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>
     </main>`
@@ -178,7 +179,7 @@ export function mountHop(root: HTMLElement) {
     }
     const over = !climb.hearts
     get('h2').textContent = !over ? 'Paused' : climb.score > previousBest ? 'New high score!' : 'Nice try!'
-    get('.hop-menu p').textContent = `${climb.score} points · ${climb.hops} ${climb.hops === 1 ? 'hop' : 'hops'} · Best ${record}`
+    get('.hop-menu p').textContent = `${climb.score.toLocaleString()} points · ${climb.hops} ${climb.hops === 1 ? 'hop' : 'hops'} · Best ${record.toLocaleString()}`
     get('[data-resume]').hidden = over
     get('[data-again]').textContent = over ? 'Play again' : 'Start over'
     get('[data-again]').classList.toggle('secondary', !over)

@@ -1,5 +1,7 @@
 import '@fontsource-variable/outfit'
 import './styles/main.css'
+import './styles/menu.css'
+import { applyTheme, watchTheme } from './theme.ts'
 import { renderArcade } from './arcade.ts'
 import { currentRoute, go } from './router.ts'
 import { mountPlay } from './game/play.ts'
@@ -9,6 +11,13 @@ import { mountBounce } from './bounce/play.ts'
 import { mountStack } from './stack/play.ts'
 import { mountMatch } from './match/play.ts'
 import { mountSnake } from './snake/play.ts'
+import { mountPop } from './pop/play.ts'
+import { mountEcho } from './echo/play.ts'
+
+applyTheme()
+watchTheme(() => {
+  if (!play) render()
+})
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 let play: { destroy(): void } | null = null
@@ -55,6 +64,16 @@ function render(): void {
   if (path === '/play/snake') {
     document.title = 'Garden Snake · Fun & Games'
     play = mountSnake(app)
+    return
+  }
+  if (path === '/play/pop') {
+    document.title = 'Pond Pop · Fun & Games'
+    play = mountPop(app)
+    return
+  }
+  if (path === '/play/echo') {
+    document.title = 'Echo Chime · Fun & Games'
+    play = mountEcho(app)
     return
   }
   renderArcade(app, path)

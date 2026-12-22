@@ -102,8 +102,9 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
         <div class="sheet">
           <h2>Paused</h2>
           <button class="primary" data-act="resume" type="button">Resume</button>
-          <button class="ghost" data-act="mute" type="button">${isMuted() ? 'Unmute' : 'Mute'}</button>
+          <button class="ghost" data-act="mute" type="button">${isMuted() ? 'Sound off' : 'Sound on'}</button>
           <button class="ghost" data-act="restart" type="button">Start over</button>
+          <a class="ghost" href="#/games/siege">How to play</a>
           <button class="ghost" data-act="leave" type="button">Leave run</button>
         </div>
       </div>
@@ -417,7 +418,7 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
       const next = !isMuted()
       setMuted(next)
       saveMuted(next)
-      hud.mute.textContent = next ? 'Unmute' : 'Mute'
+      hud.mute.textContent = next ? 'Sound off' : 'Sound on'
     } else if (act === 'mine' || act === 'overcharge' || act === 'nova') {
       blueprint = null
       if (usePower(run, act)) sfx('upgrade')

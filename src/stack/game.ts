@@ -67,8 +67,10 @@ export function drop(run: Run): { run: Run; event: 'perfect' | 'drop' | 'miss'; 
   if (overlap < MIN_W) return { run: { ...run, over: true }, event: 'miss', gained: 0 }
 
   const aligned = Math.abs(run.moverX - top.x) <= PERFECT && Math.abs(run.moverW - top.w) < 0.5
+  const grown = Math.min(176, top.w + 8)
+  const grownX = Math.max(8, Math.min(W - grown - 8, top.x - (grown - top.w) / 2))
   const slab: Slab = aligned
-    ? { x: top.x, w: top.w, tone: run.slabs.length }
+    ? { x: grownX, w: grown, tone: run.slabs.length }
     : { x: left, w: overlap, tone: run.slabs.length }
   const combo = aligned ? run.combo + 1 : 0
   const gained = 10 + (aligned ? 15 + Math.min(25, (combo - 1) * 5) : 0)
