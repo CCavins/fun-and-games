@@ -90,7 +90,7 @@ export interface Run {
   campMax: number
   razed: number
   supplies: number
-  hero: Unit & { move: -1 | 0 | 1; goal: number | null; down: number; slam: number; rally: number }
+  hero: Unit & { move: -1 | 0 | 1; goal: number | null; down: number; slam: number; rally: number; /** Seconds until a slam lands. */ leap?: number }
   allies: Unit[]
   foes: Unit[]
   shots: Shot[]
@@ -116,6 +116,7 @@ export type Event =
   | { type: 'blast'; x: number; radius: number }
   | { type: 'wave'; wave: number }
   | { type: 'clear'; wave: number; bonus: number }
+  | { type: 'slam'; x: number }
   | { type: 'heroDown' } | { type: 'heroUp' } | { type: 'over' }
 
 export const UPGRADES: Record<string, { name: string; text: string; group: 'Castle' | 'Troops' | 'Hero'; apply(run: Run): void }> = {
@@ -208,23 +209,15 @@ export function send(run: Run, kind: TroopKind): boolean {
   return true
 }
 
-export const SLAM = { cooldown: 9, radius: 135, damage: 46 }
+export const SLAM = { cooldown: 9, leap: 0.32, radius: 135, damage: 46 }
 export const RALLY = { cooldown: 18, time: 6 }
 
 export function useAbility(run: Run, ability: Ability, events: Event[] = []): boolean {
   const { hero } = run
-  if (run.phase !== 'battle' || hero.down > 0 || hero[ability] > 0) return false
+  if (run.phase !== 'battle' || hero.down > 0 || hero.leap || hero[ability] > 0) return false
   if (ability === 'slam') {
     hero.slam = SLAM.cooldown
-    hero.swing = 0.35
-    events.push({ type: 'blast', x: hero.x, radius: SLAM.radius })
-    for (const foe of [...run.foes]) {
-      if (Math.abs(foe.x - hero.x) > SLAM.radius || foe.kind === 'flyer') continue
-      foe.stun = foe.kind === 'boss' ? 0.5 : 1.4
-      if (foe.kind !== 'boss' && foe.kind !== 'ram') foe.x = Math.min(CAMP, foe.x + 34)
-      strike(run, foe, SLAM.damage * run.mods.heroDamage, events)
-    }
-    if (GATE - hero.x <= SLAM.radius) batter(run, SLAM.damage * run.mods.heroDamage, events)
+    hero.leap = SLAM.leap
   } else {
     hero.rally = RALLY.cooldown
     run.rallied = RALLY.time
@@ -233,6 +226,19 @@ export function useAbility(run: Run, ability: Ability, events: Event[] = []): bo
     events.push({ type: 'blast', x: hero.x, radius: 220 })
   }
   return true
+}
+
+/** The hero comes down from the leap and everyone nearby feels it. */
+function land(run: Run, events: Event[]): void {
+  const { hero } = run
+  events.push({ type: 'slam', x: hero.x }, { type: 'blast', x: hero.x, radius: SLAM.radius })
+  for (const foe of [...run.foes]) {
+    if (Math.abs(foe.x - hero.x) > SLAM.radius || foe.kind === 'flyer') continue
+    foe.stun = foe.kind === 'boss' ? 0.5 : 1.4
+    if (foe.kind !== 'boss' && foe.kind !== 'ram') foe.x = Math.min(CAMP, foe.x + 34)
+    strike(run, foe, SLAM.damage * run.mods.heroDamage, events)
+  }
+  if (GATE - hero.x <= SLAM.radius) batter(run, SLAM.damage * run.mods.heroDamage, events)
 }
 
 function strike(run: Run, foe: Unit, damage: number, events: Event[]): void {
@@ -440,6 +446,7 @@ function stepHero(run: Run, dt: number, boost: number, events: Event[]): void {
   const { hero } = run
   tick(hero, dt)
   if (hero.down > 0) {
+    hero.leap = 0
     hero.down -= dt
     if (hero.down <= 0) {
       hero.down = 0
@@ -459,6 +466,11 @@ function stepHero(run: Run, dt: number, boost: number, events: Event[]): void {
   if (dir) {
     hero.facing = dir
     hero.x = Math.min(FRONT, Math.max(CASTLE + 40, hero.x + dir * 150 * dt))
+  }
+  if (hero.leap) {
+    hero.leap = Math.max(0, hero.leap - dt)
+    if (!hero.leap) land(run, events)
+    return
   }
   const target = nearest(run.foes, hero.x, 62, () => true)
   if (!target && run.camp > 0 && GATE - hero.x <= 62 && hero.wait <= 0 && !dir) {

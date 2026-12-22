@@ -74,4 +74,4 @@ Then add the game to `library()` in `src/games.ts`, its medal scores to `src/med
 
 ## Credits
 
-Word Vine's word list comes from ENABLE, which is in the public domain, with offensive words removed. The covers, most of the game art and the two music loops were generated with Higgsfield.
+Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. The covers, most of the game art and the two music loops were generated with Higgsfield.

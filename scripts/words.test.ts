@@ -36,10 +36,15 @@ function game(seed: number, sees: number, longest: number): Run {
 }
 
 test('the word list unpacks in order and knows common words', () => {
-  assert.ok(list.length > 79000)
-  assert.ok(list.every((word, i) => /^[a-z]{3,8}$/.test(word) && (!i || list[i - 1] < word)))
+  assert.ok(list.length > 240000)
+  assert.ok(list.every((word, i) => /^[a-z]{3,15}$/.test(word) && (!i || list[i - 1] < word)))
   for (const word of ['cat', 'stone', 'quiz', 'jungle', 'elephant']) assert.ok(hasWord(list, word), word)
   for (const word of ['xqz', 'ca', 'stonee', '']) assert.ok(!hasWord(list, word), word)
+})
+
+test('plurals, past tenses, British spellings and newer words all count', () => {
+  for (const word of ['cats', 'boxes', 'berries', 'mice', 'walked', 'running', 'faster', 'happiest', 'colours', 'selfies', 'emailed', 'blogging', 'wifi', 'extraordinary', 'tyranny']) assert.ok(hasWord(list, word), word)
+  for (const word of ['at', 'zzxq', 'runned']) assert.ok(!hasWord(list, word), word)
 })
 
 test('only touching, unused tiles that spell a word can be played', () => {

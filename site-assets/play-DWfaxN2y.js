@@ -1,4 +1,4 @@
-import{Gn as e,Jn as t,Kn as n,Un as r,Wn as i,Xn as a,Yn as o,i as s,l as c,p as l,qn as u,s as d}from"./index-Cx6dS6LD.js";import{t as f}from"./shell-DJcZ4tF0.js";function p(p){let{saved:m,best:h}=o(),g=m??n(),_=h,v=h,y=f(p,{id:`hop`,name:`Cloud Hop`,body:`
+import{Gn as e,Jn as t,Kn as n,Un as r,Wn as i,Xn as a,Yn as o,i as s,l as c,p as l,qn as u,s as d}from"./index-myfEU3PG.js";import{t as f}from"./shell-CrHhY-Q1.js";function p(p){let{saved:m,best:h}=o(),g=m??n(),_=h,v=h,y=f(p,{id:`hop`,name:`Cloud Hop`,body:`
       <div class="hop-stats">
         <span class="hearts"></span>
         <strong class="points" aria-label="Score"></strong>

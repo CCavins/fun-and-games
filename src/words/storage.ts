@@ -15,7 +15,7 @@ function valid(run: Run | null | undefined): run is Run {
 export function loadWords(): { best: number; longest: string; saved: Run | null } {
   try {
     const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; longest?: string; saved?: Run | null }
-    return { best: count(data.best), longest: typeof data.longest === 'string' && /^[a-z]{0,12}$/.test(data.longest) ? data.longest : '', saved: valid(data.saved) ? data.saved : null }
+    return { best: count(data.best), longest: typeof data.longest === 'string' && /^[a-z]{0,15}$/.test(data.longest) ? data.longest : '', saved: valid(data.saved) ? data.saved : null }
   } catch {
     return { best: 0, longest: '', saved: null }
   }

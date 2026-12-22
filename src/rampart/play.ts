@@ -44,6 +44,8 @@ export async function mountRampart(root: HTMLElement) {
   let clock = 0
   /** Drawing only: seconds left in the camp's shake after a hit. */
   let rattle = 0
+  /** Drawing only: which attack the hero is on, and when the last moves began. */
+  const moves = { swings: 0, last: 0, landed: -9, rallied: -9 }
   let fell = -9
   let reveal = 0
   /** Damage to the camp since the last number was shown. */
@@ -97,6 +99,7 @@ export async function mountRampart(root: HTMLElement) {
     restart() {
       previousBest = record
       run = startRun()
+      moves.landed = moves.rallied = -9
       camera = 0
       fx.clear()
       showPicker()
@@ -224,12 +227,13 @@ export async function mountRampart(root: HTMLElement) {
     if (!shell.playing()) return
     const events: Event[] = []
     if (!useAbility(run, kind, events)) return sfx('deny')
-    sfx(kind === 'slam' ? 'boom' : 'power')
+    sfx(kind === 'slam' ? 'hop' : 'power')
     buzz(30)
-    if (kind === 'slam') {
-      fx.shake(0.5)
-      fx.burst(run.hero.x, groundY(), ['#ffe08a', '#d9b26a', '#fff'], { count: 24, speed: 260 })
-    } else for (const ally of run.allies) fx.float(ally.x, groundY() - 74, '+', '#8dffb0', 24)
+    if (kind === 'rally') {
+      moves.rallied = clock
+      fx.burst(run.hero.x + run.hero.facing * 26, groundY() - 92, ['#ffd23f', '#fff6c8'], { count: 18, speed: 170, gravity: 40 })
+      for (const ally of run.allies) fx.float(ally.x, groundY() - 74, '+', '#8dffb0', 24)
+    }
     react(events)
     hud()
   }
@@ -268,6 +272,13 @@ export async function mountRampart(root: HTMLElement) {
         fx.burst(CASTLE + 30, y - 50, ['#c9ccd8', '#8d93a8'], { count: 12, speed: 170 })
         sfx('hurt')
         buzz(35)
+      } else if (event.type === 'slam') {
+        moves.landed = clock
+        fx.shake(0.7)
+        fx.hitStop(0.07)
+        fx.burst(event.x + run.hero.facing * 26, y, ['#ffe08a', '#d9b26a', '#fff', '#8a6239'], { count: 34, speed: 300 })
+        sfx('boom')
+        buzz(45)
       } else if (event.type === 'camp') {
         rattle = 0.16
         battered.sum += event.damage
@@ -296,7 +307,10 @@ export async function mountRampart(root: HTMLElement) {
       } else if (event.type === 'heroDown') {
         sfx('leak')
         banner('Hero down! Back in 7 seconds')
-      } else if (event.type === 'heroUp') sfx('power')
+      } else if (event.type === 'heroUp') {
+        sfx('power')
+        fx.ring(run.hero.x, y - 40, '#ffd23f', 80)
+      }
       else if (event.type === 'clear') {
         sfx('perfect')
         fx.float(run.hero.x, y - 120, `+${event.bonus}`, '#ffe08a', 28)
@@ -330,31 +344,89 @@ export async function mountRampart(root: HTMLElement) {
     ctx.fill()
   }
 
-  function character(unit: Unit, foe: boolean, y: number) {
+  /** Pick the hero's frame, and how high off the ground it sits. */
+  function heroPose(): { frame: string; lift: number; arc: number } {
+    const { hero } = run
+    const pose = (frame: string, lift = 0, arc = -1) => ({ frame: `hero${frame}`, lift, arc })
+    if (hero.leap) {
+      const t = 1 - hero.leap / SLAM.leap
+      return t < 0.22 ? pose('-slam0') : pose('-slam1', shell.reduce ? 0 : Math.sin((t - 0.22) / 0.78 * Math.PI * 0.86) * 54)
+    }
+    const landed = clock - moves.landed
+    if (landed < 0.2) return pose('-slam2')
+    if (landed < 0.42 && !hero.moving) return pose('-slam3')
+    if (clock - moves.rallied < 0.75 && !hero.moving) return pose('-misc0')
+    const style = moves.swings % 2 ? '-thrust' : '-slash'
+    if (hero.swing > 0) {
+      const t = 1 - hero.swing / 0.3
+      return pose(`${style}${t < 0.14 ? 1 : t < 0.58 ? 2 : 3}`, 0, t)
+    }
+    if (hero.moving) return pose(`-run${Math.floor(Math.abs(hero.x) / 19) % 4}`)
+    // Draw the sword back just before the next blow.
+    const close = run.foes.some(foe => Math.abs(foe.x - hero.x) < 66) || (run.camp > 0 && GATE - hero.x < 62)
+    if (close && hero.wait < 0.2) return pose(`${moves.swings % 2 ? '-slash' : '-thrust'}0`)
+    return hero.hurt > 0 ? pose('-misc1') : pose('0')
+  }
+
+  function drawHero(y: number) {
+    const { hero } = run
+    if (hero.swing > moves.last) moves.swings++
+    moves.last = hero.swing
+    if (hero.down > 0) {
+      // Drop to the knees, fall, then fade until the castle sends the hero back.
+      const gone = 7 - hero.down
+      const alpha = Math.min(1, Math.max(0, (3.2 - gone) / 0.8))
+      if (alpha > 0) drawFrame(ctx, atlas, gone < 0.5 ? 'hero-misc2' : 'hero-misc3', hero.x, y, { scale: SIZE.hero / atlas.frames.hero0[3], flip: hero.facing < 0, alpha })
+      return
+    }
+    const { frame, lift, arc } = heroPose()
+    character(hero, false, y, frame, lift)
+    if (arc < 0 || arc > 0.75 || shell.reduce) return
+    // The blade leaves a bright crescent, downward for a slash and upward for a rising cut.
+    const up = moves.swings % 2 === 1
+    const sweep = Math.min(1, arc / 0.4)
+    ctx.save()
+    ctx.translate(hero.x + hero.facing * 12, y - 36)
+    ctx.scale(hero.facing, up ? -1 : 1)
+    ctx.globalAlpha = Math.min(1, (0.75 - arc) * 2.4)
+    for (const [color, wide] of [['#ffb52e', 15], ['#fff6c8', 7]] as const) {
+      const from = -1.75
+      const to = from + 2.5 * sweep
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 52, from, to)
+      ctx.arc(-wide * 0.55, wide * 0.1, 52 - wide * 0.5, to, from, true)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  function character(unit: Unit, foe: boolean, y: number, pose = '', lift = 0) {
     const { kind } = unit
     const size = SIZE[kind]
     const base = atlas.frames[`${kind}0`]
     const phase = clock * (kind === 'climber' ? 15 : kind === 'brute' || kind === 'boss' ? 7 : 10) + unit.id
     const flying = kind === 'flyer'
     let frame = 0
-    if (kind !== 'ram') {
+    if (kind !== 'ram' && !pose) {
       if (unit.swing > 0) frame = 3
       else if (flying) frame = Math.sin(phase) > 0 ? 1 : 2
       else if (unit.moving) frame = [1, 0, 2, 0][Math.floor(phase / 1.6) % 4]
     }
-    const bob = shell.reduce ? 0 : flying ? Math.sin(phase * 0.4) * 7 : unit.moving ? Math.abs(Math.sin(phase)) * 3 : 0
+    const bob = shell.reduce ? 0 : flying ? Math.sin(phase * 0.4) * 7 : unit.moving && !pose ? Math.abs(Math.sin(phase)) * 3 : 0
     const breath = shell.reduce || unit.moving ? 0 : Math.sin(clock * 3 + unit.id) * 0.018
     const lunge = unit.swing > 0 ? Math.sin((0.3 - unit.swing) / 0.3 * Math.PI) * 7 * unit.facing : 0
     const x = unit.x + lunge
-    const foot = y - bob - (flying ? 84 : 0)
+    const foot = y - bob - lift - (flying ? 84 : 0)
     ctx.fillStyle = '#10204038'
     ctx.beginPath()
-    ctx.ellipse(unit.x, y + 1, size * 0.32, 5, 0, 0, Math.PI * 2)
+    ctx.ellipse(unit.x, y + 1, size * 0.32 * (1 - lift / 130), 5 * (1 - lift / 130), 0, 0, Math.PI * 2)
     ctx.fill()
-    drawFrame(ctx, atlas, `${kind}${frame}`, x, foot, {
+    drawFrame(ctx, atlas, pose || `${kind}${frame}`, x, foot, {
       scale: size / base[3],
       flip: unit.facing < 0,
-      tilt: unit.stun > 0 ? Math.sin(clock * 20) * 0.08 : unit.hurt > 0 ? -0.1 : 0,
+      tilt: unit.stun > 0 ? Math.sin(clock * 20) * 0.08 : unit.hurt > 0 && !pose ? -0.1 : 0,
       sx: 1 - breath, sy: 1 + breath,
     })
     if (unit.stun > 0) {
@@ -471,8 +543,8 @@ export async function mountRampart(root: HTMLElement) {
         ctx.ellipse(run.hero.x, y + 10, 36 + Math.sin(clock * 8) * 3, 9, 0, 0, Math.PI * 2)
         ctx.stroke()
       }
-      character(run.hero, false, y + 10)
     }
+    drawHero(y + 10)
     if (run.hero.goal !== null) {
       ctx.strokeStyle = '#ffffffaa'
       ctx.lineWidth = 2.5
