@@ -17,9 +17,12 @@ watchTheme(() => {
 const app = document.querySelector<HTMLDivElement>('#app')!
 let play: { destroy(): void } | null = null
 let visit = 0
+/** The visit whose game is still downloading, if any. */
+let loading = 0
 
 async function render(): Promise<void> {
   const current = ++visit
+  loading = 0
   play?.destroy()
   play = null
   leaveDaily()
@@ -44,17 +47,22 @@ async function render(): Promise<void> {
   openGame(game.id, Boolean(featured))
   document.title = `${game.name} · Fun & Games`
   app.innerHTML = '<p class="loading" role="status">Loading…</p>'
+  loading = current
   try {
     const mounted = await game.mount(app)
     // The player may have left while the game was still downloading.
-    if (current === visit) play = mounted
-    else {
+    if (current === visit) {
+      play = mounted
+      loading = 0
+    } else {
       mounted.destroy()
-      void render()
+      // The late game drew over the page. A newer one still on its way will replace it.
+      if (!loading) void render()
     }
   } catch (error) {
     console.error(error)
     if (current !== visit) return
+    loading = 0
     app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Check your connection and try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
     app.querySelector('button')!.onclick = () => location.reload()
   }

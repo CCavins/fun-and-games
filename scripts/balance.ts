@@ -1,12 +1,14 @@
 import { enemyHp, towerStats, upgradeCost, waveSpawns, TOWERS } from '../src/game/balance.ts'
-import { PADS, BUILT_PATH, padClearance } from '../src/game/map.ts'
-import { callWave, chooseSpec, createRun, placeTower, step, upgradeTower, usePower } from '../src/game/sim.ts'
+import { MAPS, padClearance, pointAt, type GameMap } from '../src/game/map.ts'
+import { chipIce, chooseBoon, chooseSpec, callWave, createRun, placeTower, step, upgradeTower, usePower, type Run } from '../src/game/sim.ts'
 
-for (const pad of PADS) {
-  const gap = padClearance(pad)
-  if (gap < 28) {
-    console.error(`Pad ${pad.id} is too close to the path (${gap.toFixed(1)})`)
-    process.exitCode = 1
+for (const map of MAPS) {
+  for (const pad of map.pads) {
+    const gap = padClearance(pad, map.road)
+    if (gap < 28) {
+      console.error(`${map.name} pad ${pad.id} is too close to the path (${gap.toFixed(1)})`)
+      process.exitCode = 1
+    }
   }
 }
 
@@ -28,56 +30,76 @@ for (const wave of [1, 5, 10, 15, 20, 30]) {
   )
 }
 
-// A simple player: fill pads with bolts, then upgrade the weakest tower when gold allows.
-const run = createRun()
-let guard = 0
-while (run.phase !== 'over' && run.wavesCleared < 22 && guard < 60 * 60 * 12) {
-  if (run.towers.length < PADS.length && run.gold >= TOWERS.bolt.cost) {
-    const open = PADS.find((p) => !run.towers.some((t) => t.padId === p.id))
-    if (open) placeTower(run, open.id, open.id % 3 === 0 ? 'cannon' : open.id % 3 === 1 ? 'frost' : 'bolt')
-  } else {
-    const tower = [...run.towers].sort((a, b) => a.level - b.level)[0]
-    if (tower && tower.level >= 3 && !tower.spec) chooseSpec(run, tower.id, TOWERS[tower.kind].specs[0])
-    else if (tower && tower.level < 12) upgradeTower(run, tower.id)
-  }
-  step(run, 1 / 30)
-  guard += 1
-}
-
-console.log(
-  `Scripted run reached wave ${run.wave}, cleared ${run.wavesCleared}, lives ${run.lives}, score ${run.score}, path ${BUILT_PATH.total.toFixed(0)}`,
-)
-if (run.wavesCleared < 8) {
-  console.error('Early difficulty is too steep for a basic build.')
-  process.exitCode = 1
-}
-if (run.wavesCleared >= 22 && run.lives >= 16) {
-  console.error('Mid game is too soft: a basic build barely lost lives by wave 22.')
-  process.exitCode = 1
-}
-
-// Build up the central pads before expanding. Only use earned gold and charges.
-const defense = createRun()
-const order = [2, 3, 4, 1, 6, 5, 7, 0, 8, 9]
-const lineup = ['bolt', 'cannon', 'bolt', 'bolt', 'cannon', 'frost', 'bolt', 'bolt', 'cannon', 'bolt'] as const
-for (let frame = 0; frame < 60 * 60 * 45 && defense.phase !== 'over'; frame++) {
-  if (frame % 30 === 0) {
-    const count = defense.towers.length
-    const weakest = defense.towers.toSorted((a, b) => a.level - b.level)[0]
-    if (count < order.length && (!weakest || weakest.level >= Math.min(8, count * 2))) {
-      placeTower(defense, order[count], lineup[count])
-    } else if (weakest.level === 3 && !weakest.spec) {
-      chooseSpec(defense, weakest.id, TOWERS[weakest.kind].specs[0])
-    } else {
-      upgradeTower(defense, weakest.id)
+/** Pads that see the most road come first. */
+function bestPads(map: GameMap): number[] {
+  const cover = map.pads.map(pad => {
+    let seen = 0
+    for (let d = 0; d < map.road.total; d += 6) {
+      const p = pointAt(map.road, d)
+      if (Math.hypot(p.x - pad.x, p.y - pad.y) < 90) seen++
     }
-    if (defense.phase === 'prep') callWave(defense)
-    usePower(defense, 'overcharge')
-  }
-  step(defense, 1 / 60)
+    return { id: pad.id, seen }
+  })
+  return cover.sort((a, b) => b.seen - a.seen).map(pad => pad.id)
 }
-console.log(`Mixed defense reached wave ${defense.wave}, highest level ${Math.max(...defense.towers.map(t => t.level))}`)
-if (defense.wavesCleared < 40 || defense.phase !== 'over') {
-  console.error('A focused build should reach Lance but eventually fall.')
+
+// A simple player: fill pads in order, then upgrade the weakest tower. Takes any upgrade.
+function basic(map: GameMap, seed: number): Run {
+  const run = createRun(map.id, seed)
+  for (let guard = 0; run.phase !== 'over' && run.wavesCleared < 40 && guard < 60 * 60 * 12; guard++) {
+    if (run.offer.length) chooseBoon(run, run.offer[0])
+    if (run.towers.length < map.pads.length && run.gold >= TOWERS.bolt.cost) {
+      const open = map.pads.find(p => !run.towers.some(t => t.padId === p.id))!
+      placeTower(run, open.id, open.id % 3 === 0 ? 'cannon' : open.id % 3 === 1 ? 'frost' : 'bolt')
+    } else {
+      const tower = [...run.towers].sort((a, b) => a.level - b.level)[0]
+      if (tower && tower.level >= 3 && !tower.spec) chooseSpec(run, tower.id, TOWERS[tower.kind].specs[0])
+      else if (tower && tower.level < 12) upgradeTower(run, tower.id)
+    }
+    step(run, 1 / 30)
+  }
+  return run
+}
+
+// A focused player: best pads first, waves called early, Rush on cooldown, damage upgrades preferred.
+const lineup = ['bolt', 'cannon', 'bolt', 'bolt', 'cannon', 'frost', 'bolt', 'bolt', 'cannon', 'bolt'] as const
+const wants = ['might', 'haste', 'reach', 'bounty', 'mason', 'chill', 'battery']
+function focused(map: GameMap, seed: number): Run {
+  const run = createRun(map.id, seed)
+  const order = bestPads(map)
+  for (let frame = 0; frame < 60 * 60 * 60 && run.phase !== 'over'; frame++) {
+    if (frame % 30 === 0) {
+      if (run.offer.length) chooseBoon(run, run.offer.toSorted((a, b) => (wants.indexOf(a) + 99) % 99 - (wants.indexOf(b) + 99) % 99)[0])
+      const count = run.towers.length
+      const weakest = run.towers.toSorted((a, b) => a.level - b.level)[0]
+      if (count < order.length && (!weakest || weakest.level >= Math.min(8, count * 2))) placeTower(run, order[count], lineup[count])
+      else if (weakest.level === 3 && !weakest.spec) chooseSpec(run, weakest.id, TOWERS[weakest.kind].specs[0])
+      else upgradeTower(run, weakest.id)
+      for (const tower of run.towers) chipIce(run, tower)
+      if (run.phase === 'prep') callWave(run)
+      usePower(run, 'overcharge')
+    }
+    step(run, 1 / 60)
+  }
+  return run
+}
+
+const median = (list: number[]) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]
+for (const map of MAPS) {
+  const seeds = [1, 2, 3, 4, 5]
+  const plain = seeds.map(seed => basic(map, seed))
+  const strong = seeds.map(seed => focused(map, seed))
+  const show = (runs: Run[]) => runs.map(run => `${run.wavesCleared} (${run.score})`).join(', ')
+  console.log(`${map.name}: road ${map.road.total.toFixed(0)}, air ${map.air.total.toFixed(0)}\n  basic   ${show(plain)}\n  focused ${show(strong)} in ${Math.round(median(strong.map(run => run.time)) / 60)} min`)
+  const low = median(plain.map(run => run.wavesCleared))
+  const high = median(strong.map(run => run.wavesCleared))
+  if (low < 8) fail(`${map.name}: too steep for a basic build.`)
+  if (low > 30) fail(`${map.name}: a basic build should not cruise past wave 30.`)
+  if (high < 40) fail(`${map.name}: a focused build should reach Lance.`)
+  if (strong.some(run => run.phase !== 'over')) fail(`${map.name}: every run should end.`)
+}
+
+function fail(message: string): void {
+  console.error(message)
   process.exitCode = 1
 }

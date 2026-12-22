@@ -202,12 +202,12 @@ export function library() {
       description: 'Defend your keep against endless waves.',
       best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
       rules: [
-        'Tap a + pad and pick a tower. The first wave waits for you to build. Call waves early to earn extra gold.',
-        'Tap a tower to upgrade or switch its aim. First targets the enemy nearest the keep. Strong targets the most remaining health in range.',
-        'Choose a specialty at level 3. Upgrades cost more after level 8 and stop at 30.',
-        'Each power costs one shared charge. You get one every 11 seconds, up to three. Plant up to six mines on the road with no cooldown.',
-        'Rush increases fire rate by 40% for 8 seconds. Nova slows current enemies by 60% for 3 seconds. Both powers need enemies on the road and take 8 seconds to recharge.',
-        'A boss arrives every 10 waves. Clear waves 10, 20, 30 and 40 to unlock Arc, Longbow, Flame and Lance. The run ends at zero lives.',
+        'Pick a map, then tap a + pad and choose a tower. The first wave waits for you to build. Call waves early to earn extra gold.',
+        'Tap a tower to upgrade it or switch its aim. First targets the enemy nearest the keep, and Strong targets the most health. Choose a specialty at level 3.',
+        'Every five waves you choose one of three upgrades that last for the whole run. The next wave waits while you decide.',
+        'Bats fly along the dotted line, not the road. Blue shields grow back unless you keep hitting them. Slimes split in two.',
+        'A boss leads every tenth wave. The Warlord calls in grunts, the Frost Queen freezes towers until you tap the ice, and the Iron Rhino charges through slows.',
+        'Mines, Rush and Nova share your charges. Mines hit ground enemies only. Clear waves 10, 20, 30 and 40 to unlock four more towers. The run ends at zero lives.',
       ],
     },
   ]

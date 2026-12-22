@@ -1,5 +1,5 @@
 .game-shell { position: relative; }
-.game-shell .countdown {
+.countdown {
   position: absolute;
   inset: 0;
   z-index: 6;
@@ -13,7 +13,7 @@
   text-shadow: 0 6px 0 #20203d55;
   pointer-events: none;
 }
-.game-shell .countdown[hidden] { display: none; }
+.countdown[hidden] { display: none; }
 dialog.game-menu .goal {
   margin: -6px 0 16px;
   padding: 10px 12px;

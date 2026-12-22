@@ -14,7 +14,9 @@ export type SpecId =
   | 'wildfire'
   | 'impale'
   | 'siege'
-export type EnemyKind = 'grunt' | 'runner' | 'armored' | 'flyer' | 'healer' | 'boss'
+export type EnemyKind = 'grunt' | 'runner' | 'armored' | 'flyer' | 'healer' | 'shielded' | 'slime' | 'slimelet' | 'boss'
+/** Bosses take turns, so each boss wave asks for a different answer. */
+export type BossId = 'warlord' | 'queen' | 'rhino'
 export type PowerId = 'mine' | 'overcharge' | 'nova'
 
 export const START_GOLD = 175
@@ -325,15 +327,65 @@ export const ENEMIES: Record<EnemyKind, EnemyDef> = {
   grunt: { kind: 'grunt', name: 'Grunt', hp: 30, speed: 45, gold: 6, leak: 1, radius: 11, armor: 0, flying: false },
   runner: { kind: 'runner', name: 'Runner', hp: 18, speed: 80, gold: 7, leak: 1, radius: 9, armor: 0, flying: false },
   armored: { kind: 'armored', name: 'Armored', hp: 82, speed: 38, gold: 12, leak: 2, radius: 13, armor: 0.42, flying: false },
-  flyer: { kind: 'flyer', name: 'Flyer', hp: 34, speed: 62, gold: 9, leak: 1, radius: 10, armor: 0, flying: true },
+  flyer: { kind: 'flyer', name: 'Flyer', hp: 34, speed: 44, gold: 9, leak: 1, radius: 10, armor: 0, flying: true },
   healer: { kind: 'healer', name: 'Healer', hp: 48, speed: 42, gold: 13, leak: 1, radius: 11, armor: 0.1, flying: false },
+  shielded: { kind: 'shielded', name: 'Shield goblin', hp: 46, speed: 40, gold: 14, leak: 1, radius: 12, armor: 0, flying: false },
+  slime: { kind: 'slime', name: 'Slime', hp: 74, speed: 34, gold: 8, leak: 2, radius: 14, armor: 0, flying: false },
+  slimelet: { kind: 'slimelet', name: 'Slimelet', hp: 20, speed: 56, gold: 3, leak: 1, radius: 8, armor: 0, flying: false },
   boss: { kind: 'boss', name: 'Boss', hp: 540, speed: 28, gold: 64, leak: 6, radius: 20, armor: 0.22, flying: false },
+}
+
+export const BOSSES: Record<BossId, { name: string; warning: string }> = {
+  warlord: { name: 'Goblin Warlord', warning: 'Calls in more grunts' },
+  queen: { name: 'Frost Queen', warning: 'Freezes towers. Tap them to break the ice' },
+  rhino: { name: 'Iron Rhino', warning: 'Charges through slows and stuns' },
+}
+const BOSS_ORDER: BossId[] = ['warlord', 'queen', 'rhino']
+
+/** Which boss leads this wave. Double boss waves bring the next one along. */
+export function bossFor(wave: number, index = 0): BossId {
+  return BOSS_ORDER[(Math.max(1, Math.floor(wave / 10)) - 1 + index) % BOSS_ORDER.length]
+}
+
+/** Extra health on a shield goblin. It grows back if nobody hits them for a moment. */
+export const SHIELD_SHARE = 0.55
+export const SHIELD_DELAY = 2.2
+export const BOSS_POWER_SECONDS = 6.5
+export const FREEZE_SECONDS = 4
+export const RHINO_WINDUP = 0.8
+export const RHINO_CHARGE = 1.6
+
+export type BoonId = 'bounty' | 'might' | 'reach' | 'haste' | 'mason' | 'battery' | 'reserve' | 'powder' | 'hourglass' | 'repairs' | 'skywatch' | 'giants' | 'chill'
+export const BOON_EVERY = 5
+
+export interface Boon {
+  id: BoonId
+  name: string
+  blurb: string
+  max: number
+}
+
+/** Upgrades for the whole run. The player picks one of three every five waves. */
+export const BOONS: Record<BoonId, Boon> = {
+  might: { id: 'might', name: 'Sharp steel', blurb: 'All towers hit 12% harder.', max: 5 },
+  haste: { id: 'haste', name: 'Drilled crews', blurb: 'All towers fire 10% faster.', max: 5 },
+  reach: { id: 'reach', name: 'High ground', blurb: 'All towers reach 8% farther.', max: 4 },
+  bounty: { id: 'bounty', name: 'Bounty board', blurb: 'Kills pay 15% more gold.', max: 4 },
+  mason: { id: 'mason', name: 'Master mason', blurb: 'Tower upgrades cost 10% less.', max: 3 },
+  battery: { id: 'battery', name: 'Quick study', blurb: 'Charges refill 25% faster.', max: 3 },
+  reserve: { id: 'reserve', name: 'Deep pockets', blurb: 'Hold one more charge, and gain one now.', max: 2 },
+  powder: { id: 'powder', name: 'Black powder', blurb: 'Mines hit 60% harder over a wider area.', max: 3 },
+  hourglass: { id: 'hourglass', name: 'Hourglass', blurb: 'Rush and Nova last 2 seconds longer.', max: 2 },
+  repairs: { id: 'repairs', name: 'Patch the walls', blurb: 'Gain 5 lives now.', max: 9 },
+  skywatch: { id: 'skywatch', name: 'Sky watch', blurb: 'Hit flyers 40% harder.', max: 3 },
+  giants: { id: 'giants', name: 'Giant slayer', blurb: 'Hit bosses 25% harder.', max: 4 },
+  chill: { id: 'chill', name: 'Brittle cold', blurb: 'Hit slowed enemies 18% harder.', max: 4 },
 }
 
 export function hpScale(wave: number): number {
   const w = Math.max(1, wave)
   // Past the first few unlocks, upgrades are more expensive and add less DPS.
-  const curve = Math.pow(1.136, Math.min(w - 1, 24)) * Math.pow(1.082, Math.max(0, w - 25))
+  const curve = Math.pow(1.158, Math.min(w - 1, 24)) * Math.pow(1.092, Math.max(0, w - 25))
   const bossStep = 1 + Math.floor((w - 1) / 10) * 0.07
   return curve * bossStep
 }
@@ -348,7 +400,7 @@ export function goldScale(wave: number): number {
 
 export function enemyHp(kind: EnemyKind, wave: number): number {
   const base = ENEMIES[kind].hp
-  if (kind === 'boss') return Math.round(base * Math.pow(1.162, Math.min(wave - 1, 24)) * Math.pow(1.1, Math.max(0, wave - 25)))
+  if (kind === 'boss') return Math.round(base * Math.pow(1.178, Math.min(wave - 1, 24)) * Math.pow(1.105, Math.max(0, wave - 25)))
   return Math.round(base * hpScale(wave))
 }
 
@@ -406,14 +458,30 @@ export function waveSpawns(wave: number): Spawn[] {
     for (let i = 0; i < healers; i++) mixed.push('healer')
   }
 
+  if (w >= 14) {
+    const shielded = 1 + Math.floor((w - 14) / 4)
+    for (let i = 0; i < shielded; i++) mixed.push('shielded')
+  }
+  if (w >= 17) {
+    const slimes = 1 + Math.floor((w - 17) / 4)
+    for (let i = 0; i < slimes; i++) mixed.push('slime')
+  }
+
   // Deterministic interleave so the same wave always plays the same way.
   const order = mixed.map((kind, i) => ({ kind, key: mixKey(i, w) })).sort((a, b) => a.key - b.key)
   let t = 0.35
   for (const { kind } of order) {
     out.push({ kind, at: t })
-    t += kind === 'armored' || kind === 'healer' ? gap + 0.18 : gap
+    t += kind === 'armored' || kind === 'healer' || kind === 'slime' ? gap + 0.18 : gap
   }
   return out
+}
+
+/** What is coming, in the order the enemy kinds were introduced. */
+export function wavePreview(wave: number): { kind: EnemyKind; count: number }[] {
+  const counts = new Map<EnemyKind, number>()
+  for (const { kind } of waveSpawns(wave)) counts.set(kind, (counts.get(kind) ?? 0) + 1)
+  return (Object.keys(ENEMIES) as EnemyKind[]).filter(kind => counts.has(kind)).map(kind => ({ kind, count: counts.get(kind)! }))
 }
 
 // Key on position, not kind, so types interleave instead of arriving in blocks.

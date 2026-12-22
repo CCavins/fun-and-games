@@ -2,6 +2,7 @@ import { icon } from './icons.ts'
 import { isMuted, setMuted, sfx } from './game/audio.ts'
 import { loadMuted, saveMuted } from './storage.ts'
 import { nextGoal, rewardList, settle } from './results.ts'
+import { countDown } from './countdown.ts'
 import { isDaily, reseed } from './slot.ts'
 import './styles/shell.css'
 
@@ -49,7 +50,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   const cleanups: (() => void)[] = []
   let frame = 0
   let last = 0
-  let counting = 0
+  let stopTimer: (() => void) | null = null
   let destroyed = false
   let settled = false
   let step: ((dt: number, now: number) => void) | null = null
@@ -85,7 +86,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   const counter = get('.countdown')
 
   function playing(): boolean {
-    return !destroyed && !menu.open && !counting && !options.isOver()
+    return !destroyed && !menu.open && !stopTimer && !options.isOver()
   }
 
   function tick(now: number): void {
@@ -105,9 +106,8 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   }
 
   function stopCount(): void {
-    window.clearTimeout(counting)
-    counting = 0
-    counter.hidden = true
+    stopTimer?.()
+    stopTimer = null
   }
 
   function begin(): void {
@@ -118,21 +118,10 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
       run()
       return
     }
-    let left = 3
-    const beat = () => {
-      if (!left) {
-        stopCount()
-        options.onResume?.()
-        return
-      }
-      counter.hidden = false
-      counter.textContent = String(left)
-      if (!reduce) counter.animate([{ scale: 1.5, opacity: 0 }, { scale: 1, opacity: 1, offset: 0.3 }, { scale: 0.9, opacity: 0.7 }], 520)
-      sfx('count')
-      left--
-      counting = window.setTimeout(beat, 520)
-    }
-    beat()
+    stopTimer = countDown(counter, reduce, () => {
+      stopTimer = null
+      options.onResume?.()
+    })
     run()
   }
 
