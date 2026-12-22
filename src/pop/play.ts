@@ -1,13 +1,13 @@
 import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
-import { COLS, ROWS, group, pop, startRun } from './game.ts'
+import { COLS, ROWS, STONE, colorOf, group, markOf, plan, pop, startRun, type Popped } from './game.ts'
 import { loadPop, savePop } from './storage.ts'
 import './play.css'
 
-const TONES = ['', '#ff6d8a', '#6ec8ff', '#ffe066', '#7ddea2']
-const NAMES = ['', 'Rose', 'Sky', 'Sun', 'Leaf']
-const HINT = 'Tap a group of three or more matching pads.'
+const TONES = ['#7d8794', '#ff6d8a', '#58b7f5', '#ffd84d', '#5fce8b', '#b28cff']
+const NAMES = ['Blocked', 'Rose', 'Sky', 'Sun', 'Leaf', 'Violet']
+const HINT = 'Pop six or more to make a special pad.'
 
 export function mountPop(root: HTMLElement) {
   const loaded = loadPop()
@@ -23,8 +23,9 @@ export function mountPop(root: HTMLElement) {
       <div class="pop-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
-        <span>Pops <b data-pops></b></span>
+        <span><b data-pops></b> pops left</span>
       </div>
+      <div class="pop-goal"><span data-level></span><i><b data-bar></b></i><span data-goal></span></div>
       <div class="pond">
         <div class="pop-board" role="group" aria-label="Lily pads. Tap a group of three or more."></div>
         <p class="hint">${HINT}</p>
@@ -32,8 +33,8 @@ export function mountPop(root: HTMLElement) {
     isOver: () => run.over,
     score: () => run.score,
     previousBest: () => previousBest,
-    summary: () => `${run.score.toLocaleString()} points · ${run.pops} pops · Best ${record.toLocaleString()}`,
-    overTitle: () => 'No moves left',
+    summary: () => `${run.score.toLocaleString()} points · Level ${run.level} · Best ${record.toLocaleString()}`,
+    overTitle: () => 'Out of pops',
     save: persist,
     onPause() {
       window.clearTimeout(busy)
@@ -65,10 +66,15 @@ export function mountPop(root: HTMLElement) {
   const pads = [...board.querySelectorAll<HTMLButtonElement>('.lily')]
 
   function paint() {
-    run.cells.forEach((color, i) => {
+    run.cells.forEach((cell, i) => {
+      const color = colorOf(cell)
+      const mark = markOf(cell)
+      pads[i].dataset.mark = mark
+      pads[i].dataset.color = String(color)
+      pads[i].classList.toggle('blocked', cell === STONE)
       pads[i].classList.remove('chosen', 'popping')
       pads[i].style.setProperty('--tone', TONES[color])
-      pads[i].ariaLabel = `${NAMES[color]} pad, row ${Math.floor(i / COLS) + 1}, column ${(i % COLS) + 1}`
+      pads[i].ariaLabel = `${NAMES[color]} pad${mark === 'row' ? ', clears its row' : mark === 'color' ? ', clears its color' : ''}, row ${Math.floor(i / COLS) + 1}, column ${(i % COLS) + 1}`
     })
   }
 
@@ -76,7 +82,12 @@ export function mountPop(root: HTMLElement) {
     record = savePop(run).best
     shell.get('[data-score]').textContent = run.score.toLocaleString()
     shell.get('[data-best]').textContent = record.toLocaleString()
-    shell.get('[data-pops]').textContent = String(run.pops)
+    const { target } = plan(run.level)
+    shell.get('[data-pops]').textContent = String(run.left)
+    shell.get('.pop-stats').classList.toggle('low', run.left <= 3)
+    shell.get('[data-level]').textContent = `Level ${run.level}`
+    shell.get('[data-goal]').textContent = `${run.progress.toLocaleString()} / ${target.toLocaleString()}`
+    shell.get('[data-bar]').style.width = `${Math.min(100, run.progress / target * 100)}%`
   }
 
   /** Drop every pad from where it was, with new pads falling in from above. */
@@ -98,6 +109,32 @@ export function mountPop(root: HTMLElement) {
     }
   }
 
+  function dealIn() {
+    if (shell.reduce) return
+    pads.forEach((pad, i) => pad.animate([{ translate: '0 -120%', opacity: 0 }, { translate: '0 0', opacity: 1 }],
+      { duration: 320, delay: (ROWS - Math.floor(i / COLS)) * 28, fill: 'backwards', easing: 'ease-out' }))
+  }
+
+  function banner(text: string, big = false) {
+    const floater = document.createElement('div')
+    floater.className = big ? 'pop-float big' : 'pop-float'
+    floater.textContent = text
+    shell.get('.pond').append(floater)
+    window.setTimeout(() => floater.remove(), big ? 1300 : 620)
+  }
+
+  function announce(result: Popped) {
+    if (result.cleared) {
+      sfx('fanfare')
+      banner(`Level ${run.level - 1} clear!${result.bonus ? ` +${result.bonus}` : ''}`, true)
+      return run.level === 3 ? 'Stones block the pond. Pop beside one to break it.' : run.level === 4 ? 'A fifth color joins the pond.' : `Level ${run.level}. The target goes up.`
+    }
+    if (result.shuffled) return 'No groups left, so the pond was shuffled.'
+    if (result.made === 'row') return 'Row pad! Pop it to clear its whole row.'
+    if (result.made === 'color') return 'Color pad! Pop it to clear its color.'
+    return HINT
+  }
+
   function choose(index: number) {
     if (busy || !shell.playing()) return
     const found = group(run.cells, index)
@@ -112,18 +149,16 @@ export function mountPop(root: HTMLElement) {
       const result = pop(run, index)
       run = result.run
       comboNote(found.length - 3)
-      if (found.length >= 6) sfx('power')
+      if (result.made) sfx('power')
+      else if (result.removed.length > found.length + 3) sfx('boom')
       buzz(Math.min(40, found.length * 4))
       paint()
-      animateFall(found)
+      if (result.cleared || result.shuffled) dealIn()
+      else animateFall(result.removed)
       persist()
-      const floater = document.createElement('div')
-      floater.className = 'pop-float'
-      floater.textContent = `+${result.gained}`
-      shell.get('.pond').append(floater)
-      window.setTimeout(() => floater.remove(), 620)
-      shell.say(`Popped ${result.removed} for ${result.gained}. Score ${run.score}.`)
-      shell.get('.hint').textContent = HINT
+      banner(`+${result.gained}`)
+      shell.say(`Popped ${result.removed.length} for ${result.gained}. Score ${run.score}.`)
+      shell.get('.hint').textContent = announce(result)
       if (run.over) shell.showMenu()
     }
     if (shell.reduce) return finish()

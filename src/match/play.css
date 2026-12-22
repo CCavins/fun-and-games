@@ -109,3 +109,20 @@
   .turn > span { border-radius: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .turn { transition: none; } }
+
+.trait {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font: 900 14px/1 system-ui;
+  background: #ffcf3c;
+  color: #4a2f10;
+}
+.trait[data-trait="peek"] { background: #bfe6ff; color: #0e3f66; }
+.trait[data-trait="swap"] { background: #ff9a9a; color: #5c1016; }
+.match-stats.low > :last-child { color: #a8102f; }

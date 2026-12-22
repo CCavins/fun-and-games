@@ -1,10 +1,10 @@
 import { buzz, chime, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
-import { PADS, extend, startRun, tap } from './game.ts'
+import { beat, extend, isReverse, padsAt, startRun, tap } from './game.ts'
 import { loadEcho, saveEcho } from './storage.ts'
 import './play.css'
 
-const TONES = ['#ff6d8a', '#6ec8ff', '#ffe066', '#7ddea2']
+const TONES = ['#ff6d8a', '#6ec8ff', '#ffe066', '#7ddea2', '#b28cff', '#ffb14a']
 
 export function mountEcho(root: HTMLElement) {
   const loaded = loadEcho()
@@ -25,10 +25,11 @@ export function mountEcho(root: HTMLElement) {
         <span>Round <b data-round></b></span>
       </div>
       <div class="chimes">
-        <div class="echo-board" role="group" aria-label="Four chimes">
+        <div class="echo-board" role="group" aria-label="Chimes">
           ${TONES.map((tone, pad) => `<button class="chime" data-pad="${pad}" style="--tone:${tone}" aria-label="Chime ${pad + 1}"></button>`).join('')}
         </div>
-        <p class="hint">Watch the chimes, then repeat the pattern.</p>
+        <p class="hint"></p>
+        <button class="replay" type="button">Hear it again</button>
       </div>`,
     isOver: () => run.over,
     score: () => run.score,
@@ -47,7 +48,7 @@ export function mountEcho(root: HTMLElement) {
     },
     onKey(event) {
       const pad = Number(event.key) - 1
-      if (event.repeat || !(pad >= 0 && pad < PADS)) return
+      if (event.repeat || !(pad >= 0 && pad < padsAt(run.round))) return
       event.preventDefault()
       choose(pad)
     },
@@ -62,7 +63,17 @@ export function mountEcho(root: HTMLElement) {
     shell.get('[data-score]').textContent = run.score.toLocaleString()
     shell.get('[data-round]').textContent = String(run.round)
     shell.hearts(run.lives)
-    shell.get('.hint').textContent = watching ? 'Watch and listen.' : `Your turn · ${run.step} of ${run.sequence.length}`
+    const reverse = isReverse(run.round)
+    const count = padsAt(run.round)
+    shell.get('.echo-board').dataset.pads = String(count)
+    pads.forEach((pad, i) => { pad.hidden = i >= count })
+    shell.main.classList.toggle('reverse', reverse)
+    shell.get('.hint').textContent = watching
+      ? reverse ? 'Reverse round! Remember it backward.' : 'Watch and listen.'
+      : `${reverse ? 'Play it backward' : 'Your turn'} · ${run.step} of ${run.sequence.length}`
+    const replay = shell.get<HTMLButtonElement>('.replay')
+    replay.disabled = watching || !run.replay || run.over
+    replay.textContent = run.replay ? 'Hear it again (1 left)' : 'Replay used'
     shell.main.classList.toggle('watching', watching)
   }
 
@@ -83,7 +94,7 @@ export function mountEcho(root: HTMLElement) {
     watching = true
     hud()
     let index = 0
-    const beat = Math.max(320, 640 - run.round * 18)
+    const tempo = beat(run.round)
     const flash = () => {
       if (index >= run.sequence.length) {
         watching = false
@@ -95,10 +106,18 @@ export function mountEcho(root: HTMLElement) {
       chime(pad)
       timer = window.setTimeout(() => {
         light(-1)
-        timer = window.setTimeout(flash, beat * 0.35)
-      }, beat * 0.65)
+        timer = window.setTimeout(flash, tempo * 0.35)
+      }, tempo * 0.65)
     }
     timer = window.setTimeout(flash, 650)
+  }
+
+  function flashNews(text: string) {
+    const note = document.createElement('div')
+    note.className = 'echo-news'
+    note.textContent = text
+    shell.get('.chimes').append(note)
+    window.setTimeout(() => note.remove(), 1100)
   }
 
   function choose(pad: number) {
@@ -122,7 +141,11 @@ export function mountEcho(root: HTMLElement) {
     chime(pad)
     if (result.event === 'round') {
       watching = true
+      const before = run
       run = extend(run)
+      const news = padsAt(run.round) > padsAt(before.round) ? 'A new chime joins!'
+        : isReverse(run.round) ? 'Reverse round!' : run.lives > before.lives ? '+1 life' : isReverse(before.round) ? 'Double points!' : ''
+      if (news) flashNews(news)
       persist()
       shell.say(`Round ${run.round - 1} cleared.`)
       timer = window.setTimeout(() => {
@@ -137,6 +160,12 @@ export function mountEcho(root: HTMLElement) {
   for (const [pad, button] of pads.entries()) {
     button.onpointerdown = event => { if (event.isPrimary) choose(pad) }
     button.onclick = event => { if (event.detail === 0) choose(pad) }
+  }
+  shell.get('.replay').onclick = () => {
+    if (watching || !run.replay || !shell.playing()) return
+    run = { ...run, replay: false, step: 0 }
+    persist()
+    playSequence()
   }
   shell.onDestroy(stop)
   hud()

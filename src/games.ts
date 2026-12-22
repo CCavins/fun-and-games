@@ -67,9 +67,10 @@ export function library() {
       note: merge.tile ? `Best fruit ${fruitName(merge.tile)}` : '',
       reset: () => saveMerge(null),
       rules: [
-        'Swipe on the board, or use the arrow keys, to slide every fruit. Undo last slide takes back the previous move. A new cherry or strawberry appears after each successful slide.',
+        'Swipe on the board, or use the arrow keys, to slide every fruit. A new cherry or strawberry appears after each slide.',
         'Two matching fruit merge into the next fruit and add that value to your score. Cherries become strawberries, then blueberries, all the way to a starfruit.',
-        'The board saves as you play. The run ends when the board is full and no two neighbors match. Your best score and best fruit stay.',
+        'Fill the order above the board to earn a power. Remove takes away one fruit, and Swap trades two. Undo takes back your last move.',
+        'The run ends when the board is full, no neighbors match and you have no powers left.',
       ],
     },
     {
@@ -108,9 +109,10 @@ export function library() {
       note: match.round ? `Best round ${match.round}` : '',
       reset: clearMatch,
       rules: [
-        'Tap two lanterns to flip them. A matching pair stays lit and scores points. A miss turns both lanterns back over.',
-        'Each round has a move limit. Clear the board to reach a larger round with more pairs.',
-        'The board saves between visits. The run ends when the moves run out. Your best score and best round stay.',
+        'Every lantern lights up for a moment at the start of a round. Then tap two to flip them. A matching pair stays lit and scores points.',
+        'Matches in a row earn more. Each round has a move limit that gets tighter, and spare moves are worth bonus points.',
+        'Match a peek pair (◉) to see the whole board again. Match a wild pair (★) to light another pair for free. Miss with a swap lantern (⇄) and it trades places with another.',
+        'The run ends when the moves run out.',
       ],
     },
     {
@@ -130,13 +132,15 @@ export function library() {
     {
       id: 'pop' as const, daily: true, mount: async (app: HTMLElement) => (await import('./pop/play.ts')).mountPop(app),
       name: 'Pond Pop', category: 'Puzzle',
-      description: 'Pop matching lily pads before the pond locks.',
-      best: pop.best, saved: Boolean(pop.saved), note: '',
+      description: 'Pop matching lily pads and hit each level’s target.',
+      best: pop.best, saved: Boolean(pop.saved),
+      note: [pop.level && `Best level ${pop.level}`, pop.classic && `Classic best ${pop.classic.toLocaleString()}`].filter(Boolean).join(' · '),
       reset: clearPop,
       rules: [
-        'Tap a lily pad that touches at least two other pads of the same color. The whole group pops and new pads drop in.',
-        'Bigger groups score more. A group of three is the smallest pop.',
-        'The pond saves as you play. The run ends when no group of three remains. Your best score stays.',
+        'Tap a lily pad that touches at least two others of the same color. The whole group pops and new pads drop in.',
+        'Reach the target before you run out of pops. Bigger groups score far more, and any pops left over earn 40 points each.',
+        'Pop six or more to make a row pad, or nine or more to make a color pad. Pop a special pad with its group to clear its row or its color.',
+        'Stones appear from level 3 and break when you pop beside them. A fifth color joins at level 4.',
       ],
     },
     {
@@ -147,9 +151,10 @@ export function library() {
       note: echo.round ? `Best round ${echo.round}` : '',
       reset: clearEcho,
       rules: [
-        'Watch the chimes light up, then tap them in the same order. You can also use keys 1 through 4.',
-        'Each round adds one more chime to the pattern and scores more points.',
-        'A wrong chime costs a life and replays the pattern. The run ends after three misses. Progress saves on this device.',
+        'Watch the chimes light up, then tap them in the same order. You can also use the number keys.',
+        'Each round adds one chime to the pattern, plays it faster and scores more. A fifth chime joins at round 5 and a sixth at round 8.',
+        'Every fourth round is a reverse round. Play the pattern backward for double points.',
+        'You can hear one pattern again per run. A wrong chime costs a life, and every five rounds you win one back.',
       ],
     },
     {
@@ -168,13 +173,14 @@ export function library() {
     {
       id: 'slide' as const, daily: true, mount: async (app: HTMLElement) => (await import('./slide/play.ts')).mountSlide(app),
       name: 'Tile Slide', category: 'Puzzle',
-      description: 'Slide numbered tiles back into order.',
-      best: slide.best, saved: Boolean(slide.saved), note: '',
+      description: 'Slide the pieces and rebuild five pictures.',
+      best: slide.best, saved: Boolean(slide.saved),
+      note: slide.classic ? `Classic best ${slide.classic.toLocaleString()}` : '',
       reset: clearSlide,
       rules: [
-        'Tap a tile next to the empty space to slide it into the gap.',
-        'Put the numbers in order to solve the board. Fewer moves earn a bigger bonus.',
-        'The first boards are 3 by 3. After two solves, a 4 by 4 board appears. Progress saves on this device.',
+        'Tap any tile in line with the gap to slide it, and every tile between, toward the gap. That counts as one move.',
+        'Rebuild the small picture above the board. The numbers show where each piece goes.',
+        'Fewer moves earn up to three stars and more points. A run is five boards: two small, then three large.',
       ],
     },
     {

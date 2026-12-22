@@ -14,7 +14,14 @@ export interface Board {
   over: boolean
   crowned: boolean
   nextId: number
+  /** Which fruit order is being filled, and how much of it is done. */
+  order: number
+  made: number
+  remove: number
+  swap: number
 }
+
+export type Power = 'remove' | 'swap'
 
 export interface Shift {
   id: number
@@ -30,6 +37,11 @@ export function fruitName(value: number): string {
   return FRUITS[tier] ?? `Golden ${FRUITS[FRUITS.length - 1]}`
 }
 
+/** Orders climb from blueberries, ask for two of a fruit every other time, and pay out in turn. */
+export function orderAt(index: number): { value: number; count: number; reward: Power } {
+  return { value: 8 << Math.min(6, Math.floor(index / 2)), count: index % 2 ? 2 : 1, reward: index % 2 ? 'swap' : 'remove' }
+}
+
 export function highest(board: Board): number {
   return board.cells.reduce((best, tile) => Math.max(best, tile?.value ?? 0), 0)
 }
@@ -42,6 +54,7 @@ export function startBoard(random: () => number = roll): Board {
     over: false,
     crowned: false,
     nextId: 1,
+    order: 0, made: 0, remove: 0, swap: 0,
   }
   return spawn(spawn(empty, random), random)
 }
@@ -118,17 +131,42 @@ export function slide(board: Board, dir: Dir): { board: Board; moved: boolean; g
 }
 
 export function applyMove(board: Board, dir: Dir, random: () => number = roll) {
-  if (board.over) return { board, moved: false, gained: 0, shifts: [] as Shift[], pops: [] as number[] }
-  const result = slide(board, dir)
-  if (!result.moved) return result
+  const result = { ...slide(board, dir), earned: null as Power | null }
+  if (board.over || !result.moved) return { ...result, board, moved: false }
   const next = spawn(result.board, random)
-  const crowned = next.crowned || highest(next) >= 2048
-  return { ...result, board: { ...next, crowned, over: !canMove(next) } }
+  next.crowned ||= highest(next) >= 2048
+  const order = orderAt(next.order)
+  next.made += result.pops.filter(at => next.cells[at]?.value === order.value).length
+  const earned = next.made >= order.count ? order.reward : null
+  if (earned) {
+    next[earned]++
+    next.order++
+    next.made = 0
+  }
+  next.over = stuck(next)
+  return { ...result, board: next, earned }
+}
+
+/** A full board isn't lost while there's still a power to spend. */
+export const stuck = (board: Board) => !canMove(board) && !board.remove && !board.swap
+
+export function removeFruit(board: Board, at: number): Board {
+  if (board.over || !board.remove || !board.cells[at] || board.cells.filter(Boolean).length < 2) return board
+  return { ...board, cells: board.cells.map((tile, i) => i === at ? null : tile), remove: board.remove - 1 }
+}
+
+export function swapFruit(board: Board, a: number, b: number): Board {
+  if (board.over || !board.swap || a === b || !board.cells[a] || !board.cells[b] || board.cells[a]!.value === board.cells[b]!.value) return board
+  const cells = board.cells.slice()
+  cells[a] = board.cells[b]
+  cells[b] = board.cells[a]
+  const next = { ...board, cells, swap: board.swap - 1 }
+  return { ...next, over: stuck(next) }
 }
 
 export function fromValues(values: number[], score = 0, moves = 1): Board {
   let nextId = 1
   const cells = values.map(value => value ? { id: nextId++, value } : null)
-  const board: Board = { cells, score, moves, over: false, crowned: false, nextId }
+  const board: Board = { cells, score, moves, over: false, crowned: false, nextId, order: 0, made: 0, remove: 0, swap: 0 }
   return { ...board, over: !canMove(board) }
 }

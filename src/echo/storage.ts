@@ -19,7 +19,7 @@ export function loadEcho(): { best: number; round: number; saved: Run | null } {
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     const round = Number.isSafeInteger(data.round) && (data.round ?? 0) > 0 ? data.round! : 0
     if (!valid(data.saved)) return { best, round, saved: null }
-    return { best, round, saved: { ...data.saved, step: 0 } }
+    return { best, round, saved: { ...data.saved, step: 0, replay: data.saved.replay !== false } }
   } catch {
     return { best: 0, round: 0, saved: null }
   }
