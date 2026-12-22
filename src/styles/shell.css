@@ -24,9 +24,9 @@ dialog.game-menu .goal {
 }
 .rewards { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 7px; }
 .rewards[hidden], .rewards:empty { display: none; }
-.rewards li { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 13px; background: #ffd23f; color: #3a2800; font-weight: 750; font-size: 15px; line-height: 1.2; text-align: left; }
+.rewards li { display: flex; width: auto; height: auto; border: 0; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 13px; background: #ffd23f; color: #3a2800; font-weight: 750; font-size: 15px; line-height: 1.2; text-align: left; }
 .rewards .goal { background: #1d9a5b; color: #fff; }
-.rewards .medal { width: 20px; height: 20px; }
+.rewards i.medal { width: 20px; height: 20px; }
 .rewards .glyph { width: 18px; height: 18px; stroke-width: 3; }
 .daily-mark { display: block; font-size: 12px; letter-spacing: 0; text-align: center; opacity: .8; font-weight: 700; line-height: 1.2; }
 @media (prefers-reduced-motion: no-preference) {

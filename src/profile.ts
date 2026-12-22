@@ -162,7 +162,7 @@ export function record(
 }
 
 export const GAME_NAMES: Record<GameId, string> = {
-  rampart: 'Rampart Rush', swarm: 'Firefly Swarm', hop: 'Cloud Hop', merge: 'Berry Merge', bounce: 'Brick Bounce', stack: 'Moon Stack', match: 'Lantern Match',
+  rampart: 'Rampart Rush', swarm: 'Firefly Swarm', comet: 'Comet Golf', hop: 'Cloud Hop', merge: 'Berry Merge', bounce: 'Brick Bounce', stack: 'Moon Stack', match: 'Lantern Match',
   snake: 'Garden Snake', pop: 'Pond Pop', echo: 'Echo Chime', catch: 'Star Catch', slide: 'Tile Slide',
   dash: 'Lane Dash', siege: 'Siege Run',
 }

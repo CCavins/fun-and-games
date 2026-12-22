@@ -14,6 +14,7 @@ import { clearCatch, loadCatch } from './catch/storage.ts'
 import { clearSlide, loadSlide } from './slide/storage.ts'
 import { clearRampart, loadRampart } from './rampart/storage.ts'
 import { clearSwarm, loadSwarm } from './swarm/storage.ts'
+import { clearComet, loadComet } from './comet/storage.ts'
 import { clearDash, loadDash } from './dash/storage.ts'
 
 export function library() {
@@ -31,6 +32,7 @@ export function library() {
   const siege = loadBest()
   const rampart = loadRampart()
   const swarm = loadSwarm()
+  const comet = loadComet()
   return [
     {
       id: 'rampart' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./rampart/play.ts')).mountRampart(app),
@@ -61,6 +63,21 @@ export function library() {
         'You can carry four powers. Raise one to level 5 while holding its matching charm, and its final form appears the next time you level up.',
         'The swarm thickens as time passes. Wasps are fast, beetles are tough and grubs spit from a distance. Pink shots hurt, so step around them.',
         'A boss arrives every three minutes. It drops a heart and a pile of light. The run ends when your health runs out.',
+      ],
+    },
+    {
+      id: 'comet' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./comet/play.ts')).mountComet(app),
+      name: 'Comet Golf', category: 'Puzzle',
+      description: 'Sling a comet around planets and into the cup.',
+      best: comet.best, saved: Boolean(comet.saved),
+      note: comet.card ? `Fewest strokes ${comet.card}` : '',
+      reset: clearComet,
+      rules: [
+        'Pull back anywhere on the hole and let go to launch. The dotted line shows how the shot starts. Planets bend the rest.',
+        'Landing on a planet stops the comet there, ready for your next shot. Planets on a dotted track move only while the comet flies, so take your time.',
+        'Green pads bounce you away with extra speed. A black hole or a trip into deep space puts you back where you were and still costs a stroke.',
+        'Beat par for more points. Each star you pass through is worth 100, and a hole in one is worth 1,000. You move on after four strokes over par.',
+        'Every run is a new nine-hole course. On a keyboard, aim with left and right, set the power with up and down, then press Space.',
       ],
     },
     {
