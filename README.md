@@ -7,7 +7,7 @@ A portrait-first arcade with sixteen games. Pick one, use the info button for in
 - **Rampart Rush** (`#/play/rampart`): a side-scrolling castle defense. Lead a hero, send troops, hold outposts and choose upgrades between waves.
 - **Firefly Swarm** (`#/play/swarm`): walk while your powers fire on their own. Collect light, combine powers and outlast the bugs.
 - **Comet Golf** (`#/play/comet`): sling a comet around planets and into the cup. Every run is a new nine-hole course.
-- **Word Vine** (`#/play/words`): trace touching letters into words before the thorns bite.
+- **Word Vine** (`#/play/words`): trace touching letters into words. Fill the vine before you run out of words, and use thorns before they bite.
 
 **Arcade and strategy**
 
@@ -15,17 +15,17 @@ A portrait-first arcade with sixteen games. Pick one, use the info button for in
 - **Lane Dash** (`#/play/dash`): switch lanes, jump logs and collect coins.
 - **Brick Bounce** (`#/play/bounce`): break walls of bricks, catch pickups and bring down boss walls.
 - **Garden Snake** (`#/play/snake`): eat berries in a chain through a series of gardens.
-- **Star Catch** (`#/play/catch`): catch falling stars and dodge meteors.
+- **Star Catch** (`#/play/catch`): catch falling stars and dodge meteors. Only meteors cost lives.
 
 **Puzzle, casual and memory**
 
-- **Cloud Hop** (`#/play/hop`): hop when the cloud lines up. Perfect landings build a streak.
+- **Cloud Hop** (`#/play/hop`): hop when the cloud lines up and climb through six skies, from the meadow to deep space.
 - **Moon Stack** (`#/play/stack`): drop moon blocks. Centered drops grow the block back.
 - **Berry Merge** (`#/play/merge`): slide matching fruit together and fill orders for powers.
 - **Pond Pop** (`#/play/pop`): pop groups of lily pads to hit each level's target.
 - **Tile Slide** (`#/play/slide`): rebuild five pictures in as few moves as you can.
 - **Lantern Match** (`#/play/match`): find every pair before the moves run out.
-- **Echo Chime** (`#/play/echo`): repeat a growing pattern of chimes, sometimes backward.
+- **Echo Chime** (`#/play/echo`): echo tunes back to a band of six animal singers, with duets, swaps, backward songs and lights out.
 
 The arcade and menus follow the device theme, or choose system, light or dark with the theme button. Games respect the reduced motion setting. Rampart Rush and Firefly Swarm have music, with its own switch in the pause menu.
 

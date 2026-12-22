@@ -17,6 +17,8 @@ export interface Run {
   /** Letters cleared toward the next level. */
   climbed: number
   words: number
+  /** Words left to fill the vine. Running out costs a life. */
+  left: number
   longest: string
   lives: number
   shuffles: number
@@ -28,8 +30,9 @@ export interface Run {
 export type Event =
   | { type: 'clear'; cells: number[]; extra: number[] }
   | { type: 'bite'; cell: number }
-  | { type: 'level'; level: number }
-  | { type: 'heart' | 'shuffled' | 'over' }
+  | { type: 'level'; level: number; spare: number }
+  | { type: 'thorn'; cell: number }
+  | { type: 'heart' | 'empty' | 'shuffled' | 'over' }
 
 /** How often each letter turns up, out of 100 or so. Rare letters are a little kinder than in English. */
 const BAG = 'eeeeeeeeeeeaaaaaaaaiiiiiiiooooooouuurrrrrrsssssssnnnnnnttttttlllllddddcccgggpppmmmhhhbbyyffkkwvzxjq'
@@ -126,10 +129,15 @@ function deal(run: Run, list: readonly string[], random: () => number): void {
 }
 
 export function startRun(list: readonly string[], random: () => number = roll): Run {
-  const run: Run = { tiles: [], nextId: 1, score: 0, level: 1, climbed: 0, words: 0, longest: '', lives: LIVES, shuffles: 3, streak: 0, over: false }
+  const run: Run = { tiles: [], nextId: 1, score: 0, level: 1, climbed: 0, words: 0, left: WORDS, longest: '', lives: LIVES, shuffles: 3, streak: 0, over: false }
   deal(run, list, random)
   return run
 }
+
+/** Words allowed per level. The vine gets longer each time but this doesn't, so short words stop being enough. */
+export const WORDS = 10
+/** Points for each word left over when a level is filled. */
+export const SPARE = 40
 
 export function lettersNeeded(level: number): number {
   return 20 + level * 7
@@ -177,6 +185,7 @@ export function play(run: Run, path: readonly number[], list: readonly string[],
   const gained = worth(run, path) + extra.length * 10
   run.score += gained
   run.words++
+  run.left--
   run.streak = word.length >= 5 ? run.streak + 1 : 0
   if (word.length > run.longest.length) run.longest = word
   events.push({ type: 'clear', cells: [...path], extra })
@@ -194,6 +203,14 @@ export function play(run: Run, path: readonly number[], list: readonly string[],
     gone.add(cell)
   })
   fall(run, gone, random)
+  run.climbed += path.length + extra.length
+  const filled = run.climbed >= lettersNeeded(run.level)
+  if (!filled && run.left <= 0) {
+    // Out of words: lose a life, keep the vine and try again.
+    run.lives--
+    run.left = WORDS
+    events.push({ type: 'empty' })
+  }
   if (run.lives <= 0) {
     run.lives = 0
     run.over = true
@@ -201,16 +218,19 @@ export function play(run: Run, path: readonly number[], list: readonly string[],
     return { events, gained, word }
   }
 
-  run.climbed += path.length + extra.length
-  if (run.climbed >= lettersNeeded(run.level)) {
-    run.climbed -= lettersNeeded(run.level)
+  if (filled) {
+    const spare = run.left * SPARE
+    run.score += spare
+    run.climbed = 0
     run.level++
+    run.left = WORDS
     run.shuffles = Math.min(5, run.shuffles + 1)
-    events.push({ type: 'level', level: run.level })
+    events.push({ type: 'level', level: run.level, spare })
   }
   let odds = thornChance(run.level)
   while (odds > 0) {
-    if (random() < odds) growThorn(run, random)
+    const cell = random() < odds ? growThorn(run, random) : -1
+    if (cell >= 0) events.push({ type: 'thorn', cell })
     odds--
   }
   if (findWords(run, list, 3).size < 3) {
@@ -220,12 +240,13 @@ export function play(run: Run, path: readonly number[], list: readonly string[],
   return { events, gained, word }
 }
 
-function growThorn(run: Run, random: () => number): void {
+function growThorn(run: Run, random: () => number): number {
   const plain = run.tiles.filter(tile => tile.kind === 'plain' && !(RARE[tile.letter] >= 15))
   const tile = plain[Math.floor(random() * plain.length)]
-  if (!tile) return
+  if (!tile) return -1
   tile.kind = 'thorn'
   tile.timer = thornTimer(run.level)
+  return run.tiles.indexOf(tile)
 }
 
 /** Drop tiles into the gaps and grow new ones at the top. */

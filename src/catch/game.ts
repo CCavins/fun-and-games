@@ -9,7 +9,7 @@ export interface Drop {
   x: number
   y: number
   vy: number
-  /** Shower stars can be missed without losing a life. */
+  /** Shower stars can be missed without losing points or the streak. */
   free?: boolean
 }
 
@@ -33,7 +33,7 @@ export interface Run {
 
 export type Event =
   | { type: 'catch'; kind: DropKind; x: number; y: number; gained: number }
-  | { type: 'miss' | 'burn'; x: number } | { type: 'shower' }
+  | { type: 'miss'; x: number; lost: number } | { type: 'burn'; x: number } | { type: 'shower' }
 
 export function startRun(): Run {
   return {
@@ -47,6 +47,8 @@ export const RIM = H - 124
 export const reach = (run: Run) => run.wide > 0 ? 66 : 42
 export const multiplier = (combo: number) => combo >= 45 ? 4 : combo >= 25 ? 3 : combo >= 10 ? 2 : 1
 /** Falling speed keeps climbing, so a run can't settle. */
+/** A missed star costs a few points, never a life. */
+export const MISS_COST = 5
 export const pace = (time: number) => 1 + time / 105
 
 export function moveBasket(run: Run, x: number): Run {
@@ -67,8 +69,12 @@ function pattern(run: Run, random: () => number): Run['queue'] {
     return [{ x, wait: 0, kind: 'gold' }, { x: x + side * 78, wait: 0.05, kind: 'meteor' }]
   }
   const queue: Run['queue'] = [{ x, wait: 0, kind: random() < 0.15 ? 'gold' : 'star' }]
-  if (run.caught >= 6 && random() < Math.min(0.5, 0.16 + run.time / 300)) {
-    queue.push({ x: 28 + random() * (W - 56), wait: 0.28, kind: 'meteor' })
+  // Meteors are the only danger, so they come thicker and aim closer as time goes on.
+  const meteors = run.time < 6 ? 0 : Math.min(3.4, 0.15 + run.time / 140)
+  for (let i = 0; i < Math.floor(meteors + random()); i++) {
+    const aimed = random() < Math.min(0.6, run.time / 200)
+    const spot = aimed ? run.basket + (random() - 0.5) * 110 : 28 + random() * (W - 56)
+    queue.push({ x: Math.min(W - 28, Math.max(28, spot)), wait: 0.2 + random() * 0.15, kind: 'meteor' })
   }
   const prize = random()
   if (run.caught >= 5 && prize < 0.09) {
@@ -136,9 +142,10 @@ export function step(run: Run, dt: number, random: () => number = roll): { run: 
     }
     if (drop.y > H + 10) {
       if ((drop.kind === 'star' || drop.kind === 'gold') && !drop.free) {
-        next.lives--
+        const lost = Math.min(MISS_COST, next.score)
+        next.score -= lost
         next.combo = 0
-        events.push({ type: 'miss', x: drop.x })
+        events.push({ type: 'miss', x: drop.x, lost })
       }
       continue
     }
