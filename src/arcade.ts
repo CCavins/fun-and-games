@@ -4,18 +4,24 @@ import { clearRun, hasSavedRun, loadBest, loadMuted, saveMuted } from './storage
 import { setMuted, sfx } from './game/audio.ts'
 import { loadClimb, saveClimb } from './hop/storage.ts'
 import { startClimb } from './hop/game.ts'
+import { loadMerge, saveMerge } from './merge/storage.ts'
+import { fruitName } from './merge/game.ts'
+import { fruitArt } from './merge/fruits.ts'
+import { clearBounce, loadBounce } from './bounce/storage.ts'
 import { icon } from './icons.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
 import logo from './favicon.svg?no-inline'
 
 function library() {
   const hop = loadClimb()
+  const merge = loadMerge()
+  const bounce = loadBounce()
   const siege = loadBest()
   return [
     {
-      id: 'hop', name: 'Cloud Hop', category: 'Casual', symbol: 'cloud',
+      id: 'hop', name: 'Cloud Hop', category: 'Casual', symbol: 'cloud' as const,
       description: 'Hop between clouds and collect stars.',
-      best: hop.best, saved: Boolean(hop.saved),
+      best: hop.best, saved: Boolean(hop.saved), note: '',
       reset: () => saveClimb(startClimb()),
       rules: [
         'Tap anywhere on the sky or press Space when the moving cloud is above the bunny. The cloud glows green when you can land.',
@@ -24,9 +30,33 @@ function library() {
       ],
     },
     {
-      id: 'siege', name: 'Siege Run', category: 'Strategy', symbol: 'shield',
+      id: 'merge', name: 'Berry Merge', category: 'Puzzle', symbol: 'berry' as const,
+      description: 'Slide fruit together and grow a bigger harvest.',
+      best: merge.best, saved: Boolean(merge.saved),
+      note: merge.tile ? `Best fruit ${fruitName(merge.tile)}` : '',
+      reset: () => saveMerge(null),
+      rules: [
+        'Swipe on the board, or use the arrow keys, to slide every fruit. A new cherry or strawberry appears after each successful slide.',
+        'Two matching fruit merge into the next fruit and add that value to your score. Cherries become strawberries, then blueberries, all the way to a starfruit.',
+        'The board saves as you play. The run ends when the board is full and no two neighbors match. Your best score and best fruit stay.',
+      ],
+    },
+    {
+      id: 'bounce', name: 'Brick Bounce', category: 'Arcade', symbol: 'brick' as const,
+      description: 'Bounce the ball and clear every brick.',
+      best: bounce.best, saved: Boolean(bounce.saved),
+      note: bounce.level ? `Best level ${bounce.level}` : '',
+      reset: clearBounce,
+      rules: [
+        'Drag across the field, or hold the arrow keys, to move the paddle. A short tap launches the ball, and so do Space and Enter.',
+        'Each brick is worth points, and tougher bricks take two hits. Clear the wall to earn a level bonus. Later levels add rows and speed up the ball.',
+        'You start with three lives. Missing the paddle costs one life. The run saves between visits, and your best score stays after you start over.',
+      ],
+    },
+    {
+      id: 'siege', name: 'Siege Run', category: 'Strategy', symbol: 'shield' as const,
       description: 'Defend your keep against endless waves.',
-      best: siege.score, saved: hasSavedRun(), reset: clearRun,
+      best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
       rules: [
         'Tap a + pad and pick a tower. The first wave waits for you to build. Call waves early to earn extra gold.',
         'Tap a tower to upgrade or switch its aim. First targets the enemy nearest the keep. Strong targets the most remaining health in range.',
@@ -42,9 +72,13 @@ function library() {
 type Game = ReturnType<typeof library>[number]
 
 function cover(game: Game): string {
+  const decor = game.id === 'hop' ? '<i class="fluff"></i><i class="fluff"></i><i class="star"></i><i class="star"></i><i class="star"></i>'
+    : game.id === 'merge' ? `<i class="fruit one">${fruitArt(4)}</i><i class="fruit two">${fruitArt(8)}</i><i class="fruit three">${fruitArt(32)}</i><i class="fruit four">${fruitArt(128)}</i>`
+    : game.id === 'bounce' ? '<i class="brick"></i><i class="brick"></i><i class="brick"></i><i class="brick"></i><i class="paddle"></i>'
+    : ''
   return `<div class="cover ${game.id}-art" aria-hidden="true">
     <div class="scene">
-      ${game.id === 'hop' ? '<i class="fluff"></i><i class="fluff"></i><i class="star"></i><i class="star"></i><i class="star"></i>' : ''}
+      ${decor}
       <i class="character"></i>
     </div>
     <span class="genre">${icon(game.symbol)}${game.category}</span>
@@ -100,7 +134,7 @@ function picker(games: ReturnType<typeof library>, scores: boolean): string {
       <article>
         ${cover(item)}
         <div><h2>${item.name}</h2><span class="high-score">${icon('trophy')} Best score <b>${item.best.toLocaleString()}</b></span>
-        ${item.id === 'siege' ? `<span>Best wave <b>${loadBest().wave}</b></span>` : ''}</div>
+        ${item.note ? `<span>${item.note}</span>` : ''}</div>
         ${launch(item)}
       </article>`).join('')}</section>` :
       `<section class="game-grid" aria-label="Games">${games.map(card).join('')}</section>`}

@@ -11,6 +11,8 @@ const paths = {
   shuffle: '<path d="M3 6h2q3 0 7 6t7 6h2m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-6q2-3 4-3h2m-3-3 3 3-3 3"/>',
   cloud: '<path d="M6 19a5 5 0 1 1 0-10 6 6 0 1 1 12 2 4 4 0 1 1 0 8Z"/>',
   shield: '<path d="M12 2 3.5 5v6c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5zM12 7v9"/>',
+  berry: '<circle cx="9" cy="14" r="5"/><circle cx="16" cy="13" r="5"/><path d="M12 8c1-3 4-4 6-3"/>',
+  brick: '<rect x="3" y="5" width="8" height="6" rx="1.5"/><rect x="13" y="5" width="8" height="6" rx="1.5"/><rect x="8" y="13" width="8" height="6" rx="1.5"/>',
 }
 
 export function icon(name: keyof typeof paths): string {
