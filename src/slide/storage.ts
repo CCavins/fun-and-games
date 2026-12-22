@@ -1,4 +1,5 @@
 import { solvable, solved, type Run } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.slide'
 
@@ -15,7 +16,7 @@ function valid(run: Run | null | undefined): run is Run {
 
 export function loadSlide(): { best: number; saved: Run | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; saved?: Run | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     return { best, saved: valid(data.saved) ? data.saved : null }
   } catch {
@@ -27,7 +28,7 @@ export function saveSlide(run: Run | null): { best: number } {
   const prev = loadSlide()
   const best = Math.max(prev.best, run?.score ?? 0)
   const fresh = !run || (run.moves === 0 && run.score === 0 && run.solvedCount === 0)
-  localStorage.setItem(KEY, JSON.stringify({ best, saved: fresh || !valid(run) ? null : run }))
+  writeSlot(KEY, JSON.stringify({ best, saved: fresh || !valid(run) ? null : run }))
   return { best }
 }
 

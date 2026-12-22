@@ -1,6 +1,8 @@
 import { icon } from './icons.ts'
 import { isMuted, setMuted, sfx } from './game/audio.ts'
 import { loadMuted, saveMuted } from './storage.ts'
+import { nextGoal, rewardList, settle } from './results.ts'
+import { isDaily, reseed } from './slot.ts'
 import './styles/shell.css'
 
 export interface ShellOptions {
@@ -49,6 +51,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   let last = 0
   let counting = 0
   let destroyed = false
+  let settled = false
   let step: ((dt: number, now: number) => void) | null = null
   let draw: (() => void) | null = null
   setMuted(loadMuted())
@@ -57,7 +60,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
     <main class="${id} game-shell" aria-label="${name}">
       <header>
         <a class="round" href="#/" aria-label="Save and return to games">${icon('back')}</a>
-        <strong>${name}</strong>
+        <strong>${name}${isDaily() ? '<small class="daily-mark">Daily challenge</small>' : ''}</strong>
         <button class="round" data-pause aria-label="Pause">${icon('pause')}</button>
       </header>
       ${options.body}
@@ -66,6 +69,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
       <dialog class="${id}-menu game-menu" aria-labelledby="${id}-title">
         <h2 id="${id}-title"></h2>
         <p data-summary></p>
+        <ul class="rewards" data-rewards hidden></ul>
         <p class="goal" data-goal hidden></p>
         <button class="launch-btn" data-resume>Resume</button>
         <button class="launch-btn" data-again>Start over</button>
@@ -147,14 +151,18 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
     const record = over && options.score() > options.previousBest()
     get(`#${id}-title`).textContent = !over ? 'Paused' : record ? 'New high score!' : options.overTitle?.() ?? 'Nice try!'
     get('[data-summary]').textContent = options.summary()
-    const goal = options.goal?.() ?? ''
+    const rewards = over && settled ? [] : settle(id, options.score(), options.previousBest(), over)
+    settled = over
+    get('[data-rewards]').innerHTML = rewardList(rewards)
+    get('[data-rewards]').hidden = !rewards.length
+    const goal = options.goal?.() || (over ? nextGoal(id, options.score(), options.previousBest()) : '')
     get('[data-goal]').textContent = goal
     get('[data-goal]').hidden = !goal
     get('[data-resume]').hidden = over
     get('[data-again]').textContent = over ? 'Play again' : 'Start over'
     get('[data-again]').classList.toggle('secondary', !over)
     soundLabel()
-    if (record) sfx('fanfare')
+    if (record || rewards.length) sfx('fanfare')
     menu.showModal()
   }
 
@@ -167,6 +175,8 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   get('[data-pause]').onclick = showMenu
   get('[data-resume]').onclick = resume
   get('[data-again]').onclick = () => {
+    settled = false
+    reseed()
     options.restart()
     menu.close()
     begin()
@@ -228,6 +238,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
     destroy() {
       if (destroyed) return
       options.save()
+      if (!settled) settle(id, options.score(), options.previousBest(), options.isOver())
       destroyed = true
       stopCount()
       cancelAnimationFrame(frame)

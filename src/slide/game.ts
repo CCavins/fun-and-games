@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export interface Run {
   size: number
   tiles: number[]
@@ -28,7 +30,7 @@ export function solvable(tiles: number[], size: number): boolean {
   return blankFromBottom % 2 === 0 ? odd : !odd
 }
 
-export function shuffle(size: number, random: () => number = Math.random): number[] {
+export function shuffle(size: number, random: () => number = roll): number[] {
   const tiles = Array.from({ length: size * size }, (_, index) => (index + 1) % (size * size))
   do {
     for (let i = tiles.length - 1; i > 0; i--) {
@@ -41,11 +43,11 @@ export function shuffle(size: number, random: () => number = Math.random): numbe
   return tiles
 }
 
-export function startRun(random: () => number = Math.random): Run {
+export function startRun(random: () => number = roll): Run {
   return { size: 3, tiles: shuffle(3, random), moves: 0, score: 0, solvedCount: 0, over: false }
 }
 
-export function slide(run: Run, index: number, random: () => number = Math.random): { run: Run; moved: boolean; solvedNow: boolean } {
+export function slide(run: Run, index: number, random: () => number = roll): { run: Run; moved: boolean; solvedNow: boolean } {
   if (run.over) return { run, moved: false, solvedNow: false }
   const empty = run.tiles.indexOf(0)
   const size = run.size

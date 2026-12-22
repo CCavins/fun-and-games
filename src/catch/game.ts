@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export const W = 360
 export const H = 520
 
@@ -26,7 +28,7 @@ export function moveBasket(run: Run, x: number): Run {
   return { ...run, basket: Math.min(W - 36, Math.max(36, x)) }
 }
 
-export function step(run: Run, dt: number, random: () => number = Math.random): { run: Run; event: 'none' | 'catch' | 'miss' } {
+export function step(run: Run, dt: number, random: () => number = roll): { run: Run; event: 'none' | 'catch' | 'miss' } {
   if (run.over) return { run, event: 'none' }
   let event: 'none' | 'catch' | 'miss' = 'none'
   const speed = 1 + Math.min(1.4, run.caught / 18)

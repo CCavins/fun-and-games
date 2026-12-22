@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export type Dir = 'left' | 'right' | 'up' | 'down'
 
 export interface Tile {
@@ -32,7 +34,7 @@ export function highest(board: Board): number {
   return board.cells.reduce((best, tile) => Math.max(best, tile?.value ?? 0), 0)
 }
 
-export function startBoard(random: () => number = Math.random): Board {
+export function startBoard(random: () => number = roll): Board {
   const empty: Board = {
     cells: Array.from({ length: 16 }, () => null),
     score: 0,
@@ -44,7 +46,7 @@ export function startBoard(random: () => number = Math.random): Board {
   return spawn(spawn(empty, random), random)
 }
 
-export function spawn(board: Board, random: () => number = Math.random): Board {
+export function spawn(board: Board, random: () => number = roll): Board {
   const empty = board.cells.flatMap((tile, index) => tile ? [] : [index])
   if (!empty.length) return board
   const at = empty[Math.min(empty.length - 1, Math.floor(random() * empty.length))]
@@ -115,7 +117,7 @@ export function slide(board: Board, dir: Dir): { board: Board; moved: boolean; g
   }
 }
 
-export function applyMove(board: Board, dir: Dir, random: () => number = Math.random) {
+export function applyMove(board: Board, dir: Dir, random: () => number = roll) {
   if (board.over) return { board, moved: false, gained: 0, shifts: [] as Shift[], pops: [] as number[] }
   const result = slide(board, dir)
   if (!result.moved) return result

@@ -1,4 +1,5 @@
 import { COLS, ROWS, startRun, type Cell, type Dir, type Run } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.snake'
 const DIRS: Dir[] = ['up', 'down', 'left', 'right']
@@ -22,7 +23,7 @@ function valid(run: Run | null | undefined): run is Run {
 
 export function loadSnake(): { best: number; length: number; saved: Run | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; length?: number; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; length?: number; saved?: Run | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     const length = Number.isSafeInteger(data.length) && (data.length ?? 0) > 0 ? data.length! : 0
     if (!valid(data.saved)) return { best, length, saved: null }
@@ -38,7 +39,7 @@ export function saveSnake(run: Run | null): { best: number; length: number } {
   const length = Math.max(prev.length, run?.snake.length ?? 0)
   const fresh = !run || run.over || (run.score === 0 && run.eaten === 0 && !run.live)
   const saved = fresh || !valid({ ...run, over: false }) ? null : { ...run, live: false, over: false }
-  localStorage.setItem(KEY, JSON.stringify({ best, length, saved }))
+  writeSlot(KEY, JSON.stringify({ best, length, saved }))
   return { best, length }
 }
 

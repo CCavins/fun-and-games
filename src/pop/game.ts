@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export const COLS = 7
 export const ROWS = 9
 export const COLORS = 4
@@ -50,7 +52,7 @@ function fill(random: () => number): number[] {
   return Array.from({ length: COLS * ROWS }, () => 1 + Math.floor(random() * COLORS))
 }
 
-export function startRun(random: () => number = Math.random): Run {
+export function startRun(random: () => number = roll): Run {
   let cells = fill(random)
   for (let attempt = 0; attempt < 12 && !hasMove(cells); attempt++) cells = fill(random)
   return { cells, score: 0, pops: 0, over: !hasMove(cells) }
@@ -71,7 +73,7 @@ function collapse(cells: number[], random: () => number): number[] {
   return next
 }
 
-export function pop(run: Run, at: number, random: () => number = Math.random): { run: Run; removed: number; gained: number } {
+export function pop(run: Run, at: number, random: () => number = roll): { run: Run; removed: number; gained: number } {
   if (run.over || at < 0 || at >= run.cells.length) return { run, removed: 0, gained: 0 }
   const found = group(run.cells, at)
   if (found.length < 3) return { run, removed: 0, gained: 0 }

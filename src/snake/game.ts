@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export const COLS = 11
 export const ROWS = 16
 
@@ -48,13 +50,13 @@ function freeCells(snake: Cell[]): Cell[] {
   return cells
 }
 
-export function placeFood(snake: Cell[], random: () => number = Math.random): Cell {
+export function placeFood(snake: Cell[], random: () => number = roll): Cell {
   const cells = freeCells(snake)
   if (!cells.length) return { x: 0, y: 0 }
   return cells[Math.min(cells.length - 1, Math.floor(random() * cells.length))]
 }
 
-export function startRun(random: () => number = Math.random): Run {
+export function startRun(random: () => number = roll): Run {
   const snake = [{ x: 5, y: 8 }, { x: 4, y: 8 }, { x: 3, y: 8 }]
   return {
     snake,
@@ -79,7 +81,7 @@ export function turn(run: Run, dir: Dir): Run {
   return { ...run, nextDir: dir, live: true }
 }
 
-export function step(run: Run, random: () => number = Math.random): { run: Run; event: 'idle' | 'move' | 'eat' | 'crash' } {
+export function step(run: Run, random: () => number = roll): { run: Run; event: 'idle' | 'move' | 'eat' | 'crash' } {
   if (run.over || !run.live) return { run, event: 'idle' }
   const dir = opposite(run.dir, run.nextDir) ? run.dir : run.nextDir
   const head = run.snake[0]

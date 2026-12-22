@@ -1,4 +1,5 @@
 import { cleared, hide, layout, type Card, type Run } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.match'
 
@@ -24,7 +25,7 @@ function valid(run: Run | null | undefined): run is Run {
 
 export function loadMatch(): { best: number; round: number; saved: Run | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; round?: number; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; round?: number; saved?: Run | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     const round = Number.isSafeInteger(data.round) && (data.round ?? 0) > 0 ? data.round! : 0
     if (!valid(data.saved)) return { best, round, saved: null }
@@ -41,7 +42,7 @@ export function saveMatch(run: Run | null): { best: number; round: number } {
   const round = Math.max(prev.round, run?.round ?? 0)
   const keep = run && !run.over && (run.moves > 0 || run.round > 1 || run.open.length > 0 || run.cards.some(card => card.matched))
   const saved = keep && valid({ ...run, over: false }) ? hide(run) : null
-  localStorage.setItem(KEY, JSON.stringify({ best, round, saved }))
+  writeSlot(KEY, JSON.stringify({ best, round, saved }))
   return { best, round }
 }
 

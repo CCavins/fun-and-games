@@ -1,4 +1,5 @@
 import { LANES, type Rock, type Run } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.dash'
 
@@ -17,7 +18,7 @@ function valid(run: Run | null | undefined): run is Run {
 
 export function loadDash(): { best: number; saved: Run | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; saved?: Run | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     return { best, saved: valid(data.saved) ? data.saved : null }
   } catch {
@@ -29,7 +30,7 @@ export function saveDash(run: Run | null): { best: number } {
   const prev = loadDash()
   const best = Math.max(prev.best, run?.score ?? 0)
   const fresh = !run || run.over || (run.score === 0 && run.lives === 3 && run.distance < 8)
-  localStorage.setItem(KEY, JSON.stringify({ best, saved: fresh || !valid(run) ? null : run }))
+  writeSlot(KEY, JSON.stringify({ best, saved: fresh || !valid(run) ? null : run }))
   return { best }
 }
 

@@ -29,8 +29,8 @@ export function library() {
   const siege = loadBest()
   return [
     {
-      id: 'hop', mount: async (app: HTMLElement) => (await import('./hop/play.ts')).mountHop(app),
-      name: 'Cloud Hop', category: 'Casual', symbol: 'cloud' as const,
+      id: 'hop' as const, daily: false, mount: async (app: HTMLElement) => (await import('./hop/play.ts')).mountHop(app),
+      name: 'Cloud Hop', category: 'Casual',
       description: 'Hop between clouds and collect stars.',
       best: hop.best, saved: Boolean(hop.saved), note: '',
       reset: () => saveClimb(startClimb()),
@@ -41,8 +41,8 @@ export function library() {
       ],
     },
     {
-      id: 'merge', mount: async (app: HTMLElement) => (await import('./merge/play.ts')).mountMerge(app),
-      name: 'Berry Merge', category: 'Puzzle', symbol: 'berry' as const,
+      id: 'merge' as const, daily: true, mount: async (app: HTMLElement) => (await import('./merge/play.ts')).mountMerge(app),
+      name: 'Berry Merge', category: 'Puzzle',
       description: 'Slide fruit together and grow a bigger harvest.',
       best: merge.best, saved: Boolean(merge.saved),
       note: merge.tile ? `Best fruit ${fruitName(merge.tile)}` : '',
@@ -54,8 +54,8 @@ export function library() {
       ],
     },
     {
-      id: 'bounce', mount: async (app: HTMLElement) => (await import('./bounce/play.ts')).mountBounce(app),
-      name: 'Brick Bounce', category: 'Arcade', symbol: 'brick' as const,
+      id: 'bounce' as const, daily: false, mount: async (app: HTMLElement) => (await import('./bounce/play.ts')).mountBounce(app),
+      name: 'Brick Bounce', category: 'Arcade',
       description: 'Bounce the ball and clear every brick.',
       best: bounce.best, saved: Boolean(bounce.saved),
       note: bounce.level ? `Best level ${bounce.level}` : '',
@@ -67,8 +67,8 @@ export function library() {
       ],
     },
     {
-      id: 'stack', mount: async (app: HTMLElement) => (await import('./stack/play.ts')).mountStack(app),
-      name: 'Moon Stack', category: 'Casual', symbol: 'moon' as const,
+      id: 'stack' as const, daily: false, mount: async (app: HTMLElement) => (await import('./stack/play.ts')).mountStack(app),
+      name: 'Moon Stack', category: 'Casual',
       description: 'Drop moon blocks and build a tall tower.',
       best: stack.best, saved: Boolean(stack.saved),
       note: stack.height ? `Best height ${stack.height}` : '',
@@ -80,8 +80,8 @@ export function library() {
       ],
     },
     {
-      id: 'match', mount: async (app: HTMLElement) => (await import('./match/play.ts')).mountMatch(app),
-      name: 'Lantern Match', category: 'Memory', symbol: 'lantern' as const,
+      id: 'match' as const, daily: true, mount: async (app: HTMLElement) => (await import('./match/play.ts')).mountMatch(app),
+      name: 'Lantern Match', category: 'Memory',
       description: 'Flip lanterns and find every matching pair.',
       best: match.best, saved: Boolean(match.saved),
       note: match.round ? `Best round ${match.round}` : '',
@@ -93,8 +93,8 @@ export function library() {
       ],
     },
     {
-      id: 'snake', mount: async (app: HTMLElement) => (await import('./snake/play.ts')).mountSnake(app),
-      name: 'Garden Snake', category: 'Arcade', symbol: 'snake' as const,
+      id: 'snake' as const, daily: true, mount: async (app: HTMLElement) => (await import('./snake/play.ts')).mountSnake(app),
+      name: 'Garden Snake', category: 'Arcade',
       description: 'Steer through the garden and eat every berry.',
       best: snake.best, saved: Boolean(snake.saved),
       note: snake.length ? `Best length ${snake.length}` : '',
@@ -106,8 +106,8 @@ export function library() {
       ],
     },
     {
-      id: 'pop', mount: async (app: HTMLElement) => (await import('./pop/play.ts')).mountPop(app),
-      name: 'Pond Pop', category: 'Puzzle', symbol: 'pond' as const,
+      id: 'pop' as const, daily: true, mount: async (app: HTMLElement) => (await import('./pop/play.ts')).mountPop(app),
+      name: 'Pond Pop', category: 'Puzzle',
       description: 'Pop matching lily pads before the pond locks.',
       best: pop.best, saved: Boolean(pop.saved), note: '',
       reset: clearPop,
@@ -118,8 +118,8 @@ export function library() {
       ],
     },
     {
-      id: 'echo', mount: async (app: HTMLElement) => (await import('./echo/play.ts')).mountEcho(app),
-      name: 'Echo Chime', category: 'Memory', symbol: 'chime' as const,
+      id: 'echo' as const, daily: true, mount: async (app: HTMLElement) => (await import('./echo/play.ts')).mountEcho(app),
+      name: 'Echo Chime', category: 'Memory',
       description: 'Watch the chimes, then repeat the pattern.',
       best: echo.best, saved: Boolean(echo.saved),
       note: echo.round ? `Best round ${echo.round}` : '',
@@ -131,8 +131,8 @@ export function library() {
       ],
     },
     {
-      id: 'catch', mount: async (app: HTMLElement) => (await import('./catch/play.ts')).mountCatch(app),
-      name: 'Star Catch', category: 'Arcade', symbol: 'basket' as const,
+      id: 'catch' as const, daily: true, mount: async (app: HTMLElement) => (await import('./catch/play.ts')).mountCatch(app),
+      name: 'Star Catch', category: 'Arcade',
       description: 'Catch falling stars before they slip past.',
       best: caught.best, saved: Boolean(caught.saved), note: '',
       reset: clearCatch,
@@ -143,8 +143,8 @@ export function library() {
       ],
     },
     {
-      id: 'slide', mount: async (app: HTMLElement) => (await import('./slide/play.ts')).mountSlide(app),
-      name: 'Tile Slide', category: 'Puzzle', symbol: 'tiles' as const,
+      id: 'slide' as const, daily: true, mount: async (app: HTMLElement) => (await import('./slide/play.ts')).mountSlide(app),
+      name: 'Tile Slide', category: 'Puzzle',
       description: 'Slide numbered tiles back into order.',
       best: slide.best, saved: Boolean(slide.saved), note: '',
       reset: clearSlide,
@@ -155,8 +155,8 @@ export function library() {
       ],
     },
     {
-      id: 'dash', mount: async (app: HTMLElement) => (await import('./dash/play.ts')).mountDash(app),
-      name: 'Lane Dash', category: 'Casual', symbol: 'lane' as const,
+      id: 'dash' as const, daily: true, mount: async (app: HTMLElement) => (await import('./dash/play.ts')).mountDash(app),
+      name: 'Lane Dash', category: 'Arcade',
       description: 'Switch lanes and dodge the falling rocks.',
       best: dash.best, saved: Boolean(dash.saved), note: '',
       reset: clearDash,
@@ -167,8 +167,8 @@ export function library() {
       ],
     },
     {
-      id: 'siege', mount: async (app: HTMLElement) => (await import('./game/play.ts')).mountPlay(app, () => go('/')),
-      name: 'Siege Run', category: 'Strategy', symbol: 'shield' as const,
+      id: 'siege' as const, daily: false, mount: async (app: HTMLElement) => (await import('./game/play.ts')).mountPlay(app, () => go('/')),
+      name: 'Siege Run', category: 'Strategy',
       description: 'Defend your keep against endless waves.',
       best: siege.score, saved: hasSavedRun(), note: `Best wave ${siege.wave}`, reset: clearRun,
       rules: [
@@ -180,7 +180,11 @@ export function library() {
         'A boss arrives every 10 waves. Clear waves 10, 20, 30 and 40 to unlock Arc, Longbow, Flame and Lance. The run ends at zero lives.',
       ],
     },
-  ] as const
+  ]
 }
 
 export type Game = ReturnType<typeof library>[number]
+
+export function bests(): Record<string, number> {
+  return Object.fromEntries(library().map(game => [game.id, game.best]))
+}

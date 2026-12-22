@@ -4,11 +4,14 @@ import './styles/menu.css'
 import { applyTheme, watchTheme } from './theme.ts'
 import { renderArcade } from './arcade.ts'
 import { library } from './games.ts'
+import { covers } from './covers.ts'
+import { dailyGame, openGame } from './profile.ts'
+import { enterDaily, leaveDaily } from './slot.ts'
 import { currentRoute } from './router.ts'
 
 applyTheme()
 watchTheme(() => {
-  if (!currentRoute().startsWith('/play/')) void render()
+  if (!/^\/(play|daily)/.test(currentRoute())) void render()
 })
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -19,17 +22,26 @@ async function render(): Promise<void> {
   const current = ++visit
   play?.destroy()
   play = null
+  leaveDaily()
   const path = currentRoute()
   window.scrollTo(0, 0)
   document.body.dataset.route = path
   document.body.classList.remove('route-in')
   void document.body.offsetWidth
   document.body.classList.add('route-in')
-  const game = library().find(item => path === `/play/${item.id}`)
+  const games = library()
+  const featured = path === '/daily' ? dailyGame(games.filter(item => item.daily).map(item => item.id)) : ''
+  const game = games.find(item => path === `/play/${item.id}` || item.id === featured)
+  if (game && covers[game.id]) {
+    document.body.dataset.backdrop = game.id
+    document.body.style.setProperty('--backdrop', `url("${covers[game.id]}")`)
+  } else delete document.body.dataset.backdrop
   if (!game) {
     renderArcade(app, path)
     return
   }
+  if (featured) enterDaily(featured)
+  openGame(game.id, Boolean(featured))
   document.title = `${game.name} · Fun & Games`
   app.innerHTML = '<p class="loading" role="status">Loading…</p>'
   try {

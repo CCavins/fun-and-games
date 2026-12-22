@@ -1,4 +1,5 @@
 import { startRun, type Brick, type Run } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.bounce'
 
@@ -20,7 +21,7 @@ function valid(run: Run | null | undefined): run is Run {
 
 export function loadBounce(): { best: number; level: number; saved: Run | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; level?: number; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; level?: number; saved?: Run | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     const level = Number.isSafeInteger(data.level) && (data.level ?? 0) > 0 ? data.level! : 0
     return { best, level, saved: valid(data.saved) ? data.saved : null }
@@ -34,7 +35,7 @@ export function saveBounce(run: Run | null): { best: number; level: number } {
   const best = Math.max(prev.best, run?.score ?? 0)
   const level = Math.max(prev.level, run?.level ?? 0, run?.cleared ?? 0)
   const fresh = !run || run.over || run.lives < 1 || (run.score === 0 && run.lives === 3 && run.level === 1 && run.stuck)
-  localStorage.setItem(KEY, JSON.stringify({ best, level, saved: fresh || !valid(run) ? null : run }))
+  writeSlot(KEY, JSON.stringify({ best, level, saved: fresh || !valid(run) ? null : run }))
   return { best, level }
 }
 

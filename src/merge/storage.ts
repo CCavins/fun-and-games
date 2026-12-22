@@ -1,4 +1,5 @@
 import { canMove, fromValues, highest, type Board } from './game.ts'
+import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.merge'
 
@@ -19,7 +20,7 @@ function valid(saved: Saved | null | undefined): saved is Saved {
 
 export function loadMerge(): { best: number; tile: number; saved: Board | null } {
   try {
-    const data = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { best?: number; tile?: number; saved?: Saved | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; tile?: number; saved?: Saved | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     const tile = Number.isSafeInteger(data.tile) && (data.tile ?? 0) > 0 ? data.tile! : 0
     if (!valid(data.saved)) return { best, tile, saved: null }
@@ -42,6 +43,6 @@ export function saveMerge(board: Board | null): { best: number; tile: number } {
     moves: board.moves,
     crowned: board.crowned,
   } : null
-  localStorage.setItem(KEY, JSON.stringify({ best, tile, saved }))
+  writeSlot(KEY, JSON.stringify({ best, tile, saved }))
   return { best, tile }
 }

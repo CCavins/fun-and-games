@@ -1,0 +1,18 @@
+import{_t as e,c as t,d as n,gt as r,ht as i,mt as a,o,pt as s,r as c,vt as l}from"./index-CGJtLZfU.js";import{t as u}from"./shell-Cd4orAIE.js";function d(d){let{saved:f,best:p}=e(),m=f??i(),h=p,g=p,_=0,v=u(d,{id:`hop`,name:`Cloud Hop`,body:`
+      <div class="hop-stats">
+        <span class="hearts"></span>
+        <strong class="points" aria-label="Score"></strong>
+        <span class="record">${c(`trophy`)} <b></b></span>
+      </div>
+      <button class="sky" aria-label="Hop straight up. Tap when the cloud is above the bunny.">
+        <span class="glints" aria-hidden="true"></span>
+        <span class="trail"></span>
+        <span class="puff future"></span>
+        <span class="puff base"></span>
+        <span class="puff target"></span>
+        <span class="rabbit"></span>
+        <span class="result"></span>
+        <span class="prompt">Tap to hop</span>
+        <span class="tip">Wait for the cloud to line up above you</span>
+      </button>
+`,isOver:()=>!m.hearts,score:()=>m.score,previousBest:()=>g,summary:()=>`${m.score.toLocaleString()} points · ${m.hops} ${m.hops===1?`hop`:`hops`} · Best ${h.toLocaleString()}`,save:()=>{h=l(k?.next??m)},onPause:function(){k&&(m=k.next,k=null,x.classList.remove(`jumping`),j(),M())},onResume:()=>x.focus({preventScroll:!0}),restart(){g=h,k=null,_=0,m=i(),l(m),x.classList.remove(`jumping`),M(),j()},onKey(e){e.repeat||e.code!==`Space`||(e.preventDefault(),P())}}),{get:y,reduce:b}=v,x=y(`.sky`),S=y(`.rabbit`),C=y(`.target`),w=y(`.future`),T=y(`.base`),E=y(`.result`),D=0,O=0,k=null,A=0;function j(){v.main.dataset.sky=[`day`,`sunset`,`twilight`][Math.floor(m.hops/10)%3],y(`.points`).textContent=m.score.toLocaleString(),y(`.record b`).textContent=h.toLocaleString(),v.hearts(m.hearts),y(`.tip`).textContent=m.hops===0?`Wait for the cloud to line up above you`:r(m.hops).star?`Catch the star for 25 extra points`:`${m.hops} ${m.hops===1?`hop`:`hops`} · Land in the middle for +5`}function M(){let{width:e,star:t}=r(m.hops);C.style.width=`${e/3.6}%`,C.classList.toggle(`with-star`,t),w.classList.toggle(`with-star`,r(m.hops+1).star),w.style.width=`${r(m.hops+1).width/3.6}%`,T.style.width=`${r(Math.max(0,m.hops-1)).width/3.6}%`,T.style.transform=``,T.style.opacity=``,S.style.transform=``,w.style.top=``,w.style.opacity=``,w.style.left=`${50+a(m.hops+1,0)/3.6}%`,C.style.top=``,D=0,N()}function N(){O=a(m.hops,D);let e=Math.abs(O)<=r(m.hops).width/2;x.classList.toggle(`aligned`,e),C.style.left=`${50+O/3.6}%`}function P(){!k&&v.playing()&&(k=s(m,O),h=l(k.next),A=0,x.classList.add(`jumping`),n(`hop`))}function F(e){if(!k)return;A=Math.min(1,A+e/(b?.18:.52));let{next:r,points:i,perfect:a}=k,s=Math.sin(A*Math.PI);if(!b){if(i){let e=Math.max(0,(A-.45)/.55);C.style.top=`${40+30*e}%`,C.style.left=`${50+(1-e)*O/3.6}%`,w.style.top=`${10+30*e}%`,w.style.opacity=String(.55+.45*e),T.style.transform=`translateY(${180*e}%)`,T.style.opacity=String(1-e)}S.style.transform=`translateY(${-s*(i?205:112)}%) rotate(${s*(i?10:-18)}deg)`}if(!(A<1)){if(m=r,k=null,x.classList.remove(`jumping`),j(),M(),_=a?_+1:0,a?t(_-1):n(i?`land`:`hurt`),i||o(50),!b&&i){let e=y(`.glints`);e.getAnimations().forEach(e=>e.cancel()),e.animate([{scale:.4,opacity:0},{scale:1,opacity:1,offset:.3},{scale:a?1.6:1.3,opacity:0}],440)}E.textContent=i?`${a?`Perfect! `:``}+${i}`:`Miss! −1 ♥`,E.classList.toggle(`miss`,!i),E.getAnimations().forEach(e=>e.cancel()),E.animate([{opacity:1},{opacity:1,offset:.65},{opacity:0,translate:b?`0`:`0 -24px`}],720),v.say(`${E.textContent}. Score ${m.score}. ${m.hearts} lives left.`),m.hearts||v.showMenu()}}return x.onpointerdown=e=>{e.isPrimary&&e.button===0&&P()},x.onclick=e=>{e.detail===0&&P()},v.loop(e=>{k?F(e):(D+=e,N())},()=>{}),M(),j(),v.start(),v}export{d as mountHop};

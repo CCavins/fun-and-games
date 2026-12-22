@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export interface Card {
   face: number
   matched: boolean
@@ -41,7 +43,7 @@ function shuffle(faces: number[], random: () => number): number[] {
   return deck
 }
 
-export function deal(round: number, score: number, random: () => number = Math.random): Run {
+export function deal(round: number, score: number, random: () => number = roll): Run {
   const { cols, rows, budget } = layout(round)
   const pairs = (cols * rows) / 2
   const faces = shuffle(Array.from({ length: pairs }, (_, face) => [face, face]).flat(), random)
@@ -59,7 +61,7 @@ export function deal(round: number, score: number, random: () => number = Math.r
   }
 }
 
-export function startRun(random: () => number = Math.random): Run {
+export function startRun(random: () => number = roll): Run {
   return deal(1, 0, random)
 }
 
@@ -96,7 +98,7 @@ export function hide(run: Run): Run {
   return { ...run, open: [] }
 }
 
-export function advance(run: Run, random: () => number = Math.random): Run {
+export function advance(run: Run, random: () => number = roll): Run {
   if (!cleared(run) || run.over) return run
   return deal(run.round + 1, run.score, random)
 }

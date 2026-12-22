@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export const PADS = 4
 
 export interface Run {
@@ -9,7 +11,7 @@ export interface Run {
   over: boolean
 }
 
-export function startRun(random: () => number = Math.random): Run {
+export function startRun(random: () => number = roll): Run {
   return {
     sequence: [Math.min(PADS - 1, Math.floor(random() * PADS))],
     step: 0,
@@ -20,7 +22,7 @@ export function startRun(random: () => number = Math.random): Run {
   }
 }
 
-export function extend(run: Run, random: () => number = Math.random): Run {
+export function extend(run: Run, random: () => number = roll): Run {
   return {
     ...run,
     sequence: [...run.sequence, Math.min(PADS - 1, Math.floor(random() * PADS))],

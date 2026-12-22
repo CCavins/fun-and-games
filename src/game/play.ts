@@ -35,7 +35,8 @@ import {
   type SavedRun,
 } from './sim.ts'
 import { CHARGE_SECONDS, MAX_CHARGES, MAX_MINES } from './balance.ts'
-import { clearRun, loadMuted, loadRun, loadSeenHelp, saveBest, saveMuted, saveRun, saveSeenHelp } from '../storage.ts'
+import { nextGoal, rewardList, settle } from '../results.ts'
+import { clearRun, loadBest, loadMuted, loadRun, loadSeenHelp, saveBest, saveMuted, saveRun, saveSeenHelp } from '../storage.ts'
 
 export interface PlayHandle {
   destroy: () => void
@@ -113,6 +114,8 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
           <p class="eyebrow">Run over</p>
           <h2 data-k="final-score">0</h2>
           <p data-k="final-detail"></p>
+          <ul class="rewards" data-k="rewards"></ul>
+          <p data-k="next"></p>
           <button class="primary" data-act="again" type="button">Play again</button>
           <button class="ghost" data-act="home" type="button">Back to games</button>
         </div>
@@ -298,7 +301,12 @@ export function mountPlay(root: HTMLElement, onLeave: () => void): PlayHandle {
     if (ended) return
     ended = true
     clearRun()
+    const previous = loadBest().score
     const best = saveBest(run.score, run.wavesCleared)
+    const rewards = settle('siege', run.score, previous, true)
+    root.querySelector('[data-k="rewards"]')!.innerHTML = rewardList(rewards)
+    root.querySelector('[data-k="next"]')!.textContent = nextGoal('siege', run.score, previous)
+    if (rewards.length) sfx('fanfare')
     const scoreEl = root.querySelector('[data-k="final-score"]')!
     const detail = root.querySelector('[data-k="final-detail"]')!
     scoreEl.textContent = String(run.score)

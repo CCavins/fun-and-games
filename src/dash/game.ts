@@ -1,3 +1,5 @@
+import { random as roll } from '../slot.ts'
+
 export const LANES = 3
 
 export interface Rock {
@@ -24,7 +26,7 @@ export function steer(run: Run, dir: -1 | 1): Run {
   return { ...run, lane: Math.min(LANES - 1, Math.max(0, run.lane + dir)) }
 }
 
-export function step(run: Run, dt: number, random: () => number = Math.random): { run: Run; event: 'none' | 'hit' } {
+export function step(run: Run, dt: number, random: () => number = roll): { run: Run; event: 'none' | 'hit' } {
   if (run.over) return { run, event: 'none' }
   const speed = 180 + Math.min(160, run.distance * 0.08)
   const rocks = run.rocks.map(rock => ({ ...rock, y: rock.y + speed * dt })).filter(rock => rock.y < 560)
