@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CASTLE, ENEMIES, TROOPS, UPGRADES, canSend, damageTo, income, pick, send, startRun, step, useAbility, waveQueue, type Event, type Run, type TroopKind } from '../src/rampart/game.ts'
+import { CASTLE, ENEMIES, GATE, TROOPS, UPGRADES, canSend, damageTo, income, pick, send, startRun, step, useAbility, waveQueue, type Event, type Run, type TroopKind } from '../src/rampart/game.ts'
 import { loadRampart, saveRampart } from '../src/rampart/storage.ts'
 import { seeded } from '../src/slot.ts'
 
@@ -40,7 +40,7 @@ const careful = (run: Run) => {
   if (near >= 2) useAbility(run, 'slam')
   if (run.allies.length > 4 && near) useAbility(run, 'rally')
   const post = run.outposts.find(item => item.owner !== 'ally')
-  hero.goal = hero.hp < hero.max * 0.3 ? CASTLE + 50 : lead < Infinity && lead < hero.x + 250 ? lead - 30 : post ? post.x : 1000
+  hero.goal = hero.hp < hero.max * 0.3 ? CASTLE + 50 : lead < Infinity && lead < hero.x + 250 ? lead - 30 : post ? post.x : run.allies.length > 5 ? GATE - 20 : 1000
 }
 
 test('troops cost supplies, need time to ready and beat the right enemies', () => {
@@ -80,6 +80,26 @@ test('climbers pass soldiers but not shields, and rams go straight for the wall'
   }
 })
 
+test('troops march to the camp and tear it down, which ends the wave early', () => {
+  const run = quiet(startRun(() => 0.5))
+  run.supplies = 300
+  for (const kind of ['soldier', 'shield', 'archer', 'mage'] as const) send(run, kind)
+  for (const ally of run.allies) ally.hp = ally.max = 1e6
+  const events = advance(run, 45)
+  assert.ok(events.some(event => event.type === 'camp'), 'nobody reached the camp')
+  assert.ok(run.allies.some(ally => ally.x > GATE - 40))
+  assert.ok(run.allies.some(ally => ally.hp < ally.max), 'the camp never shot back')
+  const score = run.score
+  run.camp = 1
+  const end = advance(run, 5)
+  assert.ok(end.some(event => event.type === 'raze') && end.some(event => event.type === 'clear'))
+  assert.ok(run.score > score + 300)
+  const before = run.campMax
+  assert.ok(pick(run, run.offers[0], () => 0.5))
+  assert.ok(run.camp === run.campMax && run.campMax > before)
+  assert.ok(run.allies.every(ally => ally.x < 600))
+})
+
 test('the hero falls, returns at the castle and cannot use abilities meanwhile', () => {
   const run = quiet(startRun(() => 0.5))
   run.hero.hp = 1
@@ -87,6 +107,16 @@ test('the hero falls, returns at the castle and cannot use abilities meanwhile',
   assert.ok(advance(run, 0.5).some(event => event.type === 'heroDown'))
   assert.equal(useAbility(run, 'slam'), false)
   assert.ok(advance(run, 8).some(event => event.type === 'heroUp'))
+})
+
+test('a slam leaps first and hurts everyone nearby on landing', () => {
+  const run = quiet(startRun(() => 0.5))
+  run.foes = [{ id: 9, kind: 'raider', x: run.hero.x + 90, hp: 9999, max: 9999, wait: 0, swing: 0, hurt: 0, stun: 9, moving: false, facing: -1 }]
+  assert.ok(useAbility(run, 'slam'))
+  assert.ok(!advance(run, 0.2).some(event => event.type === 'slam'))
+  assert.equal(run.foes[0].hp, 9999)
+  assert.equal(advance(run, 0.3).filter(event => event.type === 'slam').length, 1)
+  assert.ok(run.foes[0].hp < 9999)
 })
 
 test('waves grow, introduce enemies gradually and bring a boss every five', () => {
@@ -110,19 +140,23 @@ test('each upgrade applies once from the offered three', () => {
 })
 
 test('skill decides how far a run goes, and every run ends', () => {
+  const camps: string[] = []
+  const scores: number[] = []
   const waves = (bot: Parameters<typeof play>[1]) => {
     const runs = Array.from({ length: 10 }, (_, i) => play(i + 1, bot))
     assert.ok(runs.every(run => run.phase === 'over'), 'a run lasted past 40 minutes')
+    camps.push(runs.map(run => run.razed).join(' '))
+    scores.push(runs.map(run => run.score).sort((a, b) => a - b)[5])
     return runs.map(run => run.wave).sort((a, b) => a - b)
   }
   const none = waves(idle)
   const some = waves(casual)
   const good = waves(careful)
   const minutes = (bot: Parameters<typeof play>[1]) => (play(3, bot).time / 60).toFixed(1)
-  console.log('Rampart waves: idle', none.join(' '), '| casual', some.join(' '), minutes(casual), 'min | careful', good.join(' '), minutes(careful), 'min')
+  console.log('Rampart waves: idle', none.join(' '), '| casual', some.join(' '), minutes(casual), 'min | careful', good.join(' '), minutes(careful), 'min | camps', camps.join(' / '), '| scores', scores.join(' / '))
   assert.ok(none[9] <= 4, 'doing nothing should lose early')
-  assert.ok(some[5] >= 6 && some[5] <= 13, `casual median ${some[5]}`)
-  assert.ok(good[5] >= some[5] + 2 && good[5] <= 20, `careful median ${good[5]}`)
+  assert.ok(some[5] >= 5 && some[5] <= 8, `casual median ${some[5]}`)
+  assert.ok(good[5] >= some[5] + 2 && good[5] <= 14, `careful median ${good[5]}`)
 })
 
 test('a battle saves mid-wave and damaged saves are ignored', () => {
@@ -138,7 +172,11 @@ test('a battle saves mid-wave and damaged saves are ignored', () => {
   assert.equal(loaded.best, run.score)
   assert.equal(loaded.wave, run.wave)
   assert.deepEqual(loaded.saved?.foes, run.foes)
-  for (const change of [{ castle: null }, { foes: [{}] }, { foes: [{ ...run.hero, kind: 'dragon' }] }, { phase: 'pick', offers: ['bad'] }, { hero: 3 }, { mods: {} }, { queue: [{ kind: 'x', at: 1 }] }]) {
+  const { camp: _camp, campMax: _campMax, razed: _razed, ...older } = run
+  storage.set('fag.rampart', JSON.stringify({ best: 9, wave: 2, saved: older }))
+  assert.equal(loadRampart().saved?.razed, 0, 'battles from before camps had health still load')
+  assert.ok(loadRampart().saved!.camp > 0)
+  for (const change of [{ castle: null }, { camp: 'x' }, { foes: [{}] }, { foes: [{ ...run.hero, kind: 'dragon' }] }, { phase: 'pick', offers: ['bad'] }, { hero: 3 }, { mods: {} }, { queue: [{ kind: 'x', at: 1 }] }]) {
     storage.set('fag.rampart', JSON.stringify({ best: 9, wave: 2, saved: { ...run, ...change } }))
     assert.equal(loadRampart().saved, null, JSON.stringify(change).slice(0, 40))
     assert.equal(loadRampart().best, 9)

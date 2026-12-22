@@ -1,3 +1,4 @@
+import { CHEST, muzzleOf, pivotOf } from './turrets.ts'
 import {
   BOONS,
   BOON_EVERY,
@@ -312,7 +313,7 @@ export function placeTower(run: Run, padId: number, kind: TowerKind): boolean {
     spec: null,
     cooldown: 0.15,
     spent: cost,
-    angle: -Math.PI / 2,
+    angle: 0,
     recoil: 0,
   })
   return true
@@ -666,7 +667,8 @@ function fireTowers(run: Run, dt: number): void {
     const target = pickTarget(run, pad.x, pad.y, stats.range, tower.priority)
     if (target) {
       const p = enemyPos(run, target)
-      tower.angle = Math.atan2(p.y - pad.y, p.x - pad.x)
+      const pivot = pivotOf(tower.kind, pad)
+      tower.angle = Math.atan2(p.y - CHEST - pivot.y, p.x - pivot.x)
     }
     if (tower.cooldown > 0 || !target) continue
     tower.cooldown = stats.cooldown
@@ -675,10 +677,12 @@ function fireTowers(run: Run, dt: number): void {
     if (tower.kind === 'arc') {
       fireArc(run, tower, pad, stats, target)
     } else {
+      // Shots travel along the road and are drawn at chest height.
+      const muzzle = muzzleOf(tower.kind, tower.spec !== null, tower.angle, pad)
       run.projectiles.push({
         id: run.nextId++,
-        x: pad.x,
-        y: pad.y,
+        x: muzzle.x,
+        y: muzzle.y + CHEST,
         targetId: target.id,
         speed: stats.projectileSpeed,
         damage: stats.damage,
@@ -716,8 +720,7 @@ function pickTarget(run: Run, x: number, y: number, range: number, priority: Tow
 function fireArc(run: Run, tower: Tower, pad: Pad, stats: TowerStats, first: Enemy): void {
   const hit = new Set<number>()
   let current: Enemy | null = first
-  let fromX = pad.x
-  let fromY = pad.y
+  let { x: fromX, y: fromY } = pivotOf(tower.kind, pad)
   let jumps = 0
   const maxJumps = stats.chains + 1
   while (current && jumps < maxJumps) {
@@ -726,7 +729,7 @@ function fireArc(run: Run, tower: Tower, pad: Pad, stats: TowerStats, first: Ene
       x1: fromX,
       y1: fromY,
       x2: p.x,
-      y2: p.y,
+      y2: p.y - CHEST,
       life: 0.14,
       color: TOWERS[tower.kind].color,
     })
@@ -736,7 +739,7 @@ function fireArc(run: Run, tower: Tower, pad: Pad, stats: TowerStats, first: Ene
     }
     hit.add(current.id)
     fromX = p.x
-    fromY = p.y
+    fromY = p.y - CHEST
     jumps += 1
     current = nextChain(run, current, stats.chainRange, hit)
   }

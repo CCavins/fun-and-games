@@ -42,6 +42,8 @@ export function startRun(): Run {
   }
 }
 
+/** The mouth of the basket. */
+export const RIM = H - 124
 export const reach = (run: Run) => run.wide > 0 ? 66 : 42
 export const multiplier = (combo: number) => combo >= 45 ? 4 : combo >= 25 ? 3 : combo >= 10 ? 2 : 1
 /** Falling speed keeps climbing, so a run can't settle. */
@@ -114,7 +116,7 @@ export function step(run: Run, dt: number, random: () => number = roll): { run: 
       drop.x += (next.basket - drop.x) * Math.min(1, dt * 5)
     }
     const gap = Math.abs(drop.x - next.basket)
-    if (drop.y >= H - 92 && drop.y <= H - 40 && gap < (drop.kind === 'meteor' ? reach(next) - 14 : reach(next))) {
+    if (drop.y >= RIM && drop.y <= H - 60 && gap < (drop.kind === 'meteor' ? reach(next) - 14 : reach(next))) {
       let gained = 0
       if (drop.kind === 'meteor') {
         next.lives--

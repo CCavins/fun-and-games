@@ -44,11 +44,11 @@ export function library() {
       note: rampart.wave ? `Best wave ${rampart.wave}` : '',
       reset: clearRampart,
       rules: [
-        'Enemies march from the right. If they break your castle, the run ends. Tap a troop to send it; each one costs supplies and needs a moment before you can send another.',
+        'Enemies march from the right. Hold your castle and push your army into their camp. If your castle breaks, the run ends. Tap a troop to send it; each one costs supplies and needs a moment before you can send another.',
         'Tap the field to send your hero there, or hold the arrows. The hero attacks nearby enemies. Slam stuns everyone close by, and Rally heals your army and speeds it up for 6 seconds.',
         'Stand by an outpost to raise your flag. Each one you hold brings in more supplies, but enemies can take it back.',
         'Archers hit flyers twice as hard. Mages break the armor on ogres and rams. Shields stop climbers, who run past everyone else. Only quick damage stops a battering ram.',
-        'Choose one of three upgrades after each wave. A warlord leads every fifth wave. If your hero falls, they return to the castle after 7 seconds.',
+        'Troops and your hero attack the camp when they reach it, but its archers shoot back. Destroy it to earn a bonus and stop any more enemies that wave. The next camp is stronger. Choose one of three upgrades after each wave. A warlord leads every fifth wave. If your hero falls, they return to the castle after 7 seconds.',
         'On a keyboard, use A and D to move, 1 to 4 for troops, Q for Slam and E for Rally. Drag the field or tap the map to look around.',
       ],
     },

@@ -3,7 +3,7 @@ import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx, ease } from '../fx.ts'
 import { drawItem, loadItems } from '../art.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
-import { H, W, moveBasket, multiplier, startRun, step, type DropKind } from './game.ts'
+import { H, RIM, W, moveBasket, multiplier, startRun, step, type DropKind } from './game.ts'
 import { loadCatch, saveCatch } from './storage.ts'
 import './play.css'
 
@@ -20,6 +20,8 @@ export async function mountCatch(root: HTMLElement) {
   let lean = 0
   let shown = run.basket
   let holding = 0
+  /** Stars on their way into the basket, measured from its middle. */
+  let landing: { kind: DropKind; x: number; y: number; age: number }[] = []
 
   const shell = mountShell(root, {
     id: 'catch',
@@ -42,6 +44,7 @@ export async function mountCatch(root: HTMLElement) {
     restart() {
       previousBest = record
       run = startRun()
+      landing = []
       fx.clear()
       persist()
     },
@@ -70,6 +73,51 @@ export async function mountCatch(root: HTMLElement) {
     hud()
   }
 
+  /** The basket in three layers: the inside, what's in it, then its front wall. */
+  function drawRaccoon() {
+    const [fx0, fy0, w, h, middle] = atlas.frames.raccoon0
+    const size = 142
+    const width = w * size / h
+    const left = -middle * size / h
+    const sprite = () => ctx.drawImage(atlas.image, fx0, fy0, w, h, left, -size, width, size)
+    // The opening, as it sits in the artwork.
+    const mouth = { y: -size * 0.9, rx: width * 0.42, ry: size * 0.062 }
+    ctx.save()
+    ctx.translate(shown, H - 2)
+    ctx.rotate(lean)
+    ctx.scale(run.wide > 0 ? 1.45 : 1, 1)
+    sprite()
+    const squash = run.wide > 0 ? 1 / 1.45 : 1
+    const item = (kind: DropKind, x: number, y: number, height: number, angle: number) => {
+      if (kind === 'wide' || kind === 'meteor') return
+      ctx.save()
+      ctx.translate(x, y)
+      ctx.scale(squash, 1)
+      drawItem(ctx, atlas, SPRITES[kind], 0, 0, height, angle)
+      ctx.restore()
+    }
+    // The basket fills as the streak grows.
+    const pile = Math.min(7, Math.ceil(run.combo / 2))
+    for (let i = 0; i < pile; i++) {
+      const spread = ((i * 0.618 + 0.5) % 1 - 0.5) * 1.35 * mouth.rx
+      item(i % 4 === 3 ? 'gold' : 'star', spread, mouth.y + 9 - i * 0.7, 21, i * 1.3)
+    }
+    for (const star of landing) {
+      const t = star.age / 0.24
+      item(star.kind, Math.max(-0.8, Math.min(0.8, star.x * squash / mouth.rx)) * mouth.rx * (1 - t * 0.4), star.y + (mouth.y + 22 - star.y) * t * t, 31 - t * 9, t * 1.6)
+    }
+    ctx.beginPath()
+    ctx.moveTo(-mouth.rx, mouth.y)
+    ctx.ellipse(0, mouth.y, mouth.rx, mouth.ry, 0, Math.PI, 0, true)
+    ctx.lineTo(width, mouth.y)
+    ctx.lineTo(width, 4)
+    ctx.lineTo(-width, 4)
+    ctx.lineTo(-width, mouth.y)
+    ctx.clip()
+    sprite()
+    ctx.restore()
+  }
+
   function draw() {
     fx.begin(ctx)
     ctx.fillStyle = sky
@@ -84,6 +132,7 @@ export async function mountCatch(root: HTMLElement) {
       for (let i = 0; i < 4; i++) ctx.ellipse(i * 125 - 10 + lift, H + 14, size, lift + 18, 0, 0, Math.PI * 2)
       ctx.fill()
     }
+    drawRaccoon()
     for (const drop of run.drops) {
       if (!shell.reduce && drop.kind !== 'heart') {
         const length = drop.kind === 'meteor' ? 58 : 40
@@ -109,18 +158,9 @@ export async function mountCatch(root: HTMLElement) {
       ctx.strokeStyle = `rgba(255, 120, 130, ${run.magnet < 2 ? 0.3 + Math.sin(clock * 16) * 0.25 : 0.5})`
       ctx.lineWidth = 3
       ctx.beginPath()
-      ctx.arc(shown, H - 70, 70 + Math.sin(clock * 7) * 6, Math.PI, 0)
+      ctx.arc(shown, RIM + 8, 70 + Math.sin(clock * 7) * 6, Math.PI, 0)
       ctx.stroke()
     }
-    // The basket is the top of the sprite; widening stretches only the drawing.
-    const [fx0, fy0, w, h] = atlas.frames.raccoon0
-    const scale = 128 / h
-    ctx.save()
-    ctx.translate(shown, H - 2)
-    ctx.rotate(lean)
-    ctx.scale(run.wide > 0 ? 1.45 : 1, 1)
-    ctx.drawImage(atlas.image, fx0, fy0, w, h, -w * scale / 2, -128, w * scale, 128)
-    ctx.restore()
     if (run.combo >= 10) {
       ctx.font = '900 24px "Outfit Variable", sans-serif'
       ctx.textAlign = 'right'
@@ -157,6 +197,8 @@ export async function mountCatch(root: HTMLElement) {
     const before = shown
     shown = shell.reduce ? run.basket : ease(shown, run.basket, dt, 32)
     lean = shell.reduce ? 0 : ease(lean, Math.max(-0.16, Math.min(0.16, (shown - before) * 0.03)), dt, 12)
+    for (const star of landing) star.age += dt
+    landing = landing.filter(star => star.age < 0.24)
     const move = fx.step(dt)
     if (!move) return
     const combo = run.combo
@@ -164,6 +206,7 @@ export async function mountCatch(root: HTMLElement) {
     run = result.run
     for (const event of result.events) {
       if (event.type === 'catch') {
+        if (!shell.reduce) landing.push({ kind: event.kind, x: event.x - shown, y: event.y - (H - 2), age: 0 })
         if (event.gained) {
           comboNote(run.combo / 2)
           const gold = event.kind === 'gold'
@@ -185,7 +228,7 @@ export async function mountCatch(root: HTMLElement) {
         sfx(event.type === 'burn' ? 'boom' : 'hurt')
         buzz(50)
         fx.shake(event.type === 'burn' ? 0.8 : 0.4)
-        if (event.type === 'burn') fx.burst(event.x, H - 70, ['#ff7a3a', '#ffd23f', '#5a3a4a'], { count: 26, speed: 260 })
+        if (event.type === 'burn') fx.burst(event.x, RIM + 10, ['#ff7a3a', '#ffd23f', '#5a3a4a'], { count: 26, speed: 260 })
         shell.say(`${run.lives} lives left.`)
       }
     }

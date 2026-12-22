@@ -1,9 +1,10 @@
 import { START_LIVES, TOWERS, type EnemyKind, type TowerKind } from './balance.ts'
 import { BOARD_H, BOARD_W, PATH_WIDTH, distToSegment, pointAt, type GameMap, type MapId } from './map.ts'
 import { enemyPos, isSlowed, padById, rhinoState, statsOf, type Enemy, type Run } from './sim.ts'
+import { CHEST, FOOT, TURRETS, muzzleOf, pivotOf } from './turrets.ts'
 import { drawFrame, type Atlas } from '../sprites.ts'
 
-/** Which atlas frame shows each tower. */
+/** Which atlas frame shows each tower in the shop. */
 export const TOWER_ART: Record<TowerKind, string> = { bolt: 'A0', cannon: 'A1', frost: 'A2', arc: 'A3', longbow: 'B0', flame: 'B1', lance: 'B2' }
 const BOSS_ART = { warlord: 'boss', queen: 'D0', rhino: 'D1' } as const
 
@@ -91,7 +92,7 @@ export function drawBoard(
 
   // Nearer things cover farther ones.
   const things: { y: number; draw: () => void }[] = [{ y: 538, draw: () => drawKeep(ctx, atlas, run) }]
-  for (const tower of run.towers) things.push({ y: padById(run, tower.padId)!.y + 14, draw: () => drawTower(ctx, atlas, run, tower, selectedPad === tower.padId) })
+  for (const tower of run.towers) things.push({ y: padById(run, tower.padId)!.y + 14, draw: () => drawTower(ctx, atlas, run, tower, selectedPad === tower.padId, time) })
   for (const enemy of run.enemies) {
     if (enemy.alive) things.push({ y: enemyPos(run, enemy).y + (enemy.flying ? 60 : 0), draw: () => drawEnemy(ctx, atlas, run, enemy, time) })
   }
@@ -253,16 +254,16 @@ function drawSpawn(ctx: CanvasRenderingContext2D, run: Run, time: number): void 
   ctx.fillRect(x - 36, 0, 72, 40)
 }
 
-function drawTower(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, tower: Run['towers'][number], selected: boolean): void {
+function drawTower(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, tower: Run['towers'][number], selected: boolean, time: number): void {
   const pad = padById(run, tower.padId)
   if (!pad) return
-  const kick = tower.recoil * 0.1
-  const foot = pad.y + 14
-  // The artwork aims right, so mirror it for targets on the left.
-  const flip = Math.cos(tower.angle) < -0.05
-  drawFrame(ctx, atlas, TOWER_ART[tower.kind], pad.x, foot, {
-    scale: 0.41 + Math.min(tower.level, 12) * 0.006, flip, sx: 1 + kick, sy: 1 - kick,
-  })
+  const foot = pad.y + FOOT
+  ctx.fillStyle = '#10243044'
+  ctx.beginPath()
+  ctx.ellipse(pad.x, foot - 1, 19, 6, 0, 0, Math.PI * 2)
+  ctx.fill()
+  drawFrame(ctx, atlas, `base-${tower.kind}`, pad.x, foot, { scale: 1 / 3 })
+  drawWeapon(ctx, atlas, run, tower, pad, time)
   if (run.time < run.overchargeUntil) {
     ctx.strokeStyle = '#ffd23f'
     ctx.lineWidth = 2
@@ -290,6 +291,107 @@ function drawTower(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, tower:
     ctx.stroke()
   }
   label(ctx, String(tower.level), pad.x, foot + 7.5, '#fff', 11)
+}
+
+// How far each weapon has turned, so it swings around instead of snapping.
+const turning = new WeakMap<Run['towers'][number], { angle: number; at: number }>()
+
+function drawWeapon(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, tower: Run['towers'][number], pad: { x: number; y: number }, time: number): void {
+  const { kind, recoil } = tower
+  const upgraded = tower.spec !== null
+  const pivot = pivotOf(kind, pad)
+  const gun = `gun-${kind}${upgraded ? 2 : 1}`
+  const still = time === 0
+  const frozen = (tower.frozenUntil ?? 0) > run.time
+  const beat = still || frozen ? 0 : Math.sin(time * 3 + tower.padId * 1.7)
+
+  if (!TURRETS[kind].turns) {
+    const color = kind === 'frost' ? '#a5e9ff' : '#c98bff'
+    const glow = 15 + beat * 1.5 + recoil * 9
+    const light = ctx.createRadialGradient(pivot.x, pivot.y, 1, pivot.x, pivot.y, glow)
+    light.addColorStop(0, `${color}${recoil > 0.3 ? 'ee' : '88'}`)
+    light.addColorStop(1, `${color}00`)
+    ctx.fillStyle = light
+    ctx.fillRect(pivot.x - glow, pivot.y - glow, glow * 2, glow * 2)
+    // Crystals hover; the coil stays bolted down.
+    const lift = kind === 'frost' ? 1.5 + beat * 1.5 : 0
+    drawFrame(ctx, atlas, gun, pad.x, pivot.y + 14 - lift, { scale: 1 / 3, sx: 1 + recoil * 0.12, sy: 1 + recoil * 0.16 })
+    if (kind === 'arc' && !still && !frozen && (recoil > 0.2 || Math.sin(time * 9 + tower.padId) > 0.86)) {
+      ctx.strokeStyle = '#f1dcff'
+      ctx.lineWidth = 1.3
+      for (let i = 0; i < 3; i++) {
+        const a = Math.floor(time * 18) * 2.4 + i * 2.1
+        ctx.beginPath()
+        ctx.moveTo(pivot.x + Math.cos(a) * 4, pivot.y + Math.sin(a) * 4)
+        ctx.lineTo(pivot.x + Math.cos(a + 0.5) * 8, pivot.y + Math.sin(a + 0.5) * 8)
+        ctx.lineTo(pivot.x + Math.cos(a) * 13, pivot.y + Math.sin(a) * 13)
+        ctx.stroke()
+      }
+    }
+    return
+  }
+
+  const seen = turning.get(tower)
+  let angle = tower.angle
+  if (seen && !still) {
+    const gap = Math.atan2(Math.sin(tower.angle - seen.angle), Math.cos(tower.angle - seen.angle))
+    // Catch up at once on a shot, so it always leaves from the barrel.
+    angle = recoil > 0.85 ? tower.angle : seen.angle + gap * (1 - Math.exp(-14 * Math.max(0, run.time - seen.at)))
+  }
+  turning.set(tower, { angle, at: run.time })
+
+  drawFrame(ctx, atlas, upgraded ? 'mount2' : 'mount1', pad.x, pivot.y + 11, { scale: 1 / 3 })
+  const kick = (kind === 'cannon' ? 6 : kind === 'lance' ? 7 : 3) * recoil
+  const flip = Math.cos(angle) < 0
+  // The artwork points right. Facing left mirrors it, so it never hangs upside down.
+  drawFrame(ctx, atlas, gun, pivot.x - Math.cos(angle) * kick, pivot.y - Math.sin(angle) * kick, {
+    scale: 1 / 3, flip, tilt: flip ? Math.PI - angle : angle, sx: 1 - recoil * 0.08,
+  })
+
+  const tip = muzzleOf(kind, upgraded, angle, pad)
+  if (kind === 'flame' && !frozen && recoil < 0.2) {
+    ctx.fillStyle = '#ffb02e'
+    ctx.beginPath()
+    ctx.arc(tip.x - Math.cos(angle) * 5, tip.y - Math.sin(angle) * 5, 2.4 + beat * 0.7, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  if (recoil < 0.15) return
+  ctx.save()
+  ctx.translate(tip.x, tip.y)
+  ctx.rotate(angle)
+  if (kind === 'cannon' || kind === 'flame') {
+    const long = (kind === 'flame' ? 20 : 13) * recoil
+    ctx.globalAlpha = Math.min(1, recoil * 1.4)
+    for (const [color, part] of [['#ff6a1f', 1], ['#ffc83d', 0.68], ['#fff6d0', 0.36]] as const) {
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(-2, 0)
+      ctx.quadraticCurveTo(long * 0.4 * part, -9 * part * recoil, long * part, 0)
+      ctx.quadraticCurveTo(long * 0.4 * part, 9 * part * recoil, -2, 0)
+      ctx.fill()
+    }
+    if (kind === 'cannon') {
+      ctx.fillStyle = '#e8e4dccc'
+      ctx.globalAlpha = recoil * 0.8
+      for (const side of [-1, 1]) {
+        ctx.beginPath()
+        ctx.arc(5 + (1 - recoil) * 9, side * (3 + (1 - recoil) * 5), 3 + (1 - recoil) * 4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+  } else {
+    ctx.globalAlpha = recoil
+    ctx.strokeStyle = kind === 'lance' ? '#bfefff' : '#fff8dc'
+    ctx.lineWidth = kind === 'lance' ? 2.4 : 1.4
+    ctx.lineCap = 'round'
+    for (const side of [-0.6, 0, 0.6]) {
+      ctx.beginPath()
+      ctx.moveTo(2 * Math.cos(side), 4 * Math.sin(side))
+      ctx.lineTo((6 + 5 * recoil) * Math.cos(side), (8 + 5 * recoil) * Math.sin(side))
+      ctx.stroke()
+    }
+  }
+  ctx.restore()
 }
 
 function label(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, color: string, size: number): void {
@@ -378,7 +480,7 @@ function drawShot(ctx: CanvasRenderingContext2D, run: Run, shot: Run['projectile
   const target = run.enemies.find(e => e.id === shot.targetId)
   const p = target ? enemyPos(run, target) : shot
   ctx.save()
-  ctx.translate(shot.x, shot.y - 8)
+  ctx.translate(shot.x, shot.y - CHEST)
   ctx.rotate(Math.atan2(p.y - shot.y, p.x - shot.x))
   ctx.strokeStyle = '#1b2438'
   ctx.lineWidth = 1.5

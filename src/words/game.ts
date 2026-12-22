@@ -4,6 +4,8 @@ export const COLS = 5
 export const ROWS = 6
 export const SIZE = COLS * ROWS
 export const LIVES = 3
+/** Length of the longest words in the list. */
+const LONGEST = 15
 
 export interface Tile { id: number; letter: string; kind: 'plain' | 'gold' | 'thorn'; /** Words left before a thorn bites. */ timer: number }
 
@@ -96,7 +98,7 @@ export function findWords(run: Run, list: readonly string[], limit = Infinity): 
   const walk = (path: number[], word: string, low: number, high: number) => {
     if (found.size >= limit) return
     if (word.length >= 3 && list[low] === word && !found.has(word)) found.set(word, [...path])
-    if (word.length >= 8) return
+    if (word.length >= LONGEST) return
     for (const next of AROUND[path[path.length - 1]]) {
       if (path.includes(next)) continue
       const longer = word + spell(run.tiles[next])

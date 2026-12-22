@@ -4,7 +4,7 @@ import { Fx, ease } from '../fx.ts'
 import { mountShell } from '../shell.ts'
 import { drawFrame, drawStrip, loadAtlas, loadImage } from '../sprites.ts'
 import {
-  CAMP, CASTLE, FIELD, MAX_ALLIES, RALLY, SLAM, TROOPS, TROOP_ORDER, UPGRADES,
+  CAMP, CASTLE, FIELD, GATE, MAX_ALLIES, RALLY, SLAM, TROOPS, TROOP_ORDER, UPGRADES,
   canSend, income, pick, send, startRun, step, useAbility,
   type Ability, type Event, type TroopKind, type Unit,
 } from './game.ts'
@@ -42,6 +42,14 @@ export async function mountRampart(root: HTMLElement) {
   let previousBest = loaded.best
   let ending = 0
   let clock = 0
+  /** Drawing only: seconds left in the camp's shake after a hit. */
+  let rattle = 0
+  /** Drawing only: which attack the hero is on, and when the last moves began. */
+  const moves = { swings: 0, last: 0, landed: -9, rallied: -9 }
+  let fell = -9
+  let reveal = 0
+  /** Damage to the camp since the last number was shown. */
+  let battered = { sum: 0, wait: 0 }
 
   // The camera follows the hero until the player drags to look around.
   let camera = 0
@@ -80,7 +88,7 @@ export async function mountRampart(root: HTMLElement) {
     isOver: () => run.phase === 'over',
     score: () => run.score,
     previousBest: () => previousBest,
-    summary: () => `${run.score.toLocaleString()} points · Wave ${run.wave} · ${run.kills} defeated · Best ${record.toLocaleString()}`,
+    summary: () => `${run.score.toLocaleString()} points · Wave ${run.wave} · ${run.razed ? `${run.razed} ${run.razed === 1 ? 'camp' : 'camps'} destroyed` : `${run.kills} defeated`} · Best ${record.toLocaleString()}`,
     overTitle: () => 'The castle fell',
     save: persist,
     onPause() {
@@ -91,6 +99,7 @@ export async function mountRampart(root: HTMLElement) {
     restart() {
       previousBest = record
       run = startRun()
+      moves.landed = moves.rallied = -9
       camera = 0
       fx.clear()
       showPicker()
@@ -185,6 +194,7 @@ export async function mountRampart(root: HTMLElement) {
   }
 
   function showPicker() {
+    window.clearTimeout(reveal)
     const picker = shell.get('[data-picker]')
     picker.hidden = run.phase !== 'pick'
     if (picker.hidden) return
@@ -217,12 +227,13 @@ export async function mountRampart(root: HTMLElement) {
     if (!shell.playing()) return
     const events: Event[] = []
     if (!useAbility(run, kind, events)) return sfx('deny')
-    sfx(kind === 'slam' ? 'boom' : 'power')
+    sfx(kind === 'slam' ? 'hop' : 'power')
     buzz(30)
-    if (kind === 'slam') {
-      fx.shake(0.5)
-      fx.burst(run.hero.x, groundY(), ['#ffe08a', '#d9b26a', '#fff'], { count: 24, speed: 260 })
-    } else for (const ally of run.allies) fx.float(ally.x, groundY() - 74, '+', '#8dffb0', 24)
+    if (kind === 'rally') {
+      moves.rallied = clock
+      fx.burst(run.hero.x + run.hero.facing * 26, groundY() - 92, ['#ffd23f', '#fff6c8'], { count: 18, speed: 170, gravity: 40 })
+      for (const ally of run.allies) fx.float(ally.x, groundY() - 74, '+', '#8dffb0', 24)
+    }
     react(events)
     hud()
   }
@@ -261,6 +272,32 @@ export async function mountRampart(root: HTMLElement) {
         fx.burst(CASTLE + 30, y - 50, ['#c9ccd8', '#8d93a8'], { count: 12, speed: 170 })
         sfx('hurt')
         buzz(35)
+      } else if (event.type === 'slam') {
+        moves.landed = clock
+        fx.shake(0.7)
+        fx.hitStop(0.07)
+        fx.burst(event.x + run.hero.facing * 26, y, ['#ffe08a', '#d9b26a', '#fff', '#8a6239'], { count: 34, speed: 300 })
+        sfx('boom')
+        buzz(45)
+      } else if (event.type === 'camp') {
+        rattle = 0.16
+        battered.sum += event.damage
+        if (battered.wait <= 0) {
+          fx.float(GATE + 34, y - 112, String(battered.sum), '#fff3b0', 19)
+          sfx('brick')
+          battered = { sum: 0, wait: 0.45 }
+        }
+        fx.burst(GATE + 6, y - 34 - Math.random() * 40, ['#c98a4b', '#7a4a24', '#ffe08a'], { count: 4, speed: 140, size: 4, life: 0.4 })
+      } else if (event.type === 'raze') {
+        fell = clock
+        fx.shake(1)
+        fx.hitStop(0.2)
+        fx.burst(CAMP + 10, y - 70, ['#ff9a4a', '#ffd23f', '#7a4a24', '#5b3a22'], { count: 70, speed: 360 })
+        fx.float(GATE - 20, y - 150, `+${event.bonus}`, '#ffd23f', 36)
+        sfx('boom')
+        sfx('fanfare')
+        buzz([50, 40, 110])
+        banner('Enemy camp destroyed!')
       } else if (event.type === 'capture') {
         fx.ring(event.x, y - 70, event.owner === 'ally' ? '#7cc4ff' : '#ff7a6a', 80)
         sfx(event.owner === 'ally' ? 'coin' : 'deny')
@@ -270,14 +307,19 @@ export async function mountRampart(root: HTMLElement) {
       } else if (event.type === 'heroDown') {
         sfx('leak')
         banner('Hero down! Back in 7 seconds')
-      } else if (event.type === 'heroUp') sfx('power')
+      } else if (event.type === 'heroUp') {
+        sfx('power')
+        fx.ring(run.hero.x, y - 40, '#ffd23f', 80)
+      }
       else if (event.type === 'clear') {
         sfx('perfect')
         fx.float(run.hero.x, y - 120, `+${event.bonus}`, '#ffe08a', 28)
         shell.say(`Wave ${event.wave} cleared.`)
         held.clear()
         run.hero.move = 0
-        showPicker()
+        // Let a collapsing camp have its moment.
+        if (clock - fell < 1 && !shell.reduce) reveal = window.setTimeout(showPicker, 1400)
+        else showPicker()
         persist()
       } else if (event.type === 'over') {
         sfx('boom')
@@ -302,31 +344,89 @@ export async function mountRampart(root: HTMLElement) {
     ctx.fill()
   }
 
-  function character(unit: Unit, foe: boolean, y: number) {
+  /** Pick the hero's frame, and how high off the ground it sits. */
+  function heroPose(): { frame: string; lift: number; arc: number } {
+    const { hero } = run
+    const pose = (frame: string, lift = 0, arc = -1) => ({ frame: `hero${frame}`, lift, arc })
+    if (hero.leap) {
+      const t = 1 - hero.leap / SLAM.leap
+      return t < 0.22 ? pose('-slam0') : pose('-slam1', shell.reduce ? 0 : Math.sin((t - 0.22) / 0.78 * Math.PI * 0.86) * 54)
+    }
+    const landed = clock - moves.landed
+    if (landed < 0.2) return pose('-slam2')
+    if (landed < 0.42 && !hero.moving) return pose('-slam3')
+    if (clock - moves.rallied < 0.75 && !hero.moving) return pose('-misc0')
+    const style = moves.swings % 2 ? '-thrust' : '-slash'
+    if (hero.swing > 0) {
+      const t = 1 - hero.swing / 0.3
+      return pose(`${style}${t < 0.14 ? 1 : t < 0.58 ? 2 : 3}`, 0, t)
+    }
+    if (hero.moving) return pose(`-run${Math.floor(Math.abs(hero.x) / 19) % 4}`)
+    // Draw the sword back just before the next blow.
+    const close = run.foes.some(foe => Math.abs(foe.x - hero.x) < 66) || (run.camp > 0 && GATE - hero.x < 62)
+    if (close && hero.wait < 0.2) return pose(`${moves.swings % 2 ? '-slash' : '-thrust'}0`)
+    return hero.hurt > 0 ? pose('-misc1') : pose('0')
+  }
+
+  function drawHero(y: number) {
+    const { hero } = run
+    if (hero.swing > moves.last) moves.swings++
+    moves.last = hero.swing
+    if (hero.down > 0) {
+      // Drop to the knees, fall, then fade until the castle sends the hero back.
+      const gone = 7 - hero.down
+      const alpha = Math.min(1, Math.max(0, (3.2 - gone) / 0.8))
+      if (alpha > 0) drawFrame(ctx, atlas, gone < 0.5 ? 'hero-misc2' : 'hero-misc3', hero.x, y, { scale: SIZE.hero / atlas.frames.hero0[3], flip: hero.facing < 0, alpha })
+      return
+    }
+    const { frame, lift, arc } = heroPose()
+    character(hero, false, y, frame, lift)
+    if (arc < 0 || arc > 0.75 || shell.reduce) return
+    // The blade leaves a bright crescent, downward for a slash and upward for a rising cut.
+    const up = moves.swings % 2 === 1
+    const sweep = Math.min(1, arc / 0.4)
+    ctx.save()
+    ctx.translate(hero.x + hero.facing * 12, y - 36)
+    ctx.scale(hero.facing, up ? -1 : 1)
+    ctx.globalAlpha = Math.min(1, (0.75 - arc) * 2.4)
+    for (const [color, wide] of [['#ffb52e', 15], ['#fff6c8', 7]] as const) {
+      const from = -1.75
+      const to = from + 2.5 * sweep
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.arc(0, 0, 52, from, to)
+      ctx.arc(-wide * 0.55, wide * 0.1, 52 - wide * 0.5, to, from, true)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+  }
+
+  function character(unit: Unit, foe: boolean, y: number, pose = '', lift = 0) {
     const { kind } = unit
     const size = SIZE[kind]
     const base = atlas.frames[`${kind}0`]
     const phase = clock * (kind === 'climber' ? 15 : kind === 'brute' || kind === 'boss' ? 7 : 10) + unit.id
     const flying = kind === 'flyer'
     let frame = 0
-    if (kind !== 'ram') {
+    if (kind !== 'ram' && !pose) {
       if (unit.swing > 0) frame = 3
       else if (flying) frame = Math.sin(phase) > 0 ? 1 : 2
       else if (unit.moving) frame = [1, 0, 2, 0][Math.floor(phase / 1.6) % 4]
     }
-    const bob = shell.reduce ? 0 : flying ? Math.sin(phase * 0.4) * 7 : unit.moving ? Math.abs(Math.sin(phase)) * 3 : 0
+    const bob = shell.reduce ? 0 : flying ? Math.sin(phase * 0.4) * 7 : unit.moving && !pose ? Math.abs(Math.sin(phase)) * 3 : 0
     const breath = shell.reduce || unit.moving ? 0 : Math.sin(clock * 3 + unit.id) * 0.018
     const lunge = unit.swing > 0 ? Math.sin((0.3 - unit.swing) / 0.3 * Math.PI) * 7 * unit.facing : 0
     const x = unit.x + lunge
-    const foot = y - bob - (flying ? 84 : 0)
+    const foot = y - bob - lift - (flying ? 84 : 0)
     ctx.fillStyle = '#10204038'
     ctx.beginPath()
-    ctx.ellipse(unit.x, y + 1, size * 0.32, 5, 0, 0, Math.PI * 2)
+    ctx.ellipse(unit.x, y + 1, size * 0.32 * (1 - lift / 130), 5 * (1 - lift / 130), 0, 0, Math.PI * 2)
     ctx.fill()
-    drawFrame(ctx, atlas, `${kind}${frame}`, x, foot, {
+    drawFrame(ctx, atlas, pose || `${kind}${frame}`, x, foot, {
       scale: size / base[3],
       flip: unit.facing < 0,
-      tilt: unit.stun > 0 ? Math.sin(clock * 20) * 0.08 : unit.hurt > 0 ? -0.1 : 0,
+      tilt: unit.stun > 0 ? Math.sin(clock * 20) * 0.08 : unit.hurt > 0 && !pose ? -0.1 : 0,
       sx: 1 - breath, sy: 1 + breath,
     })
     if (unit.stun > 0) {
@@ -339,6 +439,39 @@ export async function mountRampart(root: HTMLElement) {
       }
     }
     health(x, foot - size - 12, unit, foe)
+  }
+
+  function drawCamp(y: number) {
+    const left = run.camp / run.campMax
+    const fallen = left <= 0
+    const name = fallen ? 'camp1' : 'camp0'
+    const jolt = rattle > 0 && !shell.reduce ? Math.sin(clock * 90) * 2.5 : 0
+    drawFrame(ctx, atlas, name, CAMP + 20 + jolt, y + 5, { scale: (fallen ? 160 : 170) / atlas.frames[name][3] })
+    // Fires spread as the camp weakens.
+    const fires = fallen ? 4 : left < 0.3 ? 3 : left < 0.6 ? 2 : left < 0.85 ? 1 : 0
+    for (let i = 0; i < fires; i++) {
+      const x = CAMP - 34 + [0, 74, 34, 108][i]
+      const base = y - [22, 40, 74, 14][i]
+      const flick = shell.reduce ? 0 : Math.sin(clock * 13 + i * 2)
+      for (const [color, size] of [['#ff6a1f', 1], ['#ffc83d', 0.62]] as const) {
+        ctx.fillStyle = color
+        ctx.beginPath()
+        ctx.moveTo(x - 10 * size, base)
+        ctx.quadraticCurveTo(x - 11 * size, base - 14 * size, x + flick * 3, base - (30 + flick * 5) * size)
+        ctx.quadraticCurveTo(x + 11 * size, base - 14 * size, x + 10 * size, base)
+        ctx.quadraticCurveTo(x, base + 6 * size, x - 10 * size, base)
+        ctx.fill()
+      }
+    }
+    if (fallen) return
+    ctx.fillStyle = '#141433cc'
+    ctx.beginPath()
+    ctx.roundRect(CAMP - 42, y - 194, 124, 13, 6.5)
+    ctx.fill()
+    ctx.fillStyle = '#ff6a5c'
+    ctx.beginPath()
+    ctx.roundRect(CAMP - 40, y - 192, Math.max(6, 120 * left), 9, 4.5)
+    ctx.fill()
   }
 
   function draw() {
@@ -393,7 +526,7 @@ export async function mountRampart(root: HTMLElement) {
         ctx.stroke()
       }
     }
-    drawFrame(ctx, atlas, 'camp0', CAMP + 20, y + 5, { scale: 170 / atlas.frames.camp0[3] })
+    drawCamp(y)
     const damaged = run.phase === 'over'
     drawFrame(ctx, atlas, 'castle0', CASTLE - 48, y + 6, { scale: 232 / atlas.frames.castle0[3], tilt: damaged ? -0.12 : 0, sy: damaged ? 0.7 : 1 })
 
@@ -410,8 +543,8 @@ export async function mountRampart(root: HTMLElement) {
         ctx.ellipse(run.hero.x, y + 10, 36 + Math.sin(clock * 8) * 3, 9, 0, 0, Math.PI * 2)
         ctx.stroke()
       }
-      character(run.hero, false, y + 10)
     }
+    drawHero(y + 10)
     if (run.hero.goal !== null) {
       ctx.strokeStyle = '#ffffffaa'
       ctx.lineWidth = 2.5
@@ -423,7 +556,8 @@ export async function mountRampart(root: HTMLElement) {
       const total = Math.max(1, Math.abs(shot.to - shot.from))
       const t = Math.min(1, Math.abs(shot.x - shot.from) / total)
       const end = shot.high ? 108 : 32
-      const sy = y - 38 - (end - 38) * t - Math.sin(t * Math.PI) * Math.min(46, total * 0.2)
+      const start = shot.foe ? 118 : 38
+      const sy = y - start - (end - start) * t - Math.sin(t * Math.PI) * Math.min(46, total * 0.2)
       if (shot.kind === 'bolt') {
         ctx.fillStyle = '#8be9ff66'
         ctx.beginPath()
@@ -435,7 +569,7 @@ export async function mountRampart(root: HTMLElement) {
         ctx.fill()
       } else {
         const dir = Math.sign(shot.to - shot.from) || 1
-        ctx.strokeStyle = '#3a2418'
+        ctx.strokeStyle = shot.foe ? '#a3231c' : '#3a2418'
         ctx.lineWidth = 3
         ctx.beginPath()
         ctx.moveTo(shot.x - 13 * dir, sy + (0.5 - t) * 8)
@@ -492,7 +626,9 @@ export async function mountRampart(root: HTMLElement) {
     mapCtx.fillStyle = '#7cc4ff'
     mapCtx.fillRect(at(CASTLE) - 4 * unit, height * 0.2, 6 * unit, height * 0.6)
     mapCtx.fillStyle = '#ff7a6a'
+    mapCtx.globalAlpha = run.camp > 0 ? 1 : 0.35
     mapCtx.fillRect(at(CAMP) - 2 * unit, height * 0.2, 6 * unit, height * 0.6)
+    mapCtx.globalAlpha = 1
     for (const post of run.outposts) {
       mapCtx.fillStyle = post.owner === 'ally' ? '#4d9dff' : post.owner === 'enemy' ? '#ff5a4a' : '#ffffff99'
       mapCtx.fillRect(at(post.x) - 2 * unit, height * 0.25, 4 * unit, height * 0.5)
@@ -521,7 +657,7 @@ export async function mountRampart(root: HTMLElement) {
   canvas.onpointerup = event => {
     if (drag && !drag.moved && shell.playing() && run.phase === 'battle' && run.hero.down <= 0) {
       const box = canvas.getBoundingClientRect()
-      run.hero.goal = Math.max(CASTLE + 40, Math.min(CAMP - 70, camera + (event.clientX - box.left) / view.scale))
+      run.hero.goal = Math.max(CASTLE + 40, Math.min(GATE - 16, camera + (event.clientX - box.left) / view.scale))
       looking = 0
     }
     drag = null
@@ -556,6 +692,8 @@ export async function mountRampart(root: HTMLElement) {
   let saved = 0
   shell.loop(dt => {
     clock += dt
+    rattle = Math.max(0, rattle - dt)
+    battered.wait -= dt
     looking = drag?.moved ? 2.6 : Math.max(0, looking - dt)
     if (!looking) {
       const target = limit(run.hero.x - view.w * 0.38)
@@ -575,6 +713,7 @@ export async function mountRampart(root: HTMLElement) {
   shell.onDestroy(() => {
     observer.disconnect()
     window.clearTimeout(ending)
+    window.clearTimeout(reveal)
     window.clearTimeout(bannerTimer)
   })
   camera = limit(run.hero.x - view.w * 0.38)
@@ -582,6 +721,6 @@ export async function mountRampart(root: HTMLElement) {
   hud()
   showPicker()
   shell.start()
-  if (run.phase === 'battle' && run.time < 1) banner('Hold the castle! Send troops and take outposts')
+  if (run.phase === 'battle' && run.time < 1) banner('Hold your castle and break the enemy camp!')
   return shell
 }
