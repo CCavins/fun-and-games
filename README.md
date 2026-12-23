@@ -29,7 +29,9 @@ A portrait-first arcade with sixteen games. Pick one, use the info button for in
 
 The arcade and menus follow the device theme, or choose system, light or dark with the theme button. Games respect the reduced motion setting. Rampart Rush and Firefly Swarm have music, with its own switch in the pause menu.
 
-After the first full load, the site keeps a local copy of the arcade and every game. Scores, progress and settings already stay on this device, so later visits work with little or no internet.
+The arcade keeps a copy of itself on the device so it works with little or no internet. The menu is saved first, then every game is saved in the background, one whole game at a time. Tap a game before its turn and it jumps the queue. A line under the game list shows how many are ready, and saving picks up where it left off after a dropped connection. A new version is downloaded in the background and takes over the next time the site is opened. Scores, progress and settings stay on the device too.
+
+On iPhone and iPad, Safari can clear saved sites that haven't been opened for a while. Adding the arcade to the Home Screen avoids that; it starts with its own empty scores.
 
 ## Play locally
 
@@ -60,7 +62,7 @@ npm run pages
 git add index.html site-assets sw.js
 ```
 
-The `site-assets/` directory and `sw.js` are generated; don't store hand-written files there. The verification workflow rebuilds and checks the committed release. GitHub's built-in Pages deployment publishes it when the change lands on `main`. This avoids serving TypeScript to browsers or racing two deployments. The service worker stores that release on the device after the first successful visit.
+The `site-assets/` directory and `sw.js` are generated; don't store hand-written files there. The verification workflow rebuilds and checks the committed release. GitHub's built-in Pages deployment publishes it when the change lands on `main`. This avoids serving TypeScript to browsers or racing two deployments. `sw.js` is built from `scripts/sw.js`, which saves the release on players' devices.
 
 Play at [ccavins.github.io/fun-and-games/](https://ccavins.github.io/fun-and-games/). Asset paths are relative to support the project subdirectory.
 

@@ -1,46 +1,177 @@
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { cacheName, releaseFiles, serviceWorkerSource, writeServiceWorker } from './offline.mjs'
+import vm from 'node:vm'
+import { MEDALS } from '../src/medals.ts'
+import { gameId, releaseGroups, serviceWorkerSource } from './offline.mjs'
 
-function release() {
-  const dir = mkdtempSync(join(tmpdir(), 'fag-offline-'))
-  mkdirSync(join(dir, 'site-assets'))
-  writeFileSync(join(dir, 'index.html'), '<!doctype html><title>Fun & Games</title>')
-  writeFileSync(join(dir, 'site-assets', 'index-abc.js'), 'console.log(1)')
-  writeFileSync(join(dir, 'site-assets', 'words-xyz.txt'), 'apple\nberry\n')
-  return dir
+const SITE = 'https://example.test/fun-and-games/'
+const release = {
+  entry: 'index-1.js',
+  shell: ['index.html', 'site-assets/index-1.js'],
+  menu: ['site-assets/cover.webp'],
+  games: {
+    alpha: ['site-assets/alpha.js', 'site-assets/shared.js'],
+    beta: ['site-assets/beta.js', 'site-assets/shared.js'],
+    gamma: ['site-assets/gamma.js', 'site-assets/gamma.webp'],
+  },
 }
 
-test('the offline worker lists every published file', () => {
-  const dir = release()
-  try {
-    const files = releaseFiles(dir)
-    assert.deepEqual(files, ['index.html', 'site-assets/index-abc.js', 'site-assets/words-xyz.txt'])
-    const cache = cacheName(dir, files)
-    assert.match(cache, /^fag-offline-[0-9a-f]{12}$/)
-    const source = serviceWorkerSource(cache, files)
-    assert.match(source, new RegExp(`const CACHE = '${cache}'`))
-    assert.match(source, /"\.\/index\.html"/)
-    assert.match(source, /"\.\/site-assets\/index-abc\.js"/)
-    assert.match(source, /"\.\/site-assets\/words-xyz\.txt"/)
-    assert.doesNotMatch(source, /__CACHE__|__PRECACHE__/)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+type Store = Map<string, Map<string, Response>>
+
+/** Run the real worker against a pretend network and Cache Storage. */
+function worker(plan = release, cache = 'fag-offline-1', store: Store = new Map()) {
+  const net = { down: new Set<string>(), portal: false, asked: [] as string[] }
+  const listeners: Record<string, (event: any) => void> = {}
+  const messages: any[] = []
+  const key = (request: string | Request) => typeof request === 'string' ? request : request.url
+  const open = async (name: string) => {
+    const files = store.get(name) ?? new Map<string, Response>()
+    store.set(name, files)
+    return {
+      put: async (request: string, response: Response) => { files.set(key(request), response) },
+      match: async (request: string) => files.get(key(request))?.clone(),
+      delete: async (request: string) => files.delete(key(request)),
+      keys: async () => [...files.keys()].map(url => ({ url })),
+    }
   }
+  const fetch = async (request: string | Request) => {
+    const file = key(request).slice(SITE.length)
+    net.asked.push(file)
+    if (net.portal) return new Response('<h1>Sign in to Wi-Fi</h1>', { headers: { 'content-type': 'text/html' } })
+    if (net.down.has(file) || net.down.has('*')) throw new TypeError('Failed to fetch')
+    const page = file === 'index.html'
+    return new Response(page ? `<script src="./site-assets/${plan.entry}"></script>` : file, { headers: { 'content-type': page ? 'text/html' : 'text/plain' } })
+  }
+  const self = {
+    location: { href: `${SITE}sw.js` },
+    addEventListener: (type: string, listener: (event: any) => void) => { listeners[type] = listener },
+    skipWaiting: async () => {},
+    clients: {
+      claim: async () => {},
+      matchAll: async () => [{ url: SITE, postMessage: (message: unknown) => messages.push(message) }],
+    },
+  }
+  vm.runInNewContext(serviceWorkerSource(cache, plan), {
+    self, fetch, URL, Response, Request, Blob, AbortController, setTimeout, clearTimeout,
+    caches: { open, keys: async () => [...store.keys()], delete: async (name: string) => store.delete(name) },
+  })
+  const send = (type: string, data: object = {}) => {
+    let work: Promise<unknown> = Promise.resolve()
+    listeners[type]({ ...data, waitUntil: (promise: Promise<unknown>) => { work = promise } })
+    return work
+  }
+  return {
+    net, store, messages,
+    install: () => send('install'),
+    activate: () => send('activate'),
+    warm: (focus = '') => send('message', { data: { type: 'warm', focus } }),
+    saved: () => [...store.get(cache)?.keys() ?? []].map(url => url.slice(SITE.length)).filter(file => file !== '__unfinished__'),
+    page(url: string) {
+      let answer: Promise<Response> | undefined
+      listeners.fetch({ request: { method: 'GET', url }, respondWith: (response: Promise<Response>) => { answer = response } })
+      return answer
+    },
+  }
+}
+
+test('a first visit saves the menu, then the tapped game, then the rest', async () => {
+  const site = worker()
+  await site.install()
+  assert.deepEqual(site.saved().sort(), [...release.shell].sort())
+  await site.activate()
+  site.net.asked.length = 0
+  await site.warm('gamma')
+  assert.deepEqual(site.net.asked.slice(0, 2), release.games.gamma)
+  assert.equal(site.net.asked.length, 6)
+  assert.equal(site.saved().length, 8)
+  const { ready, total, complete, done } = site.messages.at(-1)
+  assert.deepEqual({ ready, total, complete, done }, { ready: 3, total: 3, complete: true, done: true })
 })
 
-test('a changed file gets a new offline cache', () => {
-  const dir = release()
-  try {
-    const before = writeServiceWorker(dir)
-    writeFileSync(join(dir, 'site-assets', 'index-abc.js'), 'console.log(2)')
-    const after = writeServiceWorker(dir)
-    assert.notEqual(before.cache, after.cache)
-    assert.equal(readFileSync(join(dir, 'sw.js'), 'utf8').includes(after.cache), true)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+test('a failed file keeps the others and only it is fetched again', async () => {
+  const site = worker()
+  await site.install()
+  site.net.down.add('site-assets/beta.js')
+  await site.warm()
+  assert.equal(site.saved().length, 7)
+  assert.equal(site.messages.at(-1).ready, 2)
+  assert.equal(site.messages.at(-1).complete, false)
+  site.net.down.clear()
+  site.net.asked.length = 0
+  await site.warm()
+  assert.deepEqual(site.net.asked, ['site-assets/beta.js'])
+  assert.equal(site.messages.at(-1).complete, true)
+})
+
+test('a Wi-Fi sign-in page is never saved', async () => {
+  const site = worker()
+  await site.install()
+  site.net.portal = true
+  await site.warm()
+  assert.deepEqual(site.saved().sort(), [...release.shell].sort())
+  const saved = await site.page(SITE)
+  assert.match(await saved!.text(), /index-1\.js/)
+})
+
+test('saved pages open offline, and other addresses are left to the network', async () => {
+  const site = worker()
+  await site.install()
+  await site.warm()
+  site.net.down.add('*')
+  for (const url of [SITE, `${SITE}?from=home`, `${SITE}index.html`]) assert.equal((await site.page(url))!.status, 200)
+  assert.equal(site.page(`${SITE}site-assets/unknown.txt`), undefined)
+  assert.equal(site.page('https://example.test/other-project/'), undefined)
+})
+
+const next = {
+  ...release,
+  entry: 'index-2.js',
+  shell: ['index.html', 'site-assets/index-2.js'],
+}
+
+test('an update never swaps a full offline copy for a partial one', async () => {
+  const first = worker()
+  await first.install()
+  await first.warm()
+
+  const update = worker(next, 'fag-offline-2', first.store)
+  update.net.down.add('site-assets/index-2.js')
+  await assert.rejects(update.install())
+  assert.equal(first.saved().length, 8)
+
+  update.net.down.clear()
+  update.net.asked.length = 0
+  await update.install()
+  // Only what changed is downloaded again.
+  assert.deepEqual(update.net.asked, ['site-assets/index-2.js'])
+  assert.equal(update.saved().length, 8)
+  await update.activate()
+  assert.deepEqual([...first.store.keys()], ['fag-offline-2'])
+})
+
+test('a half-saved release does not hold back an update', async () => {
+  const first = worker()
+  await first.install()
+  const update = worker(next, 'fag-offline-2', first.store)
+  update.net.down.add('site-assets/gamma.webp')
+  await update.install()
+  assert.deepEqual(update.saved().sort(), [...next.shell].sort())
+})
+
+test('each game folder maps to a game id and gets its own file list', () => {
+  const folders = readdirSync('src', { withFileTypes: true }).filter(item => item.isDirectory() && existsSync(`src/${item.name}/play.ts`))
+  assert.deepEqual(folders.map(item => gameId(item.name)).sort(), Object.keys(MEDALS).sort())
+
+  const manifest = {
+    'index.html': { file: 'site-assets/index.js', css: ['site-assets/index.css'], assets: ['site-assets/cover.webp'] },
+    '_shared.js': { file: 'site-assets/shared.js', imports: ['index.html'] },
+    'game/play.ts': { file: 'site-assets/siege.js', imports: ['index.html', '_shared.js'], assets: ['site-assets/atlas.webp'] },
   }
+  assert.deepEqual(releaseGroups(manifest, ['site-assets/extra.txt']), {
+    entry: 'index.js',
+    shell: ['index.html', 'site-assets/index.js', 'site-assets/index.css'],
+    menu: ['site-assets/cover.webp', 'site-assets/extra.txt'],
+    games: { siege: ['site-assets/siege.js', 'site-assets/atlas.webp', 'site-assets/shared.js'] },
+  })
 })
