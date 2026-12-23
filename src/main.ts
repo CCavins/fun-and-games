@@ -8,6 +8,7 @@ import { backdrops } from './covers.ts'
 import { dailyGame, openGame } from './profile.ts'
 import { enterDaily, leaveDaily } from './slot.ts'
 import { currentRoute } from './router.ts'
+import { registerOffline } from './offline.ts'
 
 applyTheme()
 watchTheme(() => {
@@ -63,10 +64,11 @@ async function render(): Promise<void> {
     console.error(error)
     if (current !== visit) return
     loading = 0
-    app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Check your connection and try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
+    app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Connect once so it can be saved on this device, then try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
     app.querySelector('button')!.onclick = () => location.reload()
   }
 }
 
 window.addEventListener('hashchange', () => void render())
 void render()
+registerOffline()

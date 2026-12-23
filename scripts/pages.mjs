@@ -6,6 +6,7 @@ copyFileSync('node_modules/@fontsource-variable/outfit/LICENSE', 'dist/site-asse
 const assets = readdirSync('dist/site-assets')
 cpSync('dist/site-assets', 'site-assets', { recursive: true })
 copyFileSync('dist/index.html', 'index.html')
+copyFileSync('dist/sw.js', 'sw.js')
 for (const name of readdirSync('site-assets')) {
   if (!assets.includes(name)) unlinkSync(`site-assets/${name}`)
 }

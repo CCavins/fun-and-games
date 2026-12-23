@@ -23,7 +23,7 @@ jobs:
       - run: npm run pages
       - name: Check the committed release matches the sources
         run: |
-          if [ -n "$(git status --porcelain -- index.html site-assets)" ]; then
-            echo "::error::Run npm run pages and commit index.html and site-assets."
+          if [ -n "$(git status --porcelain -- index.html site-assets sw.js)" ]; then
+            echo "::error::Run npm run pages and commit index.html, site-assets and sw.js."
             exit 1
           fi

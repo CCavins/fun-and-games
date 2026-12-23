@@ -29,6 +29,8 @@ A portrait-first arcade with sixteen games. Pick one, use the info button for in
 
 The arcade and menus follow the device theme, or choose system, light or dark with the theme button. Games respect the reduced motion setting. Rampart Rush and Firefly Swarm have music, with its own switch in the pause menu.
 
+After the first full load, the site keeps a local copy of the arcade and every game. Scores, progress and settings already stay on this device, so later visits work with little or no internet.
+
 ## Play locally
 
 ```bash
@@ -55,10 +57,10 @@ Pages publishes **Deploy from a branch → main → / (root)**. Edit the sources
 npm ci
 npm test
 npm run pages
-git add index.html site-assets
+git add index.html site-assets sw.js
 ```
 
-The `site-assets/` directory is generated; don't store hand-written files there. The verification workflow rebuilds and checks the committed release. GitHub's built-in Pages deployment publishes it when the change lands on `main`. This avoids serving TypeScript to browsers or racing two deployments.
+The `site-assets/` directory and `sw.js` are generated; don't store hand-written files there. The verification workflow rebuilds and checks the committed release. GitHub's built-in Pages deployment publishes it when the change lands on `main`. This avoids serving TypeScript to browsers or racing two deployments. The service worker stores that release on the device after the first successful visit.
 
 Play at [ccavins.github.io/fun-and-games/](https://ccavins.github.io/fun-and-games/). Asset paths are relative to support the project subdirectory.
 
