@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && node scripts/offline.mjs",
     "pages": "npm run build && node scripts/pages.mjs",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test scripts/*.test.ts && npm run balance",
