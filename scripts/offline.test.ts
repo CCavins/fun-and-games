@@ -43,7 +43,9 @@ function worker(plan = release, cache = 'fag-offline-1', store: Store = new Map(
     const page = file === 'index.html'
     return new Response(page ? `<script src="./site-assets/${plan.entry}"></script>` : file, { headers: { 'content-type': page ? 'text/html' : 'text/plain' } })
   }
+  const registration = { waiting: null as object | null }
   const self = {
+    registration,
     location: { href: `${SITE}sw.js` },
     addEventListener: (type: string, listener: (event: any) => void) => { listeners[type] = listener },
     skipWaiting: async () => {},
@@ -62,7 +64,7 @@ function worker(plan = release, cache = 'fag-offline-1', store: Store = new Map(
     return work
   }
   return {
-    net, store, messages,
+    net, store, messages, registration,
     install: () => send('install'),
     activate: () => send('activate'),
     warm: (focus = '') => send('message', { data: { type: 'warm', focus } }),
@@ -150,6 +152,17 @@ test('an update never swaps a full offline copy for a partial one', async () => 
   assert.deepEqual([...first.store.keys()], ['fag-offline-2'])
 })
 
+test('a game added in an update is saved before the update takes over', async () => {
+  const first = worker()
+  await first.install()
+  await first.warm()
+  const added = { ...next, games: { ...next.games, delta: ['site-assets/delta.js'] } }
+  const update = worker(added, 'fag-offline-2', first.store)
+  await update.install()
+  assert.deepEqual(update.net.asked.sort(), ['index.html', 'site-assets/delta.js', 'site-assets/index-2.js'])
+  assert.ok(update.saved().includes('site-assets/delta.js'))
+})
+
 test('a half-saved release does not hold back an update', async () => {
   const first = worker()
   await first.install()
@@ -157,6 +170,16 @@ test('a half-saved release does not hold back an update', async () => {
   update.net.down.add('site-assets/gamma.webp')
   await update.install()
   assert.deepEqual(update.saved().sort(), [...next.shell].sort())
+})
+
+test('background saving stops once a newer release is waiting to take over', async () => {
+  const site = worker()
+  await site.install()
+  site.net.asked.length = 0
+  site.registration.waiting = {}
+  await site.warm()
+  assert.deepEqual(site.net.asked, [])
+  assert.equal(site.messages.at(-1).done, true)
 })
 
 test('each game folder maps to a game id and gets its own file list', () => {

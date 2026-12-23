@@ -1,27 +1,38 @@
 /**
  * The page's side of offline play. scripts/sw.js does the saving; this tells it
- * which game to save first, asks again after a bad connection and shows how far
- * it has got.
+ * which game to save first, shows how far it has got, and moves to a newly
+ * published release as soon as it is saved and nobody is mid-game.
  */
 interface State { ready: number; total: number; complete: boolean; done: boolean }
 
 let focus = ''
 let state: State | null = null
-let started = false
+let registration: ServiceWorkerRegistration | null = null
 let delay = 5000
 let retry = 0
+let checked = 0
+/** When the screen last changed. */
+let changed = 0
+/** A newer release has taken over, but this page is still the old one. */
+let stale = false
 
 export function registerOffline(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
-  if (document.readyState === 'complete') void start()
-  else window.addEventListener('load', () => void start(), { once: true })
+  if (document.readyState === 'complete') start()
+  else window.addEventListener('load', start, { once: true })
 }
 
-/** Save this game first, or nothing in particular on the menu. */
+/** Call on each screen change, with the game on screen or '' for the menus. */
 export function focusOffline(game: string): void {
   focus = game
+  changed = Date.now()
   show()
+  if (!registration) return
+  // The last game has saved by now, so this is a safe moment to move over.
+  if (stale) return location.reload()
+  update()
   warm()
+  check()
 }
 
 /**
@@ -35,24 +46,15 @@ export async function reloadLatest(): Promise<void> {
   location.reload()
 }
 
-async function takeLatest(): Promise<void> {
-  const registration = await navigator.serviceWorker.getRegistration()
-  if (!registration) return
-  // Fails when offline; a release saved earlier can still take over.
-  await registration.update().catch(() => {})
-  const installing = registration.installing
-  if (installing) {
-    await new Promise<void>(resolve => {
-      const check = () => { if (installing.state !== 'installing') resolve() }
-      installing.addEventListener('statechange', check)
-      check()
-    })
-  }
-  await switchRelease()
-}
-
-async function start(): Promise<void> {
+function start(): void {
   const worker = navigator.serviceWorker
+  let controlled = Boolean(worker.controller)
+  worker.addEventListener('controllerchange', () => {
+    // The first worker taking charge of a first visit is not a new release.
+    if (!controlled) controlled = true
+    else if (quiet()) location.reload()
+    else stale = true
+  })
   worker.addEventListener('message', event => {
     if (event.data?.type !== 'offline') return
     state = event.data as State
@@ -67,41 +69,86 @@ async function start(): Promise<void> {
     if (state.done) delay = Math.min(delay * 2, 60000)
   })
   worker.startMessages()
-  try {
-    const registration = await worker.register('./sw.js', { updateViaCache: 'none' })
-    started = true
-    // A release saved on an earlier visit takes over before play starts.
-    void switchRelease().then(switched => { if (switched) location.reload() })
-    window.addEventListener('online', warm)
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState !== 'visible') return
-      void registration.update().catch(() => {})
-      warm()
-    })
-    // Installed to the home screen: ask the browser not to clear the saved games.
-    if (matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.()
+  window.addEventListener('online', () => {
+    check(true)
     warm()
-  } catch {
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return
+    if (quiet()) update()
+    check()
+    warm()
+  })
+  // Tabs and home-screen apps can stay open for days.
+  setInterval(() => { if (document.visibilityState === 'visible') check() }, 15 * 60000)
+  // Installed to the home screen: ask the browser not to clear the saved games.
+  if (matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.()
+  changed = Date.now()
+  void connect().then(() => {
+    update()
+    warm()
+  }).catch(() => {
     // Without a worker the site still plays online.
+  })
+}
+
+async function connect(): Promise<void> {
+  const next = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+  registration = next
+  next.onupdatefound = () => watch(next.installing)
+  watch(next.installing)
+}
+
+function watch(next: ServiceWorker | null): void {
+  if (!next) return
+  next.onstatechange = () => {
+    if (next.state === 'installed' && quiet()) update()
+    // The download broke off. What arrived is kept, so trying again picks it up.
+    if (next.state === 'redundant') setTimeout(() => check(true), 30000)
   }
 }
 
-/**
- * Hand over to a release that is waiting. Resolves false if there is none, and
- * stays pending while another open tab holds the old one.
- */
-async function switchRelease(): Promise<boolean> {
-  const next = (await navigator.serviceWorker.getRegistration())?.waiting
-  if (!next || !navigator.serviceWorker.controller) return false
-  return new Promise(resolve => {
-    navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true })
-    next.postMessage({ type: 'update' })
+/** Ask the site whether a newer release has been published. */
+function check(now = false): void {
+  if (!now && Date.now() - checked < 60000) return
+  checked = Date.now()
+  void connect().then(() => registration?.update()).catch(() => {})
+}
+
+/** Switch to a release that is saved and waiting, if there is one. */
+function update(): void {
+  if (navigator.serviceWorker.controller) registration?.waiting?.postMessage({ type: 'update' })
+}
+
+/** A reload now loses nothing: the screen only just opened, or a menu is sitting untouched. */
+function quiet(): boolean {
+  if (Date.now() - changed < 3000) return true
+  const search = document.querySelector<HTMLInputElement>('#find')
+  return !focus && window.scrollY < 100 && !search?.value && document.activeElement !== search
+}
+
+async function takeLatest(): Promise<void> {
+  await connect()
+  // Fails when offline; a release saved earlier can still take over.
+  await registration!.update().catch(() => {})
+  const installing = registration!.installing
+  if (installing) {
+    await new Promise<void>(resolve => {
+      const done = () => { if (installing.state !== 'installing') resolve() }
+      installing.addEventListener('statechange', done)
+      done()
+    })
+  }
+  if (!registration!.waiting || !navigator.serviceWorker.controller) return
+  await new Promise(resolve => {
+    navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true })
+    update()
   })
 }
 
 function warm(): void {
-  if (!started) return
-  void navigator.serviceWorker.ready.then(registration => registration.active?.postMessage({ type: 'warm', focus }))
+  if (!registration) return
+  void navigator.serviceWorker.ready.then(ready => ready.active?.postMessage({ type: 'warm', focus }))
 }
 
 function show(): void {

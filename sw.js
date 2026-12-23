@@ -5,12 +5,12 @@
  * so the page and its bundles always come from the same release, however bad the
  * connection is. Only downloads that pass a check are ever written to the cache.
  */
-const CACHE = 'fag-offline-d1b48b957d82'
+const CACHE = 'fag-offline-6f9305b903e7'
 const RELEASE = {
-  "entry": "index-C4Kn0wtX.js",
+  "entry": "index-CZhoIs7a.js",
   "shell": [
     "index.html",
-    "site-assets/index-C4Kn0wtX.js",
+    "site-assets/index-CZhoIs7a.js",
     "site-assets/index-78omlqcc.css"
   ],
   "menu": [
@@ -35,70 +35,70 @@ const RELEASE = {
   ],
   "games": {
     "bounce": [
-      "site-assets/play-DJfehK1j.js",
+      "site-assets/play-D5fy2bwr.js",
       "site-assets/play-CQEkRsRi.css",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "catch": [
-      "site-assets/play-90DKYEMW.js",
+      "site-assets/play-BUc9q7rJ.js",
       "site-assets/play-BnaagsJJ.css",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "comet": [
-      "site-assets/play-D0LuPmpP.js",
+      "site-assets/play-2ohCt7lP.js",
       "site-assets/play-BVhK09aL.css",
       "site-assets/atlas-DmASdeT7.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "dash": [
-      "site-assets/play-CRl9o3a3.js",
+      "site-assets/play-BRuoxkGw.js",
       "site-assets/play-AIaf9wPq.css",
       "site-assets/forest-0H51cYWA.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "echo": [
-      "site-assets/play-En0L2sN5.js",
+      "site-assets/play-CjA9z6Vi.js",
       "site-assets/play-JLkGBuNQ.css",
       "site-assets/singers-CiBPky9I.webp",
       "site-assets/venue0-tTLN7YbO.webp",
       "site-assets/venue1-DQoVZoAv.webp",
       "site-assets/venue2-3szdG_wb.webp",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "siege": [
-      "site-assets/play-Bji_BQq7.js",
+      "site-assets/play-DRcadiAL.js",
       "site-assets/play-D1XcjdQj.css",
       "site-assets/atlas-C-zw3Vw2.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "hop": [
-      "site-assets/play-C_k0fjHn.js",
+      "site-assets/play-CoXEP9Jb.js",
       "site-assets/play-D4QJogmq.css",
       "site-assets/atlas-CxbncYYH.webp",
       "site-assets/floor0-DBvHTsnb.webp",
@@ -109,33 +109,33 @@ const RELEASE = {
       "site-assets/floor5-Tan51OOz.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "match": [
-      "site-assets/play-Dp2bZvHq.js",
+      "site-assets/play-DpBzdCSi.js",
       "site-assets/play-DsIQ9CVl.css",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "merge": [
-      "site-assets/play-hy9HbxAd.js",
+      "site-assets/play-ILbRMLJi.js",
       "site-assets/play-BUDN6UAB.css",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "pop": [
-      "site-assets/play-sy1smCJS.js",
+      "site-assets/play-DMVV-rqM.js",
       "site-assets/play-Lh-INwmM.css",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "rampart": [
-      "site-assets/play-D2PJxJvd.js",
+      "site-assets/play-qC7L54tX.js",
       "site-assets/play-CsId7_rO.css",
       "site-assets/atlas-D4dJeGMx.webp",
       "site-assets/hills-B2K9RIgE.webp",
@@ -143,58 +143,58 @@ const RELEASE = {
       "site-assets/ground-ddfVimm5.webp",
       "site-assets/music-7b9NFIky.m4a",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "slide": [
-      "site-assets/play-C-hD6fiS.js",
+      "site-assets/play-BSE9LCFH.js",
       "site-assets/play-AW2xYNSZ.css",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "snake": [
-      "site-assets/play-B2WiYKA4.js",
+      "site-assets/play-BRGh-LAN.js",
       "site-assets/play-j9hxanOv.css",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "stack": [
-      "site-assets/play-DnT6MUbP.js",
+      "site-assets/play-x0hbS7EG.js",
       "site-assets/play-iuM7LDdn.css",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "swarm": [
-      "site-assets/play-Dtsf8B9D.js",
+      "site-assets/play-DmD1zLV6.js",
       "site-assets/play-B1HT-Jj4.css",
       "site-assets/atlas-D6hX8psI.webp",
       "site-assets/music-B8s7d817.m4a",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ],
     "words": [
-      "site-assets/play-hxzaO0oE.js",
+      "site-assets/play-MdhnFPdI.js",
       "site-assets/play-1edaqksn.css",
       "site-assets/atlas-C00aMWyj.webp",
       "site-assets/words-Dp_qPINs.txt",
       "site-assets/jungle-DkrWSt7C.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DA-AU7g7.js",
-      "site-assets/shell-B-5Cs9hW.js",
+      "site-assets/shell-DLObilyu.js",
+      "site-assets/shell-DgVKLGfp.js",
       "site-assets/shell-CSXpdoYI.css"
     ]
   }
@@ -283,14 +283,14 @@ function nextBatch(left) {
 }
 
 /** Save what is missing from `wanted`. A failed file never undoes the others. */
-async function saveAll(wanted, progress = async () => {}) {
+async function saveAll(wanted, progress = async () => {}, replaced = () => false) {
   const failed = new Set()
   let strikes = 0
   for (;;) {
     while (waiting) await new Promise(resolve => setTimeout(resolve, 100))
     const left = new Set((await missing()).filter(file => wanted.includes(file) && !failed.has(file)))
     // Several failures in a row mean there is no connection to speak of.
-    if (!left.size || strikes >= 4) break
+    if (!left.size || strikes >= 4 || replaced()) break
     await Promise.all(nextBatch(left).map(async file => {
       const stored = await save(file).then(result => result.stored, () => false)
       if (stored) strikes = 0
@@ -327,7 +327,8 @@ async function pages() {
 function fill() {
   filling ??= (async () => {
     await report(false)
-    await saveAll(ALL, () => report(false))
+    // A newer release waiting to take over ends this one's background saving.
+    await saveAll(ALL, () => report(false), () => Boolean(self.registration?.waiting))
     await report(true)
   })().finally(() => { filling = null })
   return filling
@@ -379,8 +380,8 @@ self.addEventListener('message', event => {
     focus = game ?? ''
     event.waitUntil(fill())
   }
-  // Switching releases under a second open tab would pull its files away.
-  if (type === 'update') event.waitUntil(pages().then(open => open.length > 1 ? undefined : self.skipWaiting()))
+  // Every open tab moves over; src/offline.ts waits for a safe moment to reload.
+  if (type === 'update') event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener('fetch', event => {

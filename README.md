@@ -29,7 +29,9 @@ A portrait-first arcade with sixteen games. Pick one, use the info button for in
 
 The arcade and menus follow the device theme, or choose system, light or dark with the theme button. Games respect the reduced motion setting. Rampart Rush and Firefly Swarm have music, with its own switch in the pause menu.
 
-The arcade keeps a copy of itself on the device so it works with little or no internet. The menu is saved first, then every game is saved in the background, one whole game at a time. Tap a game before its turn and it jumps the queue. A line under the game list shows how many are ready, and saving picks up where it left off after a dropped connection. A new version is downloaded in the background and takes over the next time the site is opened. Scores, progress and settings stay on the device too.
+The arcade keeps a copy of itself on the device so it works with little or no internet. The menu is saved first, then every game is saved in the background, one whole game at a time. Tap a game before its turn and it jumps the queue. A line under the game list shows how many are ready, and saving picks up where it left off after a dropped connection. Scores, progress and settings stay on the device too.
+
+Players who are online get new versions without doing anything. The site checks when it is opened, when it comes back to the screen and between screens, downloads only the files that changed, then switches over while the player is on a menu or between games, never in the middle of one. Offline, the saved version keeps working until there is a connection. Changed and newly added games need no extra step beyond `npm run pages`.
 
 On iPhone and iPad, Safari can clear saved sites that haven't been opened for a while. Adding the arcade to the Home Screen avoids that; it starts with its own empty scores.
 
