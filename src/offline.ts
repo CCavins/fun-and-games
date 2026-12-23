@@ -24,12 +24,31 @@ export function focusOffline(game: string): void {
   warm()
 }
 
-/** Reload, moving to a newer release if one is already saved. */
+/**
+ * Reload on the newest release. A GitHub Pages deploy removes the old files, so
+ * a game that was not saved yet can only load from the new one.
+ */
 export async function reloadLatest(): Promise<void> {
   if ('serviceWorker' in navigator) {
-    await Promise.race([switchRelease(), new Promise(resolve => setTimeout(resolve, 2000))])
+    await Promise.race([takeLatest().catch(() => {}), new Promise(resolve => setTimeout(resolve, 15000))])
   }
   location.reload()
+}
+
+async function takeLatest(): Promise<void> {
+  const registration = await navigator.serviceWorker.getRegistration()
+  if (!registration) return
+  // Fails when offline; a release saved earlier can still take over.
+  await registration.update().catch(() => {})
+  const installing = registration.installing
+  if (installing) {
+    await new Promise<void>(resolve => {
+      const check = () => { if (installing.state !== 'installing') resolve() }
+      installing.addEventListener('statechange', check)
+      check()
+    })
+  }
+  await switchRelease()
 }
 
 async function start(): Promise<void> {
@@ -52,7 +71,7 @@ async function start(): Promise<void> {
     const registration = await worker.register('./sw.js', { updateViaCache: 'none' })
     started = true
     // A release saved on an earlier visit takes over before play starts.
-    void switchRelease().then(() => location.reload())
+    void switchRelease().then(switched => { if (switched) location.reload() })
     window.addEventListener('online', warm)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible') return
@@ -67,12 +86,15 @@ async function start(): Promise<void> {
   }
 }
 
-/** Resolves once a waiting release has taken over. Stays pending if there is none. */
-async function switchRelease(): Promise<void> {
+/**
+ * Hand over to a release that is waiting. Resolves false if there is none, and
+ * stays pending while another open tab holds the old one.
+ */
+async function switchRelease(): Promise<boolean> {
   const next = (await navigator.serviceWorker.getRegistration())?.waiting
-  if (!next || !navigator.serviceWorker.controller) return new Promise(() => {})
+  if (!next || !navigator.serviceWorker.controller) return false
   return new Promise(resolve => {
-    navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true })
+    navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true })
     next.postMessage({ type: 'update' })
   })
 }

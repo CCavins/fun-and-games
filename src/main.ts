@@ -67,7 +67,12 @@ async function render(): Promise<void> {
     if (current !== visit) return
     loading = 0
     app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Connect once so it can be saved on this device, then try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
-    app.querySelector('button')!.onclick = () => void reloadLatest()
+    const again = app.querySelector('button')!
+    again.onclick = () => {
+      again.disabled = true
+      again.textContent = 'Trying…'
+      void reloadLatest()
+    }
   }
 }
 
