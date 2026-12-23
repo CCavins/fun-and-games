@@ -114,7 +114,7 @@ function detail(game: Game): string {
 }
 
 const accent = '<svg viewBox="0 0 45 42" aria-hidden="true"><path d="m6 19 4-14m9 20L33 9m-9 27 16-3" stroke="#ffb925" stroke-linecap="round" stroke-width="7"/></svg>'
-const localNote = `<p class="local-note">${icon('device')}Progress saved on this device</p>`
+const localNote = `<p class="local-note">${icon('device')}Progress saved on this device</p><p class="local-note offline-note" data-offline role="status" hidden></p>`
 
 function picker(games: readonly Game[], profile: Profile): string {
   const categories = ['All', ...new Set(games.map(game => game.category))]

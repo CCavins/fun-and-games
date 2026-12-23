@@ -1,47 +1,63 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 const TEMPLATE = new URL('./sw.js', import.meta.url)
+const ENTRY = 'index.html'
 
-/** Files that make up one published release, relative to the site root. */
-export function releaseFiles(dir = 'dist') {
-  const files = ['index.html']
-  for (const name of readdirSync(join(dir, 'site-assets')).sort()) {
-    const path = join(dir, 'site-assets', name)
-    if (statSync(path).isFile()) files.push(`site-assets/${name}`)
+/** Siege Run lives in src/game/. Every other game's folder is its id. */
+export const gameId = folder => folder === 'game' ? 'siege' : folder
+
+/**
+ * What the site needs to open, what the menu draws, and what each game needs,
+ * worked out from Vite's build manifest.
+ */
+export function releaseGroups(manifest, published) {
+  const entry = manifest[ENTRY]
+  const shell = ['index.html', entry.file, ...entry.css ?? []]
+  const games = {}
+  for (const key of Object.keys(manifest).sort()) {
+    const folder = key.match(/^([^/]+)\/play\.ts$/)?.[1]
+    if (!folder) continue
+    const files = new Set()
+    const seen = new Set([ENTRY])
+    const visit = name => {
+      if (seen.has(name)) return
+      seen.add(name)
+      const chunk = manifest[name]
+      for (const file of [chunk.file, ...chunk.css ?? [], ...chunk.assets ?? []]) files.add(file)
+      for (const next of chunk.imports ?? []) visit(next)
+    }
+    visit(key)
+    games[gameId(folder)] = [...files].filter(file => !shell.includes(file))
   }
-  return files
+  const claimed = new Set([...shell, ...Object.values(games).flat()])
+  const menu = [...new Set([...entry.assets ?? [], ...published])].filter(file => !claimed.has(file))
+  return { entry: entry.file.split('/').pop(), shell, menu, games }
 }
 
-/** Cache name changes whenever any published file changes. */
-export function cacheName(dir, files) {
-  const hash = createHash('sha256')
-  for (const file of files) {
-    hash.update(file)
-    hash.update('\0')
-    hash.update(readFileSync(join(dir, file)))
-    hash.update('\0')
-  }
+export function serviceWorkerSource(cache, release) {
+  return readFileSync(TEMPLATE, 'utf8')
+    .replace('__CACHE__', () => cache)
+    .replace('__RELEASE__', () => JSON.stringify(release, null, 2))
+}
+
+/** Changes whenever any published file, or the worker itself, changes. */
+function cacheName(dir, files) {
+  const hash = createHash('sha256').update(readFileSync(TEMPLATE))
+  for (const file of files) hash.update(`\0${file}\0`).update(readFileSync(join(dir, file)))
   return `fag-offline-${hash.digest('hex').slice(0, 12)}`
 }
 
-export function serviceWorkerSource(cache, files) {
-  const precache = ['./', ...files.map(file => `./${file}`)]
-  return readFileSync(TEMPLATE, 'utf8')
-    .replace('__CACHE__', cache)
-    .replace('__PRECACHE__', JSON.stringify(precache, null, 2))
-}
-
 export function writeServiceWorker(dir = 'dist') {
-  const files = releaseFiles(dir)
-  if (!files.includes('index.html') || files.length < 2) {
-    throw new Error(`No release found in ${dir}`)
-  }
-  const cache = cacheName(dir, files)
-  writeFileSync(join(dir, 'sw.js'), serviceWorkerSource(cache, files))
-  return { cache, files }
+  const manifest = JSON.parse(readFileSync(join(dir, '.vite/manifest.json'), 'utf8'))
+  const published = readdirSync(join(dir, 'site-assets')).sort().map(name => `site-assets/${name}`)
+  const release = releaseGroups(manifest, published)
+  if (!Object.keys(release.games).length) throw new Error(`No games found in ${dir}`)
+  const cache = cacheName(dir, ['index.html', ...published])
+  writeFileSync(join(dir, 'sw.js'), serviceWorkerSource(cache, release))
+  return { cache, release }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

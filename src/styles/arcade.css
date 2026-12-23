@@ -213,6 +213,8 @@ html[data-theme="dark"] .streak.lit { color: #ffb55c; }
 .launch-btn:active { translate: 0 3px; box-shadow: 0 1px #4b2ac3; }
 .arcade .local-note { color: var(--soft); display: flex; font-size: 14.5px; margin-top: 30px; }
 .local-note .glyph { width: 17px; }
+.arcade .offline-note { margin-top: 2px; text-align: center; }
+.arcade .offline-note[hidden] { display: none; }
 
 /* Rules page */
 .arcade .all-games { color: var(--tint-ink); margin: 18px 0; }

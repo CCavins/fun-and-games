@@ -9,5 +9,7 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     assetsDir: 'site-assets',
+    // scripts/offline.mjs reads this to learn which files each game needs.
+    manifest: true,
   },
 })

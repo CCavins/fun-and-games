@@ -8,7 +8,7 @@ import { backdrops } from './covers.ts'
 import { dailyGame, openGame } from './profile.ts'
 import { enterDaily, leaveDaily } from './slot.ts'
 import { currentRoute } from './router.ts'
-import { registerOffline } from './offline.ts'
+import { focusOffline, registerOffline, reloadLatest } from './offline.ts'
 
 applyTheme()
 watchTheme(() => {
@@ -42,8 +42,10 @@ async function render(): Promise<void> {
   } else delete document.body.dataset.backdrop
   if (!game) {
     renderArcade(app, path)
+    focusOffline('')
     return
   }
+  focusOffline(game.id)
   if (featured) enterDaily(featured)
   openGame(game.id, Boolean(featured))
   document.title = `${game.name} · Fun & Games`
@@ -65,7 +67,7 @@ async function render(): Promise<void> {
     if (current !== visit) return
     loading = 0
     app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Connect once so it can be saved on this device, then try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
-    app.querySelector('button')!.onclick = () => location.reload()
+    app.querySelector('button')!.onclick = () => void reloadLatest()
   }
 }
 
