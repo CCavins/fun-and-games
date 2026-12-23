@@ -91,14 +91,14 @@ function nextBatch(left) {
 }
 
 /** Save what is missing from `wanted`. A failed file never undoes the others. */
-async function saveAll(wanted, progress = async () => {}) {
+async function saveAll(wanted, progress = async () => {}, replaced = () => false) {
   const failed = new Set()
   let strikes = 0
   for (;;) {
     while (waiting) await new Promise(resolve => setTimeout(resolve, 100))
     const left = new Set((await missing()).filter(file => wanted.includes(file) && !failed.has(file)))
     // Several failures in a row mean there is no connection to speak of.
-    if (!left.size || strikes >= 4) break
+    if (!left.size || strikes >= 4 || replaced()) break
     await Promise.all(nextBatch(left).map(async file => {
       const stored = await save(file).then(result => result.stored, () => false)
       if (stored) strikes = 0
@@ -135,7 +135,8 @@ async function pages() {
 function fill() {
   filling ??= (async () => {
     await report(false)
-    await saveAll(ALL, () => report(false))
+    // A newer release waiting to take over ends this one's background saving.
+    await saveAll(ALL, () => report(false), () => Boolean(self.registration?.waiting))
     await report(true)
   })().finally(() => { filling = null })
   return filling
@@ -187,8 +188,8 @@ self.addEventListener('message', event => {
     focus = game ?? ''
     event.waitUntil(fill())
   }
-  // Switching releases under a second open tab would pull its files away.
-  if (type === 'update') event.waitUntil(pages().then(open => open.length > 1 ? undefined : self.skipWaiting()))
+  // Every open tab moves over; src/offline.ts waits for a safe moment to reload.
+  if (type === 'update') event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener('fetch', event => {
