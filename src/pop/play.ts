@@ -20,14 +20,14 @@ export function mountPop(root: HTMLElement) {
     id: 'pop',
     name: 'Pond Pop',
     body: `
-      <div class="pop-stats">
+      <div class="hud-row pop-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span><b data-pops></b> pops left</span>
       </div>
       <div class="pop-goal"><span data-level></span><i><b data-bar></b></i><span data-goal></span></div>
       <div class="pond">
-        <div class="pop-board" role="group" aria-label="Lily pads. Tap a group of three or more."></div>
+        <div class="fit"><div class="pop-board sized" role="group" aria-label="Lily pads. Tap a group of three or more."></div></div>
         <p class="hint">${HINT}</p>
       </div>`,
     isOver: () => run.over,

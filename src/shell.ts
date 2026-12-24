@@ -88,6 +88,8 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   const get = <T extends HTMLElement = HTMLElement>(selector: string) => main.querySelector<T>(selector)!
   const menu = main.querySelector('dialog')!
   const counter = get('.countdown')
+  // Games are played with fast, repeated touches, so the browser's own zoom and menus stay out of the way.
+  for (const type of ['contextmenu', 'gesturestart', 'dblclick']) main.addEventListener(type, event => event.preventDefault())
 
   function playing(): boolean {
     return !destroyed && !menu.open && !stopTimer && !options.isOver()
@@ -252,12 +254,38 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
   }
 }
 
-/** Size a canvas for sharp drawing while keeping game coordinates fixed. */
+const watched = new WeakMap<HTMLCanvasElement, ResizeObserver>()
+
+/**
+ * Size a canvas for sharp drawing while keeping game coordinates fixed. It is
+ * resized when the board grows or shrinks, as on iPad or when a phone browser
+ * hides its toolbars.
+ */
 export function sharpCanvas(canvas: HTMLCanvasElement, width: number, height: number): CanvasRenderingContext2D {
-  const dpr = Math.min(2, window.devicePixelRatio || 1)
-  canvas.width = width * dpr
-  canvas.height = height * dpr
   const ctx = canvas.getContext('2d')!
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  const fit = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1)
+    // Enough pixels for the size on screen, within what a phone can redraw each frame.
+    const scale = Math.min(4, dpr * Math.max(1, canvas.clientWidth / width))
+    const wide = Math.round(width * scale)
+    const tall = Math.round(height * scale)
+    if (canvas.width === wide && canvas.height === tall && ctx.getTransform().a === scale) return
+    // Resizing wipes a canvas, and a paused game will not draw it again.
+    const old = document.createElement('canvas')
+    old.width = canvas.width
+    old.height = canvas.height
+    old.getContext('2d')!.drawImage(canvas, 0, 0)
+    canvas.width = wide
+    canvas.height = tall
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    if (old.width && old.height) ctx.drawImage(old, 0, 0, width, height)
+  }
+  watched.get(canvas)?.disconnect()
+  canvas.width = width
+  canvas.height = height
+  fit()
+  const observer = new ResizeObserver(fit)
+  observer.observe(canvas)
+  watched.set(canvas, observer)
   return ctx
 }

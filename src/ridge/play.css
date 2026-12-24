@@ -1,29 +1,12 @@
 .ridge {
-  height: 100dvh;
-  max-width: 1080px;
-  margin: auto;
-  padding: calc(var(--safe-t) + 8px) 10px calc(var(--safe-b) + 8px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   color: #fff;
   background: linear-gradient(#352649, #20192e);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  font-variant-numeric: tabular-nums;
+  --shell-w: 1080px;
 }
-.ridge > header, .ridge-stats {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  font-weight: 800;
-}
-.ridge > header { font-size: 21px; letter-spacing: -.03em; }
-.ridge > header > :last-child, .ridge-stats > :last-child { justify-self: end; }
+
 .ridge .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
-.ridge-stats strong { font-size: 27px; line-height: 1; }
-.ridge-stats .hearts, .ridge-stats .hearts span { display: flex; gap: 3px; color: #ff7586; }
+
+.ridge-stats .hearts, .ridge-stats .hearts span { color: #ff7586; }
 .ridge-stats .hearts .lost { color: #786488; }
 .ridge-field { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; }
 .ridge-field canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }

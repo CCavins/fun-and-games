@@ -35,12 +35,14 @@ export async function mountDash(root: HTMLElement) {
     name: 'Lane Dash',
     countdown: true,
     body: `
-      <div class="dash-stats">
+      <div class="hud-row dash-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
-      <canvas aria-label="Three-lane road. Swipe or use the arrows to change lanes, and swipe up to jump."></canvas>
+      <div class="fit">
+        <canvas aria-label="Three-lane road. Swipe or use the arrows to change lanes, and swipe up to jump."></canvas>
+      </div>
       <p class="hint">Tap a side or swipe to steer. Swipe up to jump logs.</p>`,
     isOver: () => run.over,
     score: () => run.score,

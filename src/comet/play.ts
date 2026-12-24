@@ -41,13 +41,15 @@ export async function mountComet(root: HTMLElement) {
     id: 'comet',
     name: 'Comet Golf',
     body: `
-      <div class="comet-stats">
+      <div class="hud-row comet-stats">
         <span data-hole></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
       <ol class="comet-card" data-card></ol>
-      <canvas tabindex="0" aria-label="Space golf hole. Drag back and let go to launch the comet, or use the arrow keys and Space."></canvas>
+      <div class="fit">
+        <canvas tabindex="0" aria-label="Space golf hole. Drag back and let go to launch the comet, or use the arrow keys and Space."></canvas>
+      </div>
       <p class="hint" data-hint></p>`,
     isOver: () => run.over && !holding,
     score: () => run.score,

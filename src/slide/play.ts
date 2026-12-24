@@ -23,7 +23,7 @@ export function mountSlide(root: HTMLElement) {
     id: 'slide',
     name: 'Tile Slide',
     body: `
-      <div class="slide-stats">
+      <div class="hud-row slide-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span>Board <b data-board></b></span>
@@ -31,7 +31,7 @@ export function mountSlide(root: HTMLElement) {
       <div class="slide-wrap">
         <div class="slide-top"><i class="slide-goal" role="img" aria-label="The finished picture"></i>
           <div><b class="slide-stars"></b><span data-moves></span></div></div>
-        <div class="slide-board" role="group" aria-label="Sliding tiles"></div>
+        <div class="fit"><div class="slide-board sized" role="group" aria-label="Sliding tiles"></div></div>
         <p class="hint">${HINT}</p>
       </div>`,
     isOver: () => run.over,

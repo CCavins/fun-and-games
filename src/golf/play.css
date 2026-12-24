@@ -1,6 +1,6 @@
 .golf {
   --gap: clamp(3px, 1vw, 8px);
-  --golf-w: min(92px, calc((min(100vw, 720px) - 16px - 6 * var(--gap)) / 7), calc((100dvh - 190px - var(--safe-t) - var(--safe-b)) / 1.42 / 3.8));
+  --golf-w: min(92px, calc((min(100vw, 720px) - 20px - 6 * var(--gap)) / 7), calc((100dvh - 190px - var(--safe-t) - var(--safe-b)) / 1.42 / 3.8));
   --card-w: var(--golf-w);
 }
 .golf .felt { display: flex; flex-direction: column; justify-content: space-evenly; gap: 16px; }

@@ -32,12 +32,14 @@ export async function mountSnake(root: HTMLElement) {
     id: 'snake',
     name: 'Garden Snake',
     body: `
-      <div class="snake-stats">
+      <div class="hud-row snake-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span>Length <b data-length></b></span>
       </div>
-      <canvas aria-label="Garden. Swipe or use the arrows to steer."></canvas>
+      <div class="fit">
+        <canvas aria-label="Garden. Swipe or use the arrows to steer."></canvas>
+      </div>
       <div class="steer" aria-label="Steer">
         <button data-dir="up" aria-label="Up">▲</button>
         <button data-dir="left" aria-label="Left">◀</button>

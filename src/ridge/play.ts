@@ -31,7 +31,7 @@ export async function mountRidge(root: HTMLElement) {
   const shell = mountShell(root, {
     id: 'ridge', name: 'Rumble Ridge', countdown: true,
     body: `
-      <div class="ridge-stats">
+      <div class="hud-row ridge-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span data-distance></span>

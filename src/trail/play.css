@@ -1,31 +1,11 @@
 .trail {
-  height: 100dvh;
-  max-width: 1080px;
-  margin: auto;
-  padding: calc(var(--safe-t) + 8px) 10px calc(var(--safe-b) + 8px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   color: #fff;
   background: linear-gradient(#24503f, #17332c);
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  font-variant-numeric: tabular-nums;
+  --shell-w: 1080px;
 }
-.trail > header, .trail-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  font-weight: 800;
-}
-.trail > header { font-size: 21px; letter-spacing: -.03em; }
-.trail > header > :last-child, .trail-stats > :last-child { justify-self: end; }
+
 .trail .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
-.trail-stats { font-size: 15px; }
-.trail-stats strong { font-size: 27px; line-height: 1; }
-.trail-stats .hearts { display: flex; gap: 3px; color: #ff6d8a; }
-.trail-stats .hearts span { display: flex; }
+
 .trail-stats .hearts .lost { color: #56776b; }
 .trail-stats .low { color: #ffb0a0; }
 .trail .field { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #7fd0ff; }

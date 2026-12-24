@@ -35,12 +35,14 @@ export function mountStack(root: HTMLElement) {
     id: 'stack',
     name: 'Moon Stack',
     body: `
-      <div class="stack-stats">
+      <div class="hud-row stack-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span class="stack-meta"><b data-height></b><small data-combo></small></span>
       </div>
-      <canvas aria-label="Moon tower. Tap or press Space to drop the moving block."></canvas>
+      <div class="fit">
+        <canvas aria-label="Moon tower. Tap or press Space to drop the moving block."></canvas>
+      </div>
       <p class="hint">Tap when the block lines up</p>`,
     isOver: () => run.over,
     score: () => run.score,

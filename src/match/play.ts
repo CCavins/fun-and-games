@@ -22,13 +22,13 @@ export function mountMatch(root: HTMLElement) {
     id: 'match',
     name: 'Lantern Match',
     body: `
-      <div class="match-stats">
+      <div class="hud-row match-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span>Moves <b data-moves></b></span>
       </div>
       <div class="lanterns">
-        <div class="match-board" role="group" aria-label="Lantern cards"></div>
+        <div class="fit"><div class="match-board sized" role="group" aria-label="Lantern cards"></div></div>
         <p class="hint"></p>
       </div>`,
     isOver: () => run.over,

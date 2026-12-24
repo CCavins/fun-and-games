@@ -40,12 +40,12 @@ export async function mountNova(root: HTMLElement) {
     name: 'Nova Wing',
     countdown: true,
     body: `
-      <div class="nova-stats">
+      <div class="hud-row nova-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
-      <div class="field">
+      <div class="field fit">
         <canvas aria-label="Open space. Drag to fly, or use the arrow keys. The ship fires by itself."></canvas>
         <div class="boss-bar" data-boss hidden><i></i></div>
         <p class="banner-note" data-banner hidden></p>

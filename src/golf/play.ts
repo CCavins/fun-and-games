@@ -19,7 +19,7 @@ export function mountGolf(root: HTMLElement) {
     id: 'golf',
     name: 'Card Golf',
     body: `
-      <div class="table-stats"><span data-left></span><strong data-score></strong><span data-stock></span></div>
+      <div class="hud-row table-stats"><span data-left></span><strong data-score></strong><span data-stock></span></div>
       <div class="felt" data-board></div>`,
     isOver: () => run.over,
     score: () => run.score,

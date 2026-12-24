@@ -45,7 +45,7 @@ export async function mountEcho(root: HTMLElement) {
     name: 'Echo Chime',
     body: `
       <div class="venue" aria-hidden="true"></div>
-      <div class="echo-stats">
+      <div class="hud-row echo-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>

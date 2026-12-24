@@ -1,0 +1,1 @@
+var e=new URL(`back-BHaichP1.webp`,import.meta.url).href,t=new URL(`felt-DNdZMe4M.webp`,import.meta.url).href;export{e as n,t};

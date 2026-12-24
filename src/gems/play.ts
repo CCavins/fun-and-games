@@ -39,12 +39,12 @@ export async function mountGems(root: HTMLElement) {
     name: 'Gem Drop',
     countdown: true,
     body: `
-      <div class="gems-stats">
+      <div class="hud-row gems-stats">
         <span data-best></span>
         <strong data-score></strong>
         <span data-pace></span>
       </div>
-      <div class="field">
+      <div class="field fit">
         <canvas aria-label="The gem well. Drag to move, tap to turn, flick down to drop and flick up to hold."></canvas>
         <p class="banner-note" data-banner hidden></p>
       </div>

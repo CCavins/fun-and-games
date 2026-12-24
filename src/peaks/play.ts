@@ -21,7 +21,7 @@ export function mountPeaks(root: HTMLElement) {
     id: 'peaks',
     name: 'TriPeaks',
     body: `
-      <div class="table-stats"><span data-streak></span><strong data-score></strong><span data-left></span></div>
+      <div class="hud-row table-stats"><span data-streak></span><strong data-score></strong><span data-left></span></div>
       <div class="felt" data-board></div>`,
     isOver: () => run.over,
     score: () => run.score,

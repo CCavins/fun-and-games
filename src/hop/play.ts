@@ -62,7 +62,7 @@ export async function mountHop(root: HTMLElement) {
     name: 'Cloud Hop',
     body: `
       <canvas aria-hidden="true"></canvas>
-      <div class="hop-stats">
+      <div class="hud-row hop-stats">
         <span class="hearts"></span>
         <strong class="points" aria-label="Score"></strong>
         <span class="record">${icon('trophy')} <b></b></span>

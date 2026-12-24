@@ -27,15 +27,17 @@ export function mountMerge(root: HTMLElement) {
     id: 'merge',
     name: 'Berry Merge',
     body: `
-      <div class="merge-stats">
+      <div class="hud-row merge-stats">
         <span>${icon('trophy')} <b data-best></b></span>
         <strong data-score></strong>
         <span data-fruit></span>
       </div>
       <div class="orchard">
         <div class="order"></div>
-        <div class="fruit-board" tabindex="0" role="application" aria-label="Fruit board. Swipe or use arrow keys to slide.">
+        <div class="fit">
+        <div class="fruit-board sized" tabindex="0" role="application" aria-label="Fruit board. Swipe or use arrow keys to slide.">
           <div class="slots" aria-hidden="true">${'<i></i>'.repeat(16)}</div>
+        </div>
         </div>
         <p class="hint">${HINT}</p>
         <div class="powers">
