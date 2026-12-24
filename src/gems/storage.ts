@@ -20,13 +20,34 @@ function valid(run: Run | null | undefined): run is Run {
   return fits(run.board, piece)
 }
 
-export function loadGems(): { best: number; lines: number; saved: Run | null } {
+/** The levels a run can begin on. */
+export const STARTS = [1, 3, 5, 7, 10]
+export const FEELS = ['Low', 'Medium', 'High'] as const
+export type Feel = typeof FEELS[number]
+
+export interface Settings {
+  start: number
+  /** How far a finger travels to move a piece. */
+  feel: Feel
+  /** Show every button, for players who would rather not swipe. */
+  all: boolean
+}
+
+interface Data { best: number; lines: number; settings: Settings; saved: Run | null }
+
+export function loadGems(): Data {
   try {
-    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; lines?: number; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; lines?: number; settings?: Partial<Settings>; saved?: Run | null }
     const count = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0 ? value as number : 0
-    return { best: count(data.best), lines: count(data.lines), saved: valid(data.saved) ? data.saved : null }
+    const settings: Settings = {
+      start: STARTS.includes(data.settings?.start as number) ? data.settings!.start! : 1,
+      feel: FEELS.includes(data.settings?.feel as Feel) ? data.settings!.feel! : 'Medium',
+      all: data.settings?.all === true,
+    }
+    const saved = valid(data.saved) ? { ...data.saved, start: STARTS.includes(data.saved.start) ? data.saved.start : 1 } : null
+    return { best: count(data.best), lines: count(data.lines), settings, saved }
   } catch {
-    return { best: 0, lines: 0, saved: null }
+    return { best: 0, lines: 0, settings: { start: 1, feel: 'Medium', all: false }, saved: null }
   }
 }
 
@@ -35,8 +56,12 @@ export function saveGems(run: Run | null): { best: number; lines: number } {
   const best = Math.max(before.best, run?.score ?? 0)
   const lines = Math.max(before.lines, run?.lines ?? 0)
   const fresh = !run || run.over || run.pieces === 0
-  writeSlot(KEY, JSON.stringify({ best, lines, saved: fresh || !valid(run) ? null : run }))
+  writeSlot(KEY, JSON.stringify({ best, lines, settings: before.settings, saved: fresh || !valid(run) ? null : run }))
   return { best, lines }
+}
+
+export function saveSettings(settings: Settings): void {
+  writeSlot(KEY, JSON.stringify({ ...loadGems(), settings }))
 }
 
 export function clearGems(): void {

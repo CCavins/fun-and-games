@@ -1,5 +1,5 @@
 import { drawFrame, type Atlas } from '../sprites.ts'
-import { COLS, MAZE, ROWS, STEP, TREATS, cell, frightTime, treatSpot, type Cat, type Run } from './game.ts'
+import { COLS, MAZES, ROWS, STEP, TREATS, CATS, cell, frightTime, treatSpot, type Cat, type Run } from './game.ts'
 
 export const TILE = 18
 export const W = COLS * TILE
@@ -15,16 +15,16 @@ export const THEMES = [
 export const themeOf = (level: number) => THEMES[(level - 1) % THEMES.length]!
 
 const at = (n: number) => (n + 0.5) * TILE
-const wall = (x: number, y: number) => cell(x, y) === '#'
 const cache = new Map<string, HTMLCanvasElement>()
 
-/** The maze never changes within a level, so it is painted once per theme and copied each frame. */
-function maze(level: number, flash: boolean): HTMLCanvasElement {
+/** The maze never changes within a level, so it is painted once, as sharp as the screen, and copied each frame. */
+function maze(level: number, index: number, flash: boolean, scale: number): HTMLCanvasElement {
   const theme = themeOf(level)
-  const name = flash ? 'flash' : theme.name
+  const name = `${index} ${flash ? 'flash' : theme.name} ${scale}`
   const known = cache.get(name)
   if (known) return known
-  const scale = 2
+  const rows = MAZES[index]!
+  const wall = (x: number, y: number) => cell(index, x, y) === '#'
   const canvas = document.createElement('canvas')
   canvas.width = W * scale
   canvas.height = H * scale
@@ -33,7 +33,7 @@ function maze(level: number, flash: boolean): HTMLCanvasElement {
   const colors = flash ? { ...theme, edge: '#fff', wall: '#fff', top: '#fff' } : theme
   ctx.fillStyle = theme.floor
   ctx.fillRect(0, 0, W, H)
-  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
     if (c !== '#' && c !== '_' && (x + y) % 2) {
       ctx.fillStyle = theme.tile
       ctx.fillRect(x * TILE, y * TILE, TILE, TILE)
@@ -42,7 +42,7 @@ function maze(level: number, flash: boolean): HTMLCanvasElement {
   // Walls join into shelves: corners round only where both sides face open floor.
   for (const [inset, color] of [[0, colors.edge], [2.5, colors.wall]] as const) {
     ctx.fillStyle = color
-    MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
       if (c !== '#') return
       const up = wall(x, y - 1), down = wall(x, y + 1), left = wall(x - 1, y), right = wall(x + 1, y)
       const l = left ? 0 : inset, r = right ? 0 : inset, t = up ? 0 : inset, b = down ? 0 : inset
@@ -54,18 +54,19 @@ function maze(level: number, flash: boolean): HTMLCanvasElement {
   }
   // A lighter lip along every top edge gives the shelves some depth.
   ctx.fillStyle = colors.top
-  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
     if (c !== '#' || wall(x, y - 1)) return
     const l = wall(x - 1, y) ? 0 : 4.5, r = wall(x + 1, y) ? 0 : 4.5
     ctx.beginPath()
     ctx.roundRect(x * TILE + l, y * TILE + 3.5, TILE - l - r, 3, 1.5)
     ctx.fill()
   }))
-  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+  rows.forEach((row, y) => [...row].forEach((c, x) => {
     if (c !== '-') return
     ctx.fillStyle = '#ffb3d1'
     ctx.fillRect(x * TILE - 2, y * TILE + TILE / 2 - 2, TILE + 4, 4)
   }))
+  if (cache.size > 6) cache.clear()
   cache.set(name, canvas)
   return canvas
 }
@@ -86,7 +87,7 @@ function eyes(ctx: CanvasRenderingContext2D, cat: Cat, x: number, y: number): vo
 
 export function drawBoard(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, clock: number, reduce: boolean): void {
   const flash = run.clearing > 0 && !reduce && Math.floor(run.clearing * 6) % 2 === 0
-  ctx.drawImage(maze(run.level, flash), 0, 0, W, H)
+  ctx.drawImage(maze(run.level, run.maze, flash, Math.max(2, Math.ceil(ctx.getTransform().a))), 0, 0, W, H)
 
   ctx.fillStyle = '#ffe3a3'
   for (const crumb of run.crumbs) {
@@ -116,7 +117,9 @@ export function drawBoard(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run,
     const bob = reduce ? 0 : Math.abs(Math.sin(clock * 9 + cat.x + cat.y)) * 1.2
     let name: string = cat.name
     if (cat.scared) name = run.fright < 2 && Math.floor(clock * 5) % 2 ? 'blink' : 'scared'
-    drawFrame(ctx, atlas, name, x, y - bob, { scale: 0.28, flip: cat.dir === 'left' })
+    // Cats squash and stretch as they run, and lean into the way they are going.
+    const stride = reduce ? 0 : Math.sin(clock * 14 + CATS.indexOf(cat.name) * 1.7) * 0.07
+    drawFrame(ctx, atlas, name, x, y - bob, { scale: 0.28, flip: cat.dir === 'left', sx: 1 + stride, sy: 1 - stride, tilt: reduce || cat.dir === 'up' || cat.dir === 'down' ? 0 : 0.07 })
   }
 
   // The mouse spins away when caught.

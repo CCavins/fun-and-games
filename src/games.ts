@@ -120,9 +120,9 @@ export function library() {
         'Tap a grassy tile to dig it up. A number tells how many bombs touch that tile. An empty tile opens its neighbors too.',
         'Hold a tile, or switch to Flag, to mark a bomb. On a computer, right click or press F. Tap a number whose bombs are all flagged to open the rest around it.',
         'The first dig is always safe. Clear every safe tile to win. Digging a bomb ends the run.',
-        'The button beside Dig and Flag shows the board size and difficulty. Open it to choose Small, Medium or Large, and Easy, Normal or Hard. Hard boards hide more bombs. If a game is already underway, changing either one asks before it starts a new board.',
-        'Drag to pan a board that does not fit on the screen.',
-        'Faster clears score more. The clock starts on the first dig.',
+        'Hint points out a tile that is certainly safe. It costs 25 points, and a hinted win does not count as a best time.',
+        'The button with the board size opens Small, Medium or Large and Easy, Normal or Hard. No guessing lays out boards that can always be solved by logic.',
+        'Pinch to zoom and drag to move around a big board. Faster clears score more, and each board keeps its own best time.',
       ],
     },
     {
@@ -134,11 +134,12 @@ export function library() {
       reset: clearGems,
       rules: [
         'Pieces of four gems fall into the well. Fill a whole row to clear it. The game ends when the gems stack up past the top.',
-        'On a phone, drag on the well to slide the piece, tap to turn it (the left edge turns it the other way), drag down to pull it down, flick down to drop it and flick up to hold it. The buttons do the same.',
+        'On a phone, drag on the well to slide the piece, tap to turn it (the left edge turns it the other way), drag down to pull it down, flick down to drop it and flick up to hold it.',
         'With a keyboard: left and right move, up or X turns, Z turns back, E turns it right round, down drops softly, Space drops at once and C or Shift holds.',
         'Hold sets a piece aside for later, once per piece. The faint ghost shows where the piece will land, and the next three pieces wait on the right.',
         'Clearing 1, 2, 3 or 4 rows at once scores 100, 300, 500 or 800 times the level. Turning a T piece into a tight slot is a T-spin, worth more. Clears in a row build a combo, and clearing the whole well pays a big bonus.',
         'Every 10 rows the level goes up and the gems fall faster.',
+        'Pause to choose the starting level, how far a swipe has to travel, and whether to show three buttons or all seven.',
       ],
     },
     {
@@ -149,8 +150,8 @@ export function library() {
       note: pantry.level ? `Farthest level ${pantry.level}` : '',
       reset: clearPantry,
       rules: [
-        'Swipe on the maze, tap the arrows or use the arrow keys or WASD to steer. You can turn early: the mouse takes the next opening in the direction you chose.',
-        'Eat every crumb to clear the level. Each level is a little faster.',
+        'Swipe anywhere below the title, tap the arrows or use the arrow keys or WASD to steer. You can turn early: the mouse takes the next opening in the direction you chose.',
+        'Eat every crumb to clear the level. There are four cupboards, each with its own maze, and each level is a little faster.',
         'The four cats hunt in different ways. The red cat chases you directly, the pink cat cuts you off, the blue cat works with the red one and the orange cat loses its nerve up close.',
         'Big cheese wedges scare the cats for a few seconds. Catch scared cats for 200, 400, 800 and 1,600 points. They flash when they are about to recover.',
         'Treats appear below the cats’ house twice a level for bonus points. The side tunnel wraps around and slows the cats. You earn an extra life at 10,000 points.',

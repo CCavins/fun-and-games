@@ -58,6 +58,8 @@ export interface Run {
   score: number
   lines: number
   level: number
+  /** The level the run began on. */
+  start: number
   /** Clears in a row; -1 when the last piece cleared nothing. */
   combo: number
   /** Whether the last clear was a four-row clear or a spin, for the back-to-back bonus. */
@@ -135,7 +137,7 @@ function enter(run: Run, kind: Kind, events: Event[]): void {
 export function startRun(random: () => number = roll, level = 1): Run {
   const run = {
     board: Array.from({ length: ROWS + SPARE }, () => Array<string>(COLS).fill('')),
-    hold: null, held: false, queue: [], score: 0, lines: 0, level, combo: -1, b2b: false,
+    hold: null, held: false, queue: [], score: 0, lines: 0, level, start: level, combo: -1, b2b: false,
     fall: 0, lock: 0, resets: 0, lowest: 0, spun: false, pieces: 0, over: false,
   } as unknown as Run
   enter(run, next(run, random), [])
@@ -252,7 +254,7 @@ function settle(run: Run, events: Event[], random: () => number, dropped: number
     run.score += points
     run.lines += count
     events.push({ type: 'clear', rows, count, points, spin, b2b, combo: Math.max(0, run.combo), perfect })
-    const level = Math.floor(run.lines / 10) + 1
+    const level = run.start + Math.floor(run.lines / 10)
     if (level > run.level) {
       run.level = level
       events.push({ type: 'level', level })

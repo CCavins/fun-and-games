@@ -18,7 +18,7 @@ function normalize(run: Run | null | undefined): Run | null {
   const size = sizeId(run.size) ? run.size : legacy?.size
   const difficulty = difficultyId(run.difficulty) ? run.difficulty : legacy?.difficulty
   if (!size || !difficulty) return null
-  return { ...run, size, difficulty }
+  return { ...run, size, difficulty, fair: run.fair === true, hinted: run.hinted === true }
 }
 
 function valid(run: Run | null | undefined): run is Run {
@@ -47,16 +47,33 @@ function readSetup(data: { size?: unknown; difficulty?: unknown; level?: unknown
   }
 }
 
-export function loadSweep(): { best: number; wins: number; size: SizeId; difficulty: DifficultyId; saved: Run | null } {
+export interface Saved {
+  best: number
+  wins: number
+  size: SizeId
+  difficulty: DifficultyId
+  /** Boards that never need a guess. */
+  fair: boolean
+  /** Fastest win in seconds for each size and difficulty. */
+  times: Record<string, number>
+  saved: Run | null
+}
+
+export function loadSweep(): Saved {
   try {
-    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; wins?: number; size?: unknown; difficulty?: unknown; level?: unknown; saved?: Run | null }
+    const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; wins?: number; size?: unknown; difficulty?: unknown; level?: unknown; fair?: unknown; times?: unknown; saved?: Run | null }
     const count = (value: unknown) => Number.isSafeInteger(value) && (value as number) > 0 ? value as number : 0
-    const setup = readSetup(data)
+    const times = Object.fromEntries(Object.entries(data.times && typeof data.times === 'object' ? data.times : {})
+      .filter(([, value]) => Number.isFinite(value) && (value as number) > 0)) as Record<string, number>
     const saved = valid(data.saved) ? normalize(data.saved) : null
-    return { best: count(data.best), wins: count(data.wins), ...setup, saved }
+    return { best: count(data.best), wins: count(data.wins), ...readSetup(data), fair: data.fair !== false, times, saved }
   } catch {
-    return { best: 0, wins: 0, size: 'small', difficulty: 'normal', saved: null }
+    return { best: 0, wins: 0, size: 'small', difficulty: 'normal', fair: true, times: {}, saved: null }
   }
+}
+
+function write(data: Saved): void {
+  writeSlot(KEY, JSON.stringify(data))
 }
 
 export function saveSweep(run: Run | null, setup: Setup = run ? { size: run.size, difficulty: run.difficulty } : { size: 'small', difficulty: 'normal' }, won = false): { best: number; wins: number } {
@@ -64,11 +81,27 @@ export function saveSweep(run: Run | null, setup: Setup = run ? { size: run.size
   const best = Math.max(before.best, run?.score ?? 0)
   const wins = before.wins + (won ? 1 : 0)
   const fresh = !run || run.over || (!run.planted && run.flags === 0)
-  writeSlot(KEY, JSON.stringify({ best, wins, size: setup.size, difficulty: setup.difficulty, saved: fresh || !valid(run) ? null : run }))
+  write({ ...before, best, wins, size: setup.size, difficulty: setup.difficulty, saved: fresh || !valid(run) ? null : run })
   return { best, wins }
 }
 
-export function clearSweep(): void {
+export const timeKey = (setup: Setup) => `${setup.size}-${setup.difficulty}`
+
+/** Keep the fastest unaided win. Returns true when this one is it. */
+export function recordTime(run: Run): boolean {
+  if (!run.won || run.hinted) return false
   const before = loadSweep()
-  writeSlot(KEY, JSON.stringify({ best: before.best, wins: before.wins, size: before.size, difficulty: before.difficulty, saved: null }))
+  const key = timeKey(run)
+  const time = Math.max(1, Math.round(run.time))
+  if (before.times[key] !== undefined && before.times[key]! <= time) return false
+  write({ ...before, times: { ...before.times, [key]: time } })
+  return true
+}
+
+export function saveFair(fair: boolean): void {
+  write({ ...loadSweep(), fair })
+}
+
+export function clearSweep(): void {
+  write({ ...loadSweep(), saved: null })
 }

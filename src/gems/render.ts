@@ -15,6 +15,10 @@ export const GLOW: Record<Kind | 'X', string> = {
 
 /** A cleared row's flash, in screen rows, fading out over its life. */
 export interface Flash { rows: number[]; left: number }
+export const FLASH = 0.32
+/** Where a hard drop passed, fading out. */
+export interface Trail { cells: [number, number][]; rows: number; color: string; left: number }
+export const TRAIL = 0.16
 
 export const cellX = (x: number) => BOARD_X + x * CELL
 export const cellY = (y: number) => BOARD_Y + (y - SPARE) * CELL
@@ -51,7 +55,20 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.fillText(text, x, y)
 }
 
-export function drawGems(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, flashes: Flash[], clock: number, reduce: boolean): void {
+/** How far above its place a row is still drawn while the stack settles into the gap. */
+function lift(y: number, flashes: Flash[], reduce: boolean): number {
+  const flash = flashes[flashes.length - 1]
+  if (!flash || reduce || !flash.rows.length) return 0
+  const t = Math.min(1, flash.left / (FLASH * 0.6))
+  const count = flash.rows.length
+  if (y < count) return 0
+  // Find which old row now sits at y, by skipping the rows that were removed.
+  let from = -1
+  for (let kept = 0; kept <= y - count;) if (!flash.rows.includes(++from)) kept++
+  return (y - from) * CELL * t
+}
+
+export function drawGems(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, flashes: Flash[], trails: Trail[], clock: number, reduce: boolean): void {
   ctx.clearRect(0, 0, W, H)
   const bw = COLS * CELL
   const bh = ROWS * CELL
@@ -86,9 +103,25 @@ export function drawGems(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, 
   ctx.beginPath()
   ctx.rect(BOARD_X, BOARD_Y, bw, bh)
   ctx.clip()
-  run.board.forEach((row, y) => row.forEach((kind, x) => {
-    if (kind) gem(ctx, atlas, run.over ? 'X' : kind, cellX(x), cellY(y), CELL)
-  }))
+  for (const trail of trails) {
+    for (const [x, y] of trail.cells) {
+      const top = cellY(y - trail.rows)
+      const fade = ctx.createLinearGradient(0, top, 0, cellY(y) + CELL)
+      fade.addColorStop(0, `${trail.color}00`)
+      fade.addColorStop(1, trail.color)
+      ctx.globalAlpha = 0.55 * trail.left / TRAIL
+      ctx.fillStyle = fade
+      ctx.fillRect(cellX(x) + 3, top, CELL - 6, cellY(y) + CELL - top)
+    }
+  }
+  ctx.globalAlpha = 1
+
+  run.board.forEach((row, y) => {
+    const up = lift(y, flashes, reduce)
+    row.forEach((kind, x) => {
+      if (kind) gem(ctx, atlas, run.over ? 'X' : kind, cellX(x), cellY(y) - up, CELL)
+    })
+  })
 
   if (!run.over) {
     // The ghost shows where a hard drop lands.
@@ -107,7 +140,7 @@ export function drawGems(ctx: CanvasRenderingContext2D, atlas: Atlas, run: Run, 
   }
 
   for (const flash of flashes) {
-    const t = flash.left / 0.3
+    const t = Math.max(0, (flash.left - FLASH * 0.4) / (FLASH * 0.6))
     ctx.fillStyle = `rgba(255, 255, 255, ${0.85 * t})`
     for (const row of flash.rows) {
       const grow = (1 - t) * 6

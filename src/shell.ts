@@ -16,6 +16,8 @@ export interface ShellOptions {
   countdown?: boolean | (() => boolean)
   /** A loop that plays during the run, with its own switch in the menu. */
   music?: string
+  /** Extra settings shown in the pause menu. */
+  menu?: string
   isOver(): boolean
   score(): number
   /** The best score before this run began, used to spot a new record. */
@@ -79,6 +81,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
         <button class="launch-btn" data-again>Start over</button>
         <button data-audio></button>
         ${options.music ? '<button data-music></button>' : ''}
+        ${options.menu ?? ''}
         <a href="#/games/${id}" data-help>How to play</a>
         <a href="#/">Back to games</a>
       </dialog>

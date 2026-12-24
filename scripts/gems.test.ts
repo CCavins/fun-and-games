@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { COLS, KINDS, LOCK_DELAY, MAX_RESETS, ROWS, SPARE, cells, fits, ghost, gravity, hardDrop, hold, nudge, rotate, shift, startRun, step, type Kind, type Run } from '../src/gems/game.ts'
-import { loadGems, saveGems } from '../src/gems/storage.ts'
+import { loadGems, saveGems, saveSettings } from '../src/gems/storage.ts'
 
 const storage = new Map<string, string>()
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
@@ -161,4 +161,15 @@ test('runs save and load, and broken saves are ignored', () => {
   storage.set('fag.gems', JSON.stringify({ best: 9, saved: { ...run, board: [] } }))
   assert.equal(loadGems().saved, null)
   assert.equal(loadGems().best, 9)
+})
+
+test('a run can begin higher up, and settings survive saving a run', () => {
+  const run = startRun(undefined, 5)
+  assert.equal(run.level, 5)
+  assert.equal(run.start, 5)
+  saveSettings({ start: 5, feel: 'High', all: true })
+  run.pieces = 1
+  saveGems(run)
+  saveGems(null)
+  assert.deepEqual(loadGems().settings, { start: 5, feel: 'High', all: true })
 })

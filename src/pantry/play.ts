@@ -78,22 +78,24 @@ export async function mountPantry(root: HTMLElement) {
     for (const button of shell.main.querySelectorAll<HTMLElement>('[data-dir]')) button.classList.toggle('held', button.dataset.dir === dir)
   }
 
-  // Swipe anywhere on the board. Each clear stroke turns, and the next is measured from there.
-  let swipe: { x: number; y: number } | null = null
-  const field = shell.get('.field')
-  field.onpointerdown = event => {
-    swipe = { x: event.clientX, y: event.clientY }
-    try { field.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
+  // Swipe anywhere below the title bar. Each clear stroke turns, and the next is measured from there.
+  let swipe: { id: number; x: number; y: number } | null = null
+  shell.main.onpointerdown = event => {
+    if ((event.target as Element).closest('button, a, dialog, header')) return
+    swipe = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    try { shell.main.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
   }
-  field.onpointermove = event => {
-    if (!swipe) return
+  shell.main.onpointermove = event => {
+    if (!swipe || swipe.id !== event.pointerId) return
     const dx = event.clientX - swipe.x
     const dy = event.clientY - swipe.y
-    if (Math.hypot(dx, dy) < 16) return
-    swipe = { x: event.clientX, y: event.clientY }
+    // Wait until the stroke clearly favours one way, so a slanted swipe does not turn twice.
+    const long = Math.max(Math.abs(dx), Math.abs(dy))
+    if (long < 14 || long < Math.min(Math.abs(dx), Math.abs(dy)) * 1.25) return
+    swipe = { id: swipe.id, x: event.clientX, y: event.clientY }
     steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
   }
-  field.onpointerup = field.onpointercancel = () => { swipe = null }
+  shell.main.onpointerup = shell.main.onpointercancel = event => { if (swipe?.id === event.pointerId) swipe = null }
   for (const button of shell.main.querySelectorAll<HTMLButtonElement>('[data-dir]')) {
     button.onpointerdown = event => {
       event.preventDefault()
@@ -139,6 +141,7 @@ export async function mountPantry(root: HTMLElement) {
         if (clock - crunch > 0.09) {
           crunch = clock
           sfx('flip')
+          if (!shell.reduce) fx.burst(spot(run.x), spot(run.y), ['#ffe3a3'], { count: 2, speed: 45 })
         }
       } else if (event.type === 'cheese') {
         sfx('power')

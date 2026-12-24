@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { COLS, MAZE, ROWS, STEP, TOTAL, chasing, open, startRun, step, type Cat, type Dir, type Run } from '../src/pantry/game.ts'
+import { COLS, MAZES, ROWS, STEP, chasing, layout, open, startRun, step, type Cat, type Dir, type Run } from '../src/pantry/game.ts'
 import { loadPantry, savePantry } from '../src/pantry/storage.ts'
 
 const storage = new Map<string, string>()
@@ -23,24 +23,41 @@ const run = (state: Run, seconds: number, want?: Dir) => {
   return events
 }
 
-test('the maze is a closed grid and every crumb can be reached', () => {
-  assert.ok(MAZE.every(row => row.length === COLS))
-  const seen = new Set(['9,15'])
-  const queue = [[9, 15]]
-  while (queue.length) {
-    const [x, y] = queue.shift()!
-    for (const dir of Object.values(STEP)) {
-      const nx = (x! + dir.x + COLS) % COLS
-      const ny = y! + dir.y
-      if (ny < 0 || ny >= ROWS || !open(nx, ny) || seen.has(`${nx},${ny}`)) continue
-      seen.add(`${nx},${ny}`)
-      queue.push([nx, ny])
+const total = (maze: number) => layout(maze).crumbs.length + layout(maze).cheese.length
+
+test('every maze is closed, has no dead ends, and every crumb can be reached', () => {
+  MAZES.forEach((rows, maze) => {
+    assert.equal(rows.length, ROWS)
+    assert.ok(rows.every(row => row.length === COLS), `maze ${maze}`)
+    const seen = new Set(['9,15'])
+    const queue = [[9, 15]]
+    while (queue.length) {
+      const [x, y] = queue.shift()!
+      const ways = Object.values(STEP).map(dir => [(x! + dir.x + COLS) % COLS, y! + dir.y] as const)
+        .filter(([nx, ny]) => ny >= 0 && ny < ROWS && open(maze, nx, ny))
+      if (y !== 9) assert.ok(ways.length >= 2, `dead end at ${x},${y} in maze ${maze}`)
+      for (const [nx, ny] of ways) {
+        if (seen.has(`${nx},${ny}`)) continue
+        seen.add(`${nx},${ny}`)
+        queue.push([nx, ny])
+      }
     }
-  }
-  const start = startRun()
-  assert.equal(start.crumbs.length + start.cheese.length, TOTAL)
-  assert.ok([...start.crumbs, ...start.cheese].every(cell => seen.has(cell)))
-  assert.equal(open(9, 8), false, 'the mouse cannot enter the cats’ house')
+    const full = layout(maze)
+    assert.equal(full.cheese.length, 4)
+    assert.ok([...full.crumbs, ...full.cheese].every(at => seen.has(at)), `maze ${maze}`)
+    assert.equal(open(maze, 9, 8), false, 'the mouse cannot enter the cats’ house')
+    assert.ok(open(maze, 8, 15), 'the mouse can set off')
+  })
+})
+
+test('an unfinished run saved before the new mazes still loads', () => {
+  const state = quiet({ level: 2, score: 50 })
+  Object.assign(state, { maze: 0, ...layout(0) })
+  const old = { ...state } as Partial<Run>
+  delete old.maze
+  storage.set('fag.pantry', JSON.stringify({ best: 50, saved: old }))
+  assert.equal(loadPantry().saved?.maze, 0)
+  storage.clear()
 })
 
 test('a turn asked for early is taken at the next opening, and walls stop the mouse', () => {
@@ -93,13 +110,13 @@ test('cats leave home one at a time and an eaten cat goes home and comes back', 
   const state = startRun()
   state.ready = 0
   const out: string[] = []
-  for (let i = 0; i < 9 * 60 && !state.dying; i++) {
+  for (let i = 0; i < 11 * 60 && !state.dying; i++) {
     step(state, {}, 1 / 60, () => 0.3)
     assert.ok(state.cats.filter(cat => cat.state === 'leaving').length <= 1)
     for (const cat of state.cats) if (cat.state === 'roam' && !out.includes(cat.name)) out.push(cat.name)
   }
   assert.deepEqual(out, ['red', 'pink', 'cyan'])
-  assert.ok(state.cats[3]!.wait < 3, 'orange is next')
+  assert.ok(state.cats[3]!.wait < 6, 'orange is next')
   const eyes = quiet()
   eyes.cats[0] = roam({ x: 3, y: 7, dir: 'right', state: 'eaten' })
   run(eyes, 4)
@@ -119,7 +136,8 @@ test('clearing the last crumb moves on to a faster level with a full board', () 
   const events = run(state, 3)
   assert.ok(events.some(event => event.type === 'clear'))
   assert.equal(state.level, 2)
-  assert.equal(state.crumbs.length + state.cheese.length, TOTAL)
+  assert.equal(state.maze, 1)
+  assert.equal(state.crumbs.length + state.cheese.length, total(1))
 })
 
 test('runs save and load, and broken saves are ignored', () => {

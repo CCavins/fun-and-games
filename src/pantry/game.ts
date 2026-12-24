@@ -3,7 +3,7 @@
  * Positions are in tiles. Tile centres sit on whole numbers.
  */
 
-export const MAZE = [
+const OAK = [
   '###################',
   '#........#........#',
   '#o##.###.#.###.##o#',
@@ -26,8 +26,79 @@ export const MAZE = [
   '#.................#',
   '###################',
 ]
-export const COLS = MAZE[0]!.length
-export const ROWS = MAZE.length
+const MINT = [
+  '###################',
+  '#.................#',
+  '#o###.###.###.###o#',
+  '#.#...#.....#...#.#',
+  '#.#.##..###..##.#.#',
+  '#......#...#......#',
+  '####.### # ###.####',
+  '___#.#       #.#___',
+  '####.# ##-## #.####',
+  '    .  #HHH#  .    ',
+  '####.# ##### #.####',
+  '___#.#       #.#___',
+  '####.# ##### #.####',
+  '#.................#',
+  '#.##.##.###.##.##.#',
+  '#o##.....P.....##o#',
+  '#....##.#.#.##....#',
+  '#.##....#.#....##.#',
+  '#.#####.#.#.#####.#',
+  '#.................#',
+  '###################',
+]
+const BERRY = [
+  '###################',
+  '#....#.......#....#',
+  '#o##...##.##...##o#',
+  '#.#..#.##.##.#..#.#',
+  '#.#.##.......##.#.#',
+  '#......#.#.#......#',
+  '####.### # ###.####',
+  '___#.#       #.#___',
+  '####.# ##-## #.####',
+  '    .  #HHH#  .    ',
+  '####.# ##### #.####',
+  '___#.#       #.#___',
+  '####.# ##### #.####',
+  '##...............##',
+  '#..#.#.##.##.#.#..#',
+  '#o##.#.#.P.#.#.##o#',
+  '#......#.#.#......#',
+  '#.##.#.......#.##.#',
+  '#..#.####.####.#..#',
+  '##...............##',
+  '###################',
+]
+const BLUE = [
+  '###################',
+  '#....###...###....#',
+  '#o##.....#.....##o#',
+  '#..##.##.#.##.##..#',
+  '##.##.##...##.##.##',
+  '##.......#.......##',
+  '####.### # ###.####',
+  '___#.#       #.#___',
+  '####.# ##-## #.####',
+  '    .  #HHH#  .    ',
+  '####.# ##### #.####',
+  '___#.#       #.#___',
+  '####.# ##### #.####',
+  '#.................#',
+  '#.##.##.#.#.##.##.#',
+  '#o##..#..P..#..##o#',
+  '#...#.#.#.#.#.#...#',
+  '#.#.#...#.#...#.#.#',
+  '#.#.###.#.#.###.#.#',
+  '#.................#',
+  '###################',
+]
+/** One maze for each cupboard, taken in turn. */
+export const MAZES = [OAK, MINT, BERRY, BLUE]
+export const COLS = OAK[0]!.length
+export const ROWS = OAK.length
 export const TUNNEL = 9
 /** Where a cat stands to leave the house, just above the door. */
 const EXIT = { x: 9, y: 7 }
@@ -61,6 +132,8 @@ export interface Cat {
 
 export interface Run {
   level: number
+  /** Which of the mazes this level uses. */
+  maze: number
   score: number
   lives: number
   x: number
@@ -110,36 +183,37 @@ export const TREATS = [
 const key = (x: number, y: number) => `${x},${y}`
 const wrapX = (x: number) => ((x % COLS) + COLS) % COLS
 
-export function cell(x: number, y: number): string {
+export function cell(maze: number, x: number, y: number): string {
   if (y < 0 || y >= ROWS) return '#'
-  if (y === TUNNEL) return MAZE[y]![wrapX(x)]!
+  if (y === TUNNEL) return MAZES[maze]![y]![wrapX(x)]!
   if (x < 0 || x >= COLS) return '#'
-  return MAZE[y]![x]!
+  return MAZES[maze]![y]![x]!
 }
 
 /** Where a mouse may walk. Cats may also use the door and the house. */
-export function open(x: number, y: number, cat = false): boolean {
-  const c = cell(x, y)
+export function open(maze: number, x: number, y: number, cat = false): boolean {
+  const c = cell(maze, x, y)
   if (c === '#' || c === '_') return false
   if (c === '-' || c === 'H') return cat
   return true
 }
 
-function layout(): { crumbs: string[]; cheese: string[] } {
+export const mazeFor = (level: number) => (level - 1) % MAZES.length
+
+export function layout(maze: number): { crumbs: string[]; cheese: string[] } {
   const crumbs: string[] = []
   const cheese: string[] = []
-  MAZE.forEach((row, y) => [...row].forEach((c, x) => {
+  MAZES[maze]!.forEach((row, y) => [...row].forEach((c, x) => {
     if (c === '.') crumbs.push(key(x, y))
     if (c === 'o') cheese.push(key(x, y))
   }))
   return { crumbs, cheese }
 }
 
-export const TOTAL = layout().crumbs.length + layout().cheese.length
-
 /** Seconds each cat waits at home at the start of a level or after a lost life. */
 function waits(level: number): number[] {
-  const quick = Math.max(0.5, 1 - (level - 1) * 0.15)
+  // The first cupboard lets the others out slowly.
+  const quick = Math.max(0.5, 1.3 - (level - 1) * 0.2)
   return [0, 1.5 * quick, 6 * quick, 11 * quick]
 }
 
@@ -155,7 +229,8 @@ function placeMouse(run: Run): void {
 }
 
 export function startRun(level = 1): Run {
-  const run = { level, score: 0, lives: 3, travel: 0, eaten: 0, treat: null, treats: 0, clearing: 0, extra: false, over: false, ...layout() } as unknown as Run
+  const maze = mazeFor(level)
+  const run = { level, maze, score: 0, lives: 3, travel: 0, eaten: 0, treat: null, treats: 0, clearing: 0, extra: false, over: false, ...layout(maze) } as unknown as Run
   placeMouse(run)
   // The shell counts down before a fresh run, so only a short beat is needed here.
   run.ready = 0.3
@@ -164,12 +239,12 @@ export function startRun(level = 1): Run {
 
 /** Mouse, cat, scared cat and tunnel speeds in tiles a second. They rise for the first few levels. */
 export function speeds(level: number): { mouse: number; cat: number; scared: number; tunnel: number; eyes: number } {
-  const up = Math.min(level - 1, 5)
-  return { mouse: 6.4 + up * 0.25, cat: 5.7 + up * 0.32, scared: 3.7, tunnel: 3.2, eyes: 13 }
+  const up = level - 1
+  return { mouse: 6.4 + Math.min(up, 5) * 0.25, cat: 5 + Math.min(up, 6) * 0.38, scared: 3.6, tunnel: 3.2, eyes: 13 }
 }
 
 export function frightTime(level: number): number {
-  return Math.max(1.5, 7 - (level - 1) * 0.75)
+  return Math.max(1.5, 8 - (level - 1) * 0.8)
 }
 
 /** Scatter and chase take turns; after the last change the cats chase for good. */
@@ -202,9 +277,9 @@ function target(run: Run, cat: Cat): { x: number; y: number } {
 
 function choose(run: Run, cat: Cat, x: number, y: number, random: () => number): Dir {
   const goingHome = cat.state === 'eaten'
-  const options = ORDER.filter(dir => dir !== BACK[cat.dir] && open(x + STEP[dir].x, y + STEP[dir].y, true)
+  const options = ORDER.filter(dir => dir !== BACK[cat.dir] && open(run.maze, x + STEP[dir].x, y + STEP[dir].y, true)
     // The door only lets a cat back in when it is a pair of eyes.
-    && (goingHome || !(cell(x + STEP[dir].x, y + STEP[dir].y) === '-' && dir === 'down')))
+    && (goingHome || !(cell(run.maze, x + STEP[dir].x, y + STEP[dir].y) === '-' && dir === 'down')))
   if (!options.length) return BACK[cat.dir]
   if (cat.scared && !goingHome) return options[Math.floor(random() * options.length)]!
   const goal = target(run, cat)
@@ -263,7 +338,7 @@ function moveMouse(run: Run, dt: number): number {
     const centre = Math.round(along)
     const cx = horizontal ? centre : Math.round(run.x)
     const cy = horizontal ? Math.round(run.y) : centre
-    if (Math.abs(along - centre) < 0.3 && open(cx + STEP[run.want].x, cy + STEP[run.want].y)) {
+    if (Math.abs(along - centre) < 0.4 && open(run.maze, cx + STEP[run.want].x, cy + STEP[run.want].y)) {
       run.x = cx
       run.y = cy
       run.dir = run.want
@@ -271,8 +346,8 @@ function moveMouse(run: Run, dt: number): number {
   }
   const speed = speeds(run.level).mouse
   run.moving = travel(run, speed * dt, (x, y) => {
-    if (open(x + STEP[run.want].x, y + STEP[run.want].y)) return run.want
-    if (open(x + STEP[run.dir].x, y + STEP[run.dir].y)) return run.dir
+    if (open(run.maze, x + STEP[run.want].x, y + STEP[run.want].y)) return run.want
+    if (open(run.maze, x + STEP[run.dir].x, y + STEP[run.dir].y)) return run.dir
     return null
   })
   const dx = Math.abs(run.x - before.x)
@@ -397,7 +472,8 @@ export function step(run: Run, input: { want?: Dir }, dt: number, random: () => 
     run.clearing -= dt
     if (run.clearing <= 0) {
       run.level++
-      Object.assign(run, layout(), { eaten: 0, treat: null, treats: 0, clearing: 0 })
+      run.maze = mazeFor(run.level)
+      Object.assign(run, layout(run.maze), { eaten: 0, treat: null, treats: 0, clearing: 0 })
       placeMouse(run)
       events.push({ type: 'level', level: run.level })
     }
