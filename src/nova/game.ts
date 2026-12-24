@@ -3,6 +3,9 @@ import { random as roll } from '../slot.ts'
 export const W = 360
 export const H = 540
 export const SHIP_R = 8
+/** Enemy fire only counts when it touches the dot drawn at the ship's heart. */
+export const DOT_R = 4
+export const SHOT_R = 5
 export const MAX_POWER = 4
 export const MAX_DRONES = 2
 export const MAX_BOMBS = 3
@@ -189,7 +192,7 @@ export function bomb(run: Run, random: () => number = roll): Event[] {
   const events: Event[] = [{ type: 'bomb' }]
   for (const foe of [...run.foes]) {
     if (foe.x > W + 10) continue
-    foe.hp -= foe.kind === 'boss' ? 36 : 30
+    foe.hp -= foe.kind === 'boss' ? Math.ceil(foe.max / 4) : 30
     if (foe.hp <= 0) {
       run.foes.splice(run.foes.indexOf(foe), 1)
       destroy(run, foe, events, random)
@@ -330,7 +333,7 @@ export function step(run: Run, move: { dx: number; dy: number }, dt: number, ran
   }
   run.shots = run.shots.filter(shot => shot.x > -10 && shot.x < W + 10 && shot.y > -10 && shot.y < H + 10)
   for (const shot of [...run.shots]) {
-    if (Math.hypot(shot.x - run.x, shot.y - run.y) < SHIP_R + 4 && hit(run, events)) run.shots = run.shots.filter(item => item !== shot)
+    if (Math.hypot(shot.x - run.x, shot.y - run.y) < DOT_R + SHOT_R && hit(run, events)) run.shots = run.shots.filter(item => item !== shot)
   }
   for (const foe of [...run.foes]) {
     if (foe.age < 0 || Math.hypot(foe.x - run.x, foe.y - run.y) >= FOES[foe.kind].size * 0.8 + SHIP_R) continue

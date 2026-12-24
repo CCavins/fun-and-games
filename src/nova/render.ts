@@ -1,4 +1,4 @@
-import { FOES, H, W, drones, type Drop, type Foe, type Run } from './game.ts'
+import { DOT_R, FOES, H, SHOT_R, W, drones, type Drop, type Foe, type Run } from './game.ts'
 
 export const SKIES = [
   { name: 'Violet Nebula', top: '#140f3d', low: '#3b1f66', glow: '#b15cff55', planet: '#ff9d6b', rock: '#2a1c55' },
@@ -229,10 +229,14 @@ export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, clock: number
     ctx.stroke()
   }
   // The dot at the heart of the ship is all that enemy fire can touch.
-  if (!run.over && run.shots.length) disc(ctx, run.x, run.y, 3, '#ff3d7f', false)
+  if (!run.over && run.shots.length) {
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = '#17112e'
+    disc(ctx, run.x, run.y, DOT_R, '#7dfcff')
+  }
 
   // Enemy fire goes on top so it is never hidden.
   ctx.lineWidth = 2
   ctx.strokeStyle = '#fff'
-  for (const shot of run.shots) disc(ctx, shot.x, shot.y, 5, '#ff3d7f')
+  for (const shot of run.shots) disc(ctx, shot.x, shot.y, SHOT_R, '#ff3d7f')
 }
