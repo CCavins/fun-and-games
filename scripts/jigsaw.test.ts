@@ -1,0 +1,149 @@
+import assert from 'node:assert/strict'
+import { existsSync, readdirSync } from 'node:fs'
+import test from 'node:test'
+import { BOARDS, HINTS, clump, LEVELS, advance, deal, groupOf, hint, joins, move, solved, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
+import { PICTURES } from '../src/jigsaw/pictures.ts'
+import { addToAlbum, loadAlbum, loadJigsaw, saveJigsaw } from '../src/jigsaw/storage.ts'
+import { MEDALS } from '../src/medals.ts'
+import { seeded } from '../src/slot.ts'
+
+const storage = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: (key: string) => storage.get(key) ?? null,
+  setItem: (key: string, value: string) => storage.set(key, value),
+} })
+
+const with3 = (cards: number[]): Run => ({ ...startRun('classic', [], seeded(1)), size: 3, cards })
+
+/** Always knows where a card goes. */
+function finish(run: Run): Run {
+  for (let i = 0; i < 400 && !solved(run); i++) {
+    const { from, to } = hint(run)!
+    run = move(run, from, to).run
+  }
+  assert.ok(solved(run))
+  return run
+}
+
+function playOut(level: Level, seed: number): Run {
+  const random = seeded(seed)
+  let run = startRun(level, [], random)
+  while (true) {
+    run = finish(run)
+    if (run.over) return run
+    run = advance(run, random)
+  }
+}
+
+test('a deal uses every card and joins none of them', () => {
+  for (const size of [3, 4, 5, 6, 7, 8]) for (let seed = 1; seed < 40; seed++) {
+    const cards = deal(size, seeded(seed))
+    assert.deepEqual(cards.slice().sort((a, b) => a - b), Array.from({ length: size * size }, (_, i) => i))
+    const run = { ...with3(cards), size }
+    assert.ok(cards.every((_, cell) => groupOf(run, cell).length === 1), `${size} seed ${seed}`)
+  }
+})
+
+test('boards open with pieces of several sizes', () => {
+  for (const level of Object.keys(LEVELS) as Level[]) for (let seed = 1; seed < 40; seed++) {
+    const run = startRun(level, [], seeded(seed))
+    assert.ok(!solved(run) && run.moves === 0)
+    const sizes = new Set(run.cards.map((_, cell) => groupOf(run, cell).length))
+    assert.ok(sizes.has(1) && sizes.size > 1, `${level} seed ${seed}`)
+  }
+  const big = { ...with3(deal(8, seeded(4))), size: 8 }
+  const sizes = new Set(clump(big, seeded(4)).cards.map((_, cell, cards) => groupOf({ ...big, cards }, cell).length))
+  assert.ok(sizes.size >= 3)
+})
+
+test('two cards trade places, and matching neighbors join', () => {
+  const run = with3([8, 1, 3, 2, 7, 0, 6, 5, 4])
+  const { run: next, moved } = move(run, 5, 0)
+  assert.ok(moved)
+  assert.deepEqual(next.cards, [0, 1, 3, 2, 7, 8, 6, 5, 4])
+  assert.deepEqual(joins(next, 0), [false, true, false, false])
+  // 7 and 8 joined as well, away from their home row.
+  assert.deepEqual(groupOf(next, 4).sort(), [4, 5])
+  assert.equal(next.moves, 1)
+})
+
+test('a joined group moves as one, stops at the edge and swaps with what it covers', () => {
+  const run = with3([0, 1, 5, 7, 3, 2, 8, 6, 4])
+  assert.deepEqual(groupOf(run, 0), [0, 1])
+  // One step right overlaps itself, so the covered card goes to the cell left empty.
+  assert.deepEqual(move(run, 0, 1).run.cards, [5, 0, 1, 7, 3, 2, 8, 6, 4])
+  // Aiming the left card at the last column holds the pair on the board.
+  assert.deepEqual(move(run, 0, 5).run.cards, [3, 2, 5, 7, 0, 1, 8, 6, 4])
+  assert.equal(move(run, 1, 2).run.moves, 1)
+  assert.equal(move(run, 0, 0).moved, false)
+})
+
+test('no move ever loses a card', () => {
+  const random = seeded(9)
+  for (let round = 0; round < 60; round++) {
+    let run = startRun('classic', [], random)
+    for (let i = 0; i < 40; i++) {
+      const pick = () => Math.floor(random() * run.cards.length)
+      run = move(run, pick(), pick()).run
+      assert.equal(new Set(run.cards).size, run.size * run.size)
+    }
+  }
+})
+
+test('hints always point somewhere legal, and run out', () => {
+  let run = startRun('expert', [], seeded(3))
+  for (let i = 0; i < HINTS; i++) run = spendHint(run)
+  assert.equal(run.hints, 0)
+  assert.equal(spendHint(run), run)
+  const { from, to } = hint(run)!
+  assert.equal(move(run, from, to).run.cards[to], to)
+})
+
+test('every level can be finished, inside par by a sharp player', () => {
+  for (const level of Object.keys(LEVELS) as Level[]) {
+    const runs = Array.from({ length: 30 }, (_, seed) => playOut(level, seed + 1))
+    const average = Math.round(runs.reduce((sum, run) => sum + run.score, 0) / runs.length)
+    console.log(`Picture Snap ${level}: perfect play averages ${average}`)
+    assert.ok(runs.every(run => run.over && run.stars.length === BOARDS && run.stars.every(stars => stars === 3)))
+    if (level === 'classic') assert.ok(average > MEDALS.jigsaw[2])
+  }
+})
+
+test('a run mixes calm and busy pictures, new ones first', () => {
+  const run = startRun('classic', [], seeded(5))
+  assert.equal(new Set(run.pictures).size, BOARDS)
+  assert.deepEqual(run.pictures.map(id => PICTURES.find(picture => picture.id === id)!.busy), [false, true, false, true, true])
+  const seen = PICTURES.map(picture => picture.id).filter(id => id !== 'babel' && id !== 'parrot')
+  const next = startRun('classic', seen, seeded(5))
+  assert.deepEqual(next.pictures.slice(0, 2), ['parrot', 'babel'])
+})
+
+test('every picture has a file, a credit and a free license', () => {
+  const folder = new URL('../src/jigsaw/pictures/', import.meta.url)
+  assert.equal(new Set(PICTURES.map(picture => picture.id)).size, PICTURES.length)
+  assert.equal(readdirSync(folder).filter(name => name.endsWith('.webp')).length, PICTURES.length)
+  for (const { id, title, by, license, source } of PICTURES) {
+    assert.ok(existsSync(new URL(`${id}.webp`, folder)), id)
+    assert.ok(title && by && ['CC0', 'Public domain'].includes(license) && source.startsWith('https://commons.wikimedia.org/'), id)
+  }
+})
+
+test('refresh restores a board or a finished picture, and damaged saves are dropped', () => {
+  storage.clear()
+  const run = startRun('classic', [], seeded(2))
+  saveJigsaw(run)
+  assert.equal(loadJigsaw().saved, null)
+  const begun = move(run, hint(run)!.from, hint(run)!.to).run
+  saveJigsaw(begun)
+  assert.deepEqual(loadJigsaw().saved, begun)
+  const done = finish(begun)
+  saveJigsaw(done)
+  assert.equal(advance(loadJigsaw().saved!, seeded(1)).board, 1)
+  for (const broken of [{ cards: [0, 0, 1] }, { size: 9 }, { level: 'toString' }, { pictures: ['nope'] }, { stars: [] }, { hints: 9 }]) {
+    storage.set('fag.jigsaw', JSON.stringify({ best: 70, saved: { ...done, ...broken } }))
+    assert.deepEqual(loadJigsaw(), { best: 70, saved: null })
+  }
+  addToAlbum('babel')
+  addToAlbum('babel')
+  assert.deepEqual(loadAlbum(), ['babel'])
+})

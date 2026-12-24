@@ -1,6 +1,6 @@
 # Fun & Games
 
-A portrait-first arcade with twenty-six games. Search, pick a group, or choose **Surprise me**; games you played last sit at the top. Each game has its rules in the pause menu, and medals to earn. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
+A portrait-first arcade with twenty-seven games. Search, pick a group, or choose **Surprise me**; games you played last sit at the top. Each game has its rules in the pause menu, and medals to earn. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
 **New**
 
@@ -33,6 +33,7 @@ A portrait-first arcade with twenty-six games. Search, pick a group, or choose *
 - **Moon Stack** (`#/play/stack`): drop moon blocks. Centered drops grow the block back.
 - **Berry Merge** (`#/play/merge`): slide matching fruit together and fill orders for powers.
 - **Pond Pop** (`#/play/pop`): pop groups of lily pads to hit each level's target.
+- **Picture Snap** (`#/play/jigsaw`): swap picture cards until the jigsaw snaps together, from photos to crowded old paintings.
 - **Tile Slide** (`#/play/slide`): rebuild five pictures in as few moves as you can.
 - **Lantern Match** (`#/play/match`): find every pair before the moves run out.
 - **Echo Chime** (`#/play/echo`): echo tunes back to a band of six animal singers, with duets, swaps, backward songs and lights out.
@@ -90,4 +91,4 @@ Then add the game to `library()` in `src/games.ts`, its medal scores to `src/med
 
 ## Credits
 
-Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. Most covers, game sprites and backdrops and the two music loops were generated with Higgsfield, including the art for Rumble Ridge, Fox Trail, Nova Wing, Pantry Panic and Gem Drop.
+Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. Picture Snap's 42 pictures come from Wikimedia Commons and are all CC0 or in the public domain; `src/jigsaw/pictures.ts` lists the maker and source of each. Most covers, game sprites and backdrops and the two music loops were generated with Higgsfield, including the art for Rumble Ridge, Fox Trail, Nova Wing, Pantry Panic and Gem Drop.

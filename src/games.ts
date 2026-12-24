@@ -12,6 +12,8 @@ import { clearPop, loadPop } from './pop/storage.ts'
 import { clearEcho, loadEcho } from './echo/storage.ts'
 import { clearCatch, loadCatch } from './catch/storage.ts'
 import { clearSlide, loadSlide } from './slide/storage.ts'
+import { clearJigsaw, loadAlbum, loadJigsaw } from './jigsaw/storage.ts'
+import { PICTURES } from './jigsaw/pictures.ts'
 import { clearRampart, loadRampart } from './rampart/storage.ts'
 import { clearSwarm, loadSwarm } from './swarm/storage.ts'
 import { clearComet, loadComet } from './comet/storage.ts'
@@ -42,6 +44,8 @@ export function library() {
   const echo = loadEcho()
   const caught = loadCatch()
   const slide = loadSlide()
+  const jigsaw = loadJigsaw()
+  const album = loadAlbum().length
   const dash = loadDash()
   const siege = loadBest()
   const rampart = loadRampart()
@@ -458,6 +462,21 @@ export function library() {
         'Tap any tile in line with the gap to slide it, and every tile between, toward the gap. That counts as one move.',
         'Rebuild the small picture above the board. The numbers show where each piece goes.',
         'Fewer moves earn up to three stars and more points. A run is five boards: two small, then three large.',
+      ],
+    },
+    {
+      id: 'jigsaw' as const, daily: true, mount: async (app: HTMLElement) => (await import('./jigsaw/play.ts')).mountJigsaw(app),
+      name: 'Picture Snap', category: 'Puzzle',
+      description: 'Swap picture cards until the jigsaw snaps together.',
+      best: jigsaw.best, saved: Boolean(jigsaw.saved),
+      note: album ? `${album} of ${PICTURES.length} pictures found` : '',
+      reset: clearJigsaw,
+      rules: [
+        'Drag a card onto another to swap them, or tap one and then the other. On a keyboard, move with the arrow keys and choose with Enter.',
+        'As soon as two cards that belong side by side touch, they stick and move as one bigger piece. Some start out joined. Dropping a piece on part of another can split it.',
+        'You find out what the picture is by building it. If you get stuck, Hint shows where one card goes. You get three per picture, and each one costs 20 points.',
+        'A run is five pictures, from simple photos to crowded and strange old paintings. Fewer moves earn up to three stars and more points.',
+        'Every picture you finish goes in your album. Pause to choose Relaxed, Classic or Expert, which goes up to 81 cards.',
       ],
     },
     {
