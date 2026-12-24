@@ -11,8 +11,8 @@
 .rampart .low .track i { background: linear-gradient(#ff9a86, #e5463a); }
 .rampart .field { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #6cc4ee; }
 .rampart .field > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-.rampart .map { position: absolute; top: 8px; left: 8px; right: 8px; height: 30px; padding: 4px 0; border: 0; background: none; }
-.rampart .map canvas { display: block; width: 100%; height: 22px; border-radius: 9px; background: #10133ab8; }
+.rampart .map { position: absolute; top: 4px; left: 8px; right: 8px; height: 44px; padding: 8px 0; border: 0; background: none; }
+.rampart .map canvas { display: block; width: 100%; height: 28px; border-radius: 9px; background: #10133ab8; }
 .rampart .banner-note {
   position: absolute;
   top: 48px;

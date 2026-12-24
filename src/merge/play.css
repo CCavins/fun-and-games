@@ -36,12 +36,14 @@
   box-shadow: 0 4px 0 #c9844f55;
   transition: left .12s ease, top .12s ease;
 }
-.tile svg { width: 62%; height: 62%; margin-top: -8%; }
+.fruit-pic, .order .fruit-pic { display: block; aspect-ratio: 1; background-size: 400% 300%; }
+.tile .fruit-pic { width: 76%; margin-top: -10%; filter: drop-shadow(0 3px 2px #7a3b1c33); }
 .tile span {
   position: absolute;
   right: 7px;
-  bottom: 4px;
+  bottom: 3px;
   font-size: 13px;
+  text-shadow: 0 0 4px #fff, 0 0 4px #fff;
   font-weight: 800;
   color: #5a3b2c;
 }
@@ -120,7 +122,7 @@
   font-weight: 650;
 }
 .order .want { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
-.order .want svg { width: 74%; height: 74%; }
+.order .want .fruit-pic { width: 92%; }
 .order .pay { padding: 3px 9px; border-radius: 99px; background: #d9f3c4; color: #2c5a18; font-size: 14px; font-weight: 800; white-space: nowrap; }
 .powers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, 420px); margin: 0 auto; }
 .merge .powers button { min-height: 46px; padding: 0 4px; white-space: nowrap; font-size: 15px; border: 0; border-radius: 14px; background: #fff; color: #5a3b2c; font-weight: 750; box-shadow: 0 3px 0 #c9844f88; }

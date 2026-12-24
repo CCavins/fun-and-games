@@ -4,14 +4,14 @@ import { random as roll } from '../slot.ts'
 export const BOARDS = [
   { size: 3, par: 12 }, { size: 3, par: 20 }, { size: 4, par: 24 }, { size: 4, par: 34 }, { size: 4, par: 46 },
 ] as const
-export const PICTURES = 10
+export const PICTURES = 12
 
 export interface Run {
   size: number
   tiles: number[]
   moves: number
   par: number
-  /** Which cover this board is cut from. */
+  /** Which painting this board is cut from. */
   picture: number
   score: number
   /** Stars earned on each finished board. */
@@ -55,7 +55,7 @@ export function scramble(size: number, slides: number, random: () => number = ro
 
 function board(index: number, first: number, random: () => number) {
   const { size, par } = BOARDS[index]
-  return { size, par, tiles: scramble(size, par, random), moves: 0, picture: (first + index * 3) % PICTURES }
+  return { size, par, tiles: scramble(size, par, random), moves: 0, picture: (first + index * 5) % PICTURES }
 }
 
 export function startRun(random: () => number = roll): Run {
@@ -88,5 +88,5 @@ export function slide(run: Run, index: number): { run: Run; moved: boolean; solv
 /** Deal the next board once the finished picture has been shown. */
 export function advance(run: Run, random: () => number = roll): Run {
   if (run.over || !solved(run.tiles)) return run
-  return { ...run, ...board(run.stars.length, run.picture - (run.stars.length - 1) * 3 + PICTURES * 3, random) }
+  return { ...run, ...board(run.stars.length, run.picture - (run.stars.length - 1) * 5 + PICTURES * 5, random) }
 }

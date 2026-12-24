@@ -40,19 +40,11 @@
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
-.turn .back { background: linear-gradient(#6d5ce8, #5b4ad6); box-shadow: 0 4px 0 #3d3199; }
-.turn .back::before {
-  content: '';
-  height: 46%;
-  max-width: 60%;
-  aspect-ratio: .82;
-  border-radius: 44% 44% 36% 36%;
-  background: radial-gradient(#fff6cf, #ffd76a 70%);
-  box-shadow: 0 0 0 4px #ffffff2e, 0 0 18px #ffe08a88;
-}
+.turn .back { background: radial-gradient(circle, #ffe08a55, transparent 62%), linear-gradient(#5b4ad6, #3b2f9e); box-shadow: 0 4px 0 #2a2178, inset 0 0 0 2px #ffffff26; }
+.turn .back::before { content: ''; width: 78%; height: 78%; background: var(--lantern) center / contain no-repeat; }
 .turn .front { transform: rotateY(180deg); background: #fff8ea; box-shadow: 0 4px 0 #d7c39a; }
 .lantern.matched .front { background: #e7f8ee; box-shadow: 0 4px 0 #9dceb0; }
-.front svg { width: 78%; height: 78%; min-height: 0; }
+.face-pic { display: block; width: 86%; max-height: 86%; aspect-ratio: 1; background-size: 400% 300%; }
 .match .hint {
   margin: 0;
   text-align: center;

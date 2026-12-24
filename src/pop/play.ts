@@ -3,6 +3,7 @@ import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
 import { COLS, ROWS, STONE, colorOf, group, markOf, plan, pop, startRun, type Popped } from './game.ts'
 import { loadPop, savePop } from './storage.ts'
+import padSheet from './pads.webp'
 import './play.css'
 
 const TONES = ['#7d8794', '#ff6d8a', '#58b7f5', '#ffd84d', '#5fce8b', '#b28cff']
@@ -61,6 +62,7 @@ export function mountPop(root: HTMLElement) {
 
   // Pads are built once and recolored, so focus and animation survive a move.
   const board = shell.get('.pop-board')
+  board.style.setProperty('--pads', `url(${padSheet})`)
   board.style.setProperty('--cols', String(COLS))
   board.innerHTML = run.cells.map((_, i) => `<button class="lily" data-cell="${i}"></button>`).join('')
   const pads = [...board.querySelectorAll<HTMLButtonElement>('.lily')]
