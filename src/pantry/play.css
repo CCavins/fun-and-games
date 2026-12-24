@@ -1,0 +1,106 @@
+.pantry {
+  height: 100dvh;
+  max-width: 600px;
+  margin: auto;
+  padding: calc(var(--safe-t) + 8px) 10px calc(var(--safe-b) + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff;
+  background: linear-gradient(#3a2431, #1d1219);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-variant-numeric: tabular-nums;
+}
+.pantry > header, .pantry-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  font-weight: 800;
+}
+.pantry > header { font-size: 21px; letter-spacing: -.03em; }
+.pantry > header > :last-child, .pantry-stats > :last-child { justify-self: end; }
+.pantry .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
+.pantry-stats { font-size: 16px; }
+.pantry-stats strong { font-size: 27px; line-height: 1; }
+.pantry-stats .hearts { display: flex; gap: 3px; color: #ff6d8a; }
+.pantry-stats .hearts span { display: flex; }
+.pantry-stats .hearts .lost { color: #6a4a5a; }
+/* The whole area takes swipes, including the margins around the maze. */
+.pantry .field { position: relative; flex: 1; min-height: 0; touch-action: none; display: grid; place-items: center; container-type: size; }
+.pantry .field canvas { display: block; width: min(100cqw, 100cqh * 342 / 378); aspect-ratio: 342 / 378; border-radius: 14px; box-shadow: 0 10px 30px #0006; }
+.pantry .fright { position: absolute; top: 4px; left: 50%; translate: -50% 0; width: min(46%, 180px); height: 6px; border-radius: 3px; background: #ffffff2a; overflow: hidden; pointer-events: none; }
+.pantry .fright b { display: block; height: 100%; background: #7dc4ff; transform-origin: left; }
+.pantry .banner-note {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 30px;
+  background: #2a1822e8;
+  font-weight: 750;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.pantry [hidden] { display: none !important; }
+.pantry-pad {
+  --pad: clamp(68px, 18vw, 80px);
+  display: grid;
+  grid-template-columns: var(--pad) clamp(104px, 30vw, 128px) var(--pad);
+  grid-template-rows: var(--pad) var(--pad);
+  grid-template-areas: ". up ." "left down right";
+  gap: 8px;
+  justify-content: center;
+  touch-action: none;
+}
+.pantry-pad button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 16px;
+  background: #6b3f58;
+  color: #fff;
+  box-shadow: inset 0 -4px 0 #0003, inset 0 0 0 1.5px #ffffff26;
+  touch-action: none;
+}
+.pantry-pad button svg { width: 32px; height: 32px; display: block; }
+.pantry-pad [data-dir="up"] { grid-area: up; }
+.pantry-pad [data-dir="left"] { grid-area: left; }
+.pantry-pad [data-dir="left"] svg { rotate: -90deg; }
+.pantry-pad [data-dir="down"] { grid-area: down; }
+.pantry-pad [data-dir="down"] svg { rotate: 180deg; }
+.pantry-pad [data-dir="right"] { grid-area: right; }
+.pantry-pad [data-dir="right"] svg { rotate: 90deg; }
+.pantry-pad button.held { background: #9a5a7e; }
+.pantry-pad button:active { translate: 0 2px; box-shadow: inset 0 -2px 0 #0003; }
+/* A mouse or keyboard has no use for the on-screen pad. */
+@media (pointer: fine) and (hover: hover) { .pantry-pad { display: none; } }
+
+/* Sideways on a phone, the pad moves beside the maze so it can use the full height. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pantry {
+    max-width: 900px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 14px;
+  }
+  .pantry > header, .pantry-stats { grid-column: 1; }
+  .pantry > header strong { display: none; }
+  .pantry > header { grid-template-columns: auto auto; justify-content: space-between; }
+  .pantry-stats { grid-template-columns: 1fr; justify-items: start; row-gap: 6px; }
+  .pantry .field { grid-area: 1 / 2 / -1 / 3; width: calc((100dvh - var(--safe-t) - var(--safe-b) - 16px) * 342 / 378); height: 100%; }
+  .pantry-pad {
+    --pad: 60px;
+    grid-area: 1 / 3 / -1 / 4;
+    align-self: end;
+    justify-self: end;
+    grid-template-columns: var(--pad) 90px var(--pad);
+  }
+}

@@ -2,8 +2,15 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx } from '../fx.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
+import { loadAtlas, loadImage } from '../sprites.ts'
+import frames from './atlas.json'
+import atlasUrl from './atlas.webp'
+import violet from './sky-violet.webp'
+import teal from './sky-teal.webp'
+import ember from './sky-ember.webp'
+import deep from './sky-deep.webp'
 import { H, MAX_DRONES, MAX_POWER, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
-import { CAPSULES, drawSpace, drawWorld, skyOf } from './render.ts'
+import { CAPSULES, drawSpace, drawWorld, skyOf, useArt } from './render.ts'
 import { loadNova, saveNova } from './storage.ts'
 import './play.css'
 
@@ -13,6 +20,8 @@ const KEYS: Record<string, [number, number]> = {
 }
 
 export async function mountNova(root: HTMLElement) {
+  const [atlas, ...skies] = await Promise.all([loadAtlas(atlasUrl, frames), ...[violet, teal, ember, deep].map(loadImage)] as const) as [Awaited<ReturnType<typeof loadAtlas>>, ...HTMLImageElement[]]
+  useArt(atlas, skies)
   const loaded = loadNova()
   let run = loaded.saved ?? startRun()
   let record = loaded.best

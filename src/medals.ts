@@ -1,5 +1,7 @@
 /** Bronze, silver and gold score targets for each game. */
 export const MEDALS = {
+  pantry: [3000, 10000, 25000],
+  gems: [5000, 20000, 60000],
   ridge: [5000, 20000, 50000],
   trail: [800, 3000, 7000],
   nova: [2000, 8000, 20000],

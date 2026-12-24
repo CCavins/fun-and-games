@@ -2,14 +2,23 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx, ease } from '../fx.ts'
 import { mountShell } from '../shell.ts'
+import { loadAtlas, loadImage } from '../sprites.ts'
+import frames from './atlas.json'
+import atlasUrl from './atlas.webp'
+import meadow from './hills-meadow.webp'
+import maple from './hills-maple.webp'
+import frost from './hills-frost.webp'
+import hollow from './hills-hollow.webp'
 import { HEIGHT, TILE, TREAT, levelOf, startRun, step, type Event } from './game.ts'
-import { drawSky, drawWorld, themeOf, type View } from './render.ts'
+import { drawSky, drawWorld, themeOf, useArt, type View } from './render.ts'
 import { loadTrail, saveTrail } from './storage.ts'
 import './play.css'
 
 const GIFTS = { coin: '+20', shield: 'Acorn cap!', star: 'Starlight!', heart: 'Heart!' }
 
 export async function mountTrail(root: HTMLElement) {
+  const [atlas, ...hills] = await Promise.all([loadAtlas(atlasUrl, frames), ...[meadow, maple, frost, hollow].map(loadImage)] as const) as [Awaited<ReturnType<typeof loadAtlas>>, ...HTMLImageElement[]]
+  useArt(atlas, hills)
   const loaded = loadTrail()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
@@ -143,7 +152,8 @@ export async function mountTrail(root: HTMLElement) {
     const box = canvas.getBoundingClientRect()
     if (!box.width || !box.height) return
     ratio = Math.min(2, window.devicePixelRatio || 1)
-    const scale = Math.min(box.width / 340, box.height / 390)
+    // Narrow screens zoom in a little: a bigger fox matters more than seeing the far side of the next pit.
+    const scale = Math.min(box.width / (box.width < 500 ? 285 : 340), box.height / 390)
     view = { camera: view.camera, width: box.width / scale, height: box.height / scale }
     canvas.width = box.width * ratio
     canvas.height = box.height * ratio
