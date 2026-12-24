@@ -63,9 +63,11 @@ export function library() {
       best: solitaire.best, saved: Boolean(solitaire.saved), note: '',
       reset: clearSolitaire,
       rules: [
-        'Tap the deck to turn cards onto the waste. Tap a card, then tap where it should go.',
-        'On the table, build down in alternating colors. An empty pile only takes a king. Double-tap a card to send it to its suit pile.',
-        'Suit piles build up from ace to king. Clear all four to win. Undo takes back the last move, and Draw switches between one card and three. Once every card is face up, Finish plays the rest for you.',
+        'Drag a card to where it should go, or tap it and then tap the spot. Tap it twice to send it to its suit pile.',
+        'On the table, build down in alternating colors. An empty pile only takes a king.',
+        'Suit piles build up from ace to king. Clear all four to win, and a quick win earns a time bonus.',
+        'Hint shows a useful move. Undo takes back the last move. Changing between Draw 1 and Draw 3 deals a new game.',
+        'Once every card is face up, Finish plays the rest for you.',
       ],
     },
     {
@@ -76,8 +78,9 @@ export function library() {
       reset: clearPeaks,
       rules: [
         'Tap a free card that is one rank above or below the waste card. Aces and kings touch.',
-        'A card is free when both cards overlapping it are gone. Playing in a row builds a streak and scores more.',
-        'Tap the deck when you cannot play. Clear every peak to win.',
+        'A card is free when both cards overlapping it are gone. Tap the deck when you cannot play.',
+        'Each card in a row scores more than the last. Seven in a row earns a wild card, which takes any card and lets any card follow.',
+        'A game is three deals with one running score. Clearing the peaks earns a bonus, plus points for every card left in the deck.',
       ],
     },
     {
@@ -89,7 +92,8 @@ export function library() {
       rules: [
         'Tap the bottom card of a column when it is one rank above or below the waste card. Aces and kings do not wrap.',
         'Tap the deck to turn a new waste card when no column can play.',
-        'Clear every column to win. Cards left in the deck add a bonus.',
+        'Play nine holes. A hole costs one stroke for each card left on the table. Clear it early and each card still in the deck takes a stroke off.',
+        'Par is 6 a hole. Every card scores, and finishing under par scores extra. Undo takes back moves until the hole ends.',
       ],
     },
     {
@@ -102,6 +106,7 @@ export function library() {
         'You start with 100 chips. Tap chips to set your bet (5 minimum), then Deal. Face cards count as 10, and an ace counts as 11 or 1.',
         'Hit takes a card, Stand stops, Double doubles the bet for exactly one more card, and Split turns a pair into two hands. Surrender on your first two cards to get half your bet back.',
         'Six-deck shoe. Blackjack pays 3 to 2, the dealer stands on all 17s and checks for blackjack, and insurance pays 2 to 1 when the dealer shows an ace. Split aces get one card each. The run ends when you drop below 5 chips.',
+        'Rebet and 2× change your wager in one tap. During a hand, Strategy tip shows what basic strategy would do.',
       ],
     },
     {

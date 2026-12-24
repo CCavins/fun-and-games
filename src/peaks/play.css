@@ -1,12 +1,36 @@
+/* Ten cards across at the base of the peaks. */
 .peaks {
   --gap: 2px;
-  --peak-w: min(76px, calc((min(100vw, 720px) - 20px - 9 * var(--gap)) / 10), calc((100dvh - 170px - var(--safe-t) - var(--safe-b)) / 1.42 / 4.4));
-  --card-w: var(--peak-w);
+  --peak-w: min(68px, calc((min(100vw, 720px) - 20px - 9 * var(--gap)) / 10), calc((100dvh - 250px - var(--safe-t) - var(--safe-b)) / 8));
+  /* Narrow cards stand taller, to give a finger more to aim at. */
+  --peak-h: min(calc(var(--peak-w) * 1.75), calc((100dvh - 250px - var(--safe-t) - var(--safe-b)) / 5));
+  --step: calc(var(--peak-h) * .68);
 }
-.peaks .felt { display: flex; flex-direction: column; justify-content: space-evenly; gap: 16px; }
-.peak-board { display: grid; gap: 0; justify-items: center; }
-.peak-row { display: flex; justify-content: center; gap: var(--gap); margin-top: calc((var(--card-w) * 1.42) * -0.4); }
-.peak-row:first-child { margin-top: 0; }
-.peak-gap { width: var(--card-w); height: calc(var(--card-w) * 1.42); }
-.peak-foot { --card-w: min(100px, calc(var(--peak-w) * 1.6)); display: flex; justify-content: center; gap: 18px; }
-.peaks .card.free { box-shadow: 0 0 0 2px #ffe08a99, 0 2px 6px #0004; }
+.peaks .felt { display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 10px; }
+.peak-board {
+  --card-w: var(--peak-w);
+  position: relative;
+  flex: none;
+  width: calc(10 * var(--peak-w) + 9 * var(--gap));
+  height: calc(var(--step) * 3 + var(--peak-h));
+}
+.peak-board .card {
+  position: absolute;
+  left: calc(var(--x) * (var(--peak-w) + var(--gap)));
+  top: calc(var(--row) * var(--step));
+  height: var(--peak-h);
+}
+/* Small cards show a big rank and suit instead of the full face. */
+.peak-board .card .pips, .peak-board .card .court { display: none; }
+.peak-board .card b { left: 0; right: 0; top: 9%; font-size: calc(var(--peak-w) * .5); text-align: center; }
+.peak-board .card > .suit { top: auto; bottom: 16%; right: 0; left: 0; margin: auto; width: 56%; height: 34%; }
+.peaks .peak-board .card.free { box-shadow: 0 0 0 2px #ffcf4a, 0 3px 8px #0006; }
+
+.streak-bar { display: grid; grid-template-columns: repeat(7, 22px); gap: 4px; justify-content: center; }
+.streak-bar i { height: 8px; border-radius: 4px; background: #ffffff2e; }
+.streak-bar i.lit { background: linear-gradient(90deg, #ffd23f, #ff9a3c); box-shadow: 0 0 8px #ffb703aa; }
+.streak-bar span { grid-column: 1 / -1; text-align: center; font-size: 13px; font-weight: 800; color: #f7e9b8; }
+
+.peak-foot { --card-w: clamp(54px, calc(var(--peak-w) * 2), 104px); display: flex; justify-content: center; align-items: center; gap: 16px; }
+.peak-foot .card.wild.spent { filter: grayscale(1) brightness(.6); }
+.peaks .count { position: absolute; right: -6px; bottom: -6px; min-width: 22px; padding: 3px 5px; border-radius: 999px; background: #000d; color: #fff; font: 800 12px/1.2 system-ui, sans-serif; }

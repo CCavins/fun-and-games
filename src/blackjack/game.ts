@@ -27,6 +27,8 @@ export interface Run {
   chips: number
   /** The wager for the next deal. It carries over between rounds. */
   bet: number
+  /** The wager of the last deal, for betting the same again. */
+  last?: number
   insurance: number
   phase: Phase
   /** Chips won or lost on the last finished round. */
@@ -78,6 +80,11 @@ export function startRun(random: () => number = roll, chips = 100): Run {
   }
 }
 
+/** Put the last deal's wager back up. */
+export function rebet(run: Run): void {
+  if (run.phase === 'bet' && run.last) run.bet = Math.min(run.chips, run.last)
+}
+
 /** Add chips to the wager, or clear it with zero. */
 export function setBet(run: Run, amount: number): void {
   if (run.phase !== 'bet') return
@@ -88,6 +95,7 @@ export function deal(run: Run, random: () => number = roll): boolean {
   if (run.phase !== 'bet' || run.over || run.bet < MIN_BET || run.bet > run.chips) return false
   if (run.shoe.length < CUT) run.shoe = newShoe(random)
   run.start = run.chips
+  run.last = run.bet
   run.chips -= run.bet
   run.insurance = 0
   run.net = 0
@@ -224,10 +232,10 @@ function finish(run: Run, random: () => number): void {
   if (run.insurance && dealerNatural) run.chips += run.insurance * 3
   for (const hand of run.hands) {
     const total = handValue(hand.cards).total
-    if (hand.result === 'surrender') run.chips += Math.floor(hand.bet / 2)
+    if (hand.result === 'surrender') run.chips += Math.ceil(hand.bet / 2)
     else if (natural(hand)) {
       hand.result = dealerNatural ? 'push' : 'blackjack'
-      run.chips += dealerNatural ? hand.bet : hand.bet + Math.floor(hand.bet * 1.5)
+      run.chips += dealerNatural ? hand.bet : hand.bet + Math.ceil(hand.bet * 1.5)
     } else if (total > 21) hand.result = 'bust'
     else if (dealerNatural) hand.result = 'lose'
     else if (dealer > 21 || total > dealer) {
@@ -244,4 +252,36 @@ function finish(run: Run, random: () => number): void {
   run.score = run.chips
   run.bet = Math.min(run.bet, run.chips)
   if (run.chips < MIN_BET) run.over = true
+}
+
+export type Advice = 'hit' | 'stand' | 'double' | 'split' | 'surrender'
+
+/** Basic strategy for this table: six decks, dealer stands on soft 17, double after split, late surrender. */
+export function advise(run: Run): Advice | null {
+  const hand = current(run)
+  if (!hand) return null
+  const up = run.dealer[0]!.rank === 1 ? 11 : value(run.dealer[0]!)
+  const { total, soft } = handValue(hand.cards)
+  const between = (low: number, high: number) => up >= low && up <= high
+  const pair = canSplit(run) ? value(hand.cards[0]!) : 0
+  if (canSurrender(run) && !soft && pair !== 8 && (total === 16 && up >= 9 || total === 15 && up === 10)) return 'surrender'
+  if (pair === 1 || pair === 8) return 'split'
+  if (pair === 2 || pair === 3 || pair === 7) { if (between(2, 7)) return 'split' }
+  if (pair === 4 && between(5, 6)) return 'split'
+  if (pair === 6 && between(2, 6)) return 'split'
+  if (pair === 9 && (between(2, 6) || between(8, 9))) return 'split'
+  const double = (otherwise: Advice): Advice => canDouble(run) ? 'double' : otherwise
+  if (soft) {
+    if (total >= 19) return 'stand'
+    if (total === 18) return between(3, 6) ? double('stand') : up <= 8 ? 'stand' : 'hit'
+    const from = total >= 17 ? 3 : total >= 15 ? 4 : 5
+    return between(from, 6) ? double('hit') : 'hit'
+  }
+  if (total >= 17) return 'stand'
+  if (total >= 13) return between(2, 6) ? 'stand' : 'hit'
+  if (total === 12) return between(4, 6) ? 'stand' : 'hit'
+  if (total === 11) return between(2, 10) ? double('hit') : 'hit'
+  if (total === 10) return between(2, 9) ? double('hit') : 'hit'
+  if (total === 9) return between(3, 6) ? double('hit') : 'hit'
+  return 'hit'
 }

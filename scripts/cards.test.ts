@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  blackjack, canDouble, canSplit, canSurrender, deal, double, handValue, hit, insure, setBet, split, stand, startRun as startBlack, surrender,
+  advise, blackjack, canDouble, canSplit, canSurrender, deal, double, handValue, hit, insure, rebet, setBet, split, stand, startRun as startBlack, surrender,
 } from '../src/blackjack/game.ts'
-import { draw as drawGolf, play as playGolf, startRun as startGolf } from '../src/golf/game.ts'
-import { covers, draw as drawPeak, free, play as playPeak, startRun as startPeak } from '../src/peaks/game.ts'
-import { canFound, canStack, drawStock, move, startRun as startSolitaire, toFoundation } from '../src/solitaire/game.ts'
+import { draw as drawGolf, HOLES, nextHole, PAR, play as playGolf, startRun as startGolf, total } from '../src/golf/game.ts'
+import {
+  covers, draw as drawPeak, free, nextRound, play as playPeak, PLACES, playable, ROUNDS, startRun as startPeak, useWild,
+} from '../src/peaks/game.ts'
+import { canFound, canStack, drawStock, hint, move, startRun as startSolitaire, toFoundation } from '../src/solitaire/game.ts'
 import type { Card } from '../src/cards/deck.ts'
 
 let seed = 3
@@ -223,4 +225,170 @@ test('bets carry over and the run ends below the table minimum', () => {
   stand(run)
   assert.equal(run.chips, 0)
   assert.ok(run.over)
+})
+
+/** An empty Solitaire table to lay cards out on. */
+function bare() {
+  const run = startSolitaire(1, random)
+  run.stock = []
+  run.tableau = run.tableau.map(() => [])
+  return run
+}
+
+test('solitaire hints the best move and knows when nothing is left', () => {
+  const run = bare()
+  run.tableau[0] = [card(9, 'clubs', false), card(6, 'hearts')]
+  run.tableau[1] = [card(7, 'spades')]
+  assert.deepEqual(hint(run), { from: { zone: 'tableau', pile: 0, index: 1 }, to: { zone: 'tableau', pile: 1, index: 0 } })
+
+  run.tableau[1] = [card(9, 'spades')]
+  assert.equal(hint(run), null)
+  run.stock = [card(8, 'hearts', false)]
+  assert.deepEqual(hint(run), { draw: true })
+  run.stock = [card(4, 'hearts', false)]
+  assert.equal(hint(run), null)
+})
+
+test('solitaire does not count shuffling a king between empty piles as a move', () => {
+  const run = bare()
+  run.tableau[0] = [card(13, 'hearts')]
+  assert.equal(hint(run), null)
+})
+
+test('taking a card back off a suit pile returns its points', () => {
+  const run = bare()
+  run.waste = [card(1, 'hearts')]
+  run.tableau[0] = [card(2, 'spades')]
+  assert.ok(toFoundation(run, { zone: 'waste' }))
+  assert.equal(run.score, 10)
+  assert.ok(move(run, { zone: 'foundation', pile: 0 }, { zone: 'tableau', pile: 0, index: 0 }))
+  assert.equal(run.score, 0)
+})
+
+test('a quick solitaire win earns a time bonus', () => {
+  const run = bare()
+  run.foundations = run.foundations.map((_, s) => Array.from({ length: s ? 13 : 12 }, (_, i) => card(i + 1, (['spades', 'hearts', 'diamonds', 'clubs'] as const)[s])))
+  run.tableau[0] = [card(13, 'spades')]
+  run.time = 100
+  assert.ok(toFoundation(run, { zone: 'tableau', pile: 0, index: 0 }))
+  assert.ok(run.won)
+  assert.equal(run.score, 10 + 200 + 200)
+})
+
+test('tripeaks places every card and keeps each row apart', () => {
+  assert.equal(PLACES.length, 28)
+  for (let row = 0; row < 4; row++) {
+    const across = PLACES.filter(place => place[1] === row).map(place => place[0])
+    assert.ok(across.every((x, i) => !i || x - across[i - 1]! >= 1), `row ${row}`)
+  }
+})
+
+test('a wild card takes anything and anything goes on it', () => {
+  const run = startPeak(random)
+  run.waste = [card(5)]
+  run.tableau[18] = card(9)
+  assert.ok(!playPeak(run, 18))
+  assert.ok(useWild(run))
+  assert.equal(run.wilds, 0)
+  assert.ok(!useWild(run))
+  assert.ok(playable(run).includes(18))
+  assert.ok(playPeak(run, 18))
+})
+
+test('seven in a row earns a wild card', () => {
+  const run = startPeak(random)
+  run.waste = [card(1)]
+  run.wilds = 0
+  for (let i = 0; i < 7; i++) {
+    run.tableau[18 + i] = { ...card(i % 2 ? 1 : 2), id: 500 + i }
+    assert.ok(playPeak(run, 18 + i))
+  }
+  assert.equal(run.wilds, 1)
+  assert.equal(run.streak, 7)
+})
+
+test('tripeaks runs three rounds with one running score', () => {
+  const run = startPeak(random)
+  for (let round = 1; round <= ROUNDS; round++) {
+    assert.equal(run.round, round)
+    run.tableau = run.tableau.map((_, i) => i === 27 ? card(3) : null)
+    run.waste = [card(2)]
+    assert.ok(playPeak(run, 27))
+    assert.equal(run.done, 'cleared')
+    assert.ok(!drawPeak(run))
+    assert.equal(nextRound(run, random), round < ROUNDS)
+  }
+  assert.ok(run.over && run.won)
+  assert.ok(run.score > 600)
+})
+
+test('a tripeaks round ends when the deck and wilds are gone and nothing fits', () => {
+  const run = startPeak(random)
+  run.wilds = 0
+  run.stock = [card(9)]
+  run.tableau = run.tableau.map((_, i) => i === 27 ? card(4) : null)
+  assert.ok(drawPeak(run))
+  assert.equal(run.done, 'stuck')
+  assert.ok(!run.over)
+  assert.ok(nextRound(run, random))
+  assert.equal(run.wilds, 1)
+})
+
+test('golf keeps a scorecard over nine holes', () => {
+  const run = startGolf(random)
+  for (let hole = 1; hole <= HOLES; hole++) {
+    assert.equal(run.hole, hole)
+    run.columns = run.columns.map((_, i) => i ? [] : [card(8)])
+    run.waste = [card(7)]
+    run.stock = [card(2), card(3)]
+    assert.ok(playGolf(run, 0))
+    assert.ok(run.done)
+    assert.equal(nextHole(run, random), hole < HOLES)
+  }
+  assert.ok(run.over && run.won)
+  assert.equal(run.strokes.length, HOLES)
+  assert.equal(total(run), -2 * HOLES)
+})
+
+test('a golf hole with no moves counts the cards left as strokes', () => {
+  const run = startGolf(random)
+  run.columns = run.columns.map((_, i) => i < PAR + 1 ? [card(2)] : [])
+  run.waste = [card(7)]
+  run.stock = [card(9)]
+  assert.ok(drawGolf(run))
+  assert.deepEqual(run.strokes, [PAR + 1])
+  assert.ok(run.done && !run.over)
+})
+
+test('blackjack strategy follows the book', () => {
+  const advice = (ranks: number[]) => {
+    const run = rigged(ranks)
+    deal(run)
+    return advise(run)
+  }
+  // Player, dealer up, player, dealer hole.
+  assert.equal(advice([10, 10, 6, 8]), 'surrender')
+  assert.equal(advice([8, 10, 8, 8]), 'split')
+  assert.equal(advice([5, 6, 6, 9]), 'double')
+  assert.equal(advice([1, 6, 7, 9]), 'double')
+  assert.equal(advice([1, 8, 7, 9]), 'stand')
+  assert.equal(advice([10, 7, 2, 9]), 'hit')
+  assert.equal(advice([10, 4, 2, 9]), 'stand')
+  assert.equal(advice([10, 9, 10, 8]), 'stand')
+})
+
+test('half chips round the player’s way, and rebet repeats the last wager', () => {
+  const natural = rigged([1, 9, 13, 8])
+  setBet(natural, 5)
+  deal(natural)
+  assert.equal(natural.chips, 100 + 23)
+
+  const folded = rigged([10, 10, 6, 9])
+  setBet(folded, 5)
+  deal(folded)
+  surrender(folded)
+  assert.equal(folded.chips, 100 - 7)
+  setBet(folded, 0)
+  rebet(folded)
+  assert.equal(folded.bet, 15)
 })
