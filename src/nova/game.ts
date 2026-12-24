@@ -3,6 +3,9 @@ import { random as roll } from '../slot.ts'
 export const W = 360
 export const H = 540
 export const SHIP_R = 8
+/** Enemy fire only counts when it touches the dot drawn at the ship's heart. */
+export const DOT_R = 4
+export const SHOT_R = 5
 export const MAX_POWER = 4
 export const MAX_DRONES = 2
 export const MAX_BOMBS = 3
@@ -74,7 +77,8 @@ export type Event =
   | { type: 'spark'; x: number; y: number }
   | { type: 'boom'; x: number; y: number; size: number; points: number }
   | { type: 'pickup'; kind: DropKind; x: number; y: number; bonus: number }
-  | { type: 'hurt' | 'block' | 'boss' | 'bomb' | 'over' }
+  | { type: 'block' | 'boss' | 'bomb' | 'over' }
+  | { type: 'hurt'; lost: 'drone' | 'power' | null }
   | { type: 'stage'; stage: number; bonus: number }
 
 export function startRun(): Run {
@@ -102,7 +106,8 @@ function add(run: Run, kind: FoeKind, x: number, y: number, extra: Partial<Foe> 
 
 function wave(run: Run, random: () => number): void {
   const at = 60 + random() * (H - 120)
-  const pick = random()
+  // A new pilot's first waves are darts, which do not shoot yet and leave a capsule when wiped out.
+  const pick = run.stage === 1 && run.time < 8 ? 0 : random()
   if (pick < 0.3) {
     const group = run.nextId
     run.groups[group] = 5
@@ -167,12 +172,14 @@ function hit(run: Run, events: Event[]): boolean {
     return true
   }
   run.lives--
-  run.power = Math.max(1, run.power - 1)
-  run.drones = Math.max(0, run.drones - 1)
+  // A wingman takes the blow if there is one, so a single hit never strips both upgrades.
+  const lost = run.drones ? 'drone' : run.power > 1 ? 'power' : null
+  if (lost === 'drone') run.drones--
+  else if (lost) run.power--
   run.safe = 2.2
   run.chain = 0
   run.shots = run.shots.filter(shot => Math.hypot(shot.x - run.x, shot.y - run.y) > 110)
-  events.push({ type: 'hurt' })
+  events.push({ type: 'hurt', lost })
   if (run.lives <= 0) {
     run.over = true
     events.push({ type: 'over' })
@@ -182,13 +189,15 @@ function hit(run: Run, events: Event[]): boolean {
 
 export function bomb(run: Run, random: () => number = roll): Event[] {
   if (run.over || run.bombs <= 0) return []
+  // A bomb is never wasted on an empty sky.
+  if (!run.shots.length && !run.foes.some(foe => foe.x <= W + 10)) return []
   run.bombs--
   run.shots = []
   run.safe = Math.max(run.safe, 1)
   const events: Event[] = [{ type: 'bomb' }]
   for (const foe of [...run.foes]) {
     if (foe.x > W + 10) continue
-    foe.hp -= foe.kind === 'boss' ? 36 : 30
+    foe.hp -= foe.kind === 'boss' ? Math.ceil(foe.max / 4) : 30
     if (foe.hp <= 0) {
       run.foes.splice(run.foes.indexOf(foe), 1)
       destroy(run, foe, events, random)
@@ -261,7 +270,10 @@ function steerFoe(run: Run, foe: Foe, dt: number, random: () => number): void {
       aim(run, foe, (random() - 0.5) * 0.2)
       foe.wait = 0.42
     } else {
-      for (const way of [-1, 1]) add(run, 'dart', foe.x, Math.max(60, Math.min(H - 60, foe.y + way * 90)))
+      // Shooting down both escorts leaves a capsule, so a weakened ship can rebuild mid-fight.
+      const group = run.nextId
+      run.groups[group] = 2
+      for (const way of [-1, 1]) add(run, 'dart', foe.x, Math.max(60, Math.min(H - 60, foe.y + way * 90)), { group })
       foe.wait = 3
     }
   }
@@ -326,7 +338,7 @@ export function step(run: Run, move: { dx: number; dy: number }, dt: number, ran
   }
   run.shots = run.shots.filter(shot => shot.x > -10 && shot.x < W + 10 && shot.y > -10 && shot.y < H + 10)
   for (const shot of [...run.shots]) {
-    if (Math.hypot(shot.x - run.x, shot.y - run.y) < SHIP_R + 4 && hit(run, events)) run.shots = run.shots.filter(item => item !== shot)
+    if (Math.hypot(shot.x - run.x, shot.y - run.y) < DOT_R + SHOT_R && hit(run, events)) run.shots = run.shots.filter(item => item !== shot)
   }
   for (const foe of [...run.foes]) {
     if (foe.age < 0 || Math.hypot(foe.x - run.x, foe.y - run.y) >= FOES[foe.kind].size * 0.8 + SHIP_R) continue

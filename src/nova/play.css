@@ -12,6 +12,7 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   font-variant-numeric: tabular-nums;
+  touch-action: none;
 }
 .nova > header, .nova-stats {
   display: grid;
@@ -50,10 +51,15 @@
 .nova .boss-bar { position: absolute; top: 12px; left: 14%; right: 14%; height: 11px; border-radius: 8px; background: #0c0e2acc; overflow: hidden; pointer-events: none; }
 .nova .boss-bar i { display: block; height: 100%; background: linear-gradient(#ff8aa8, #ff3d7f); transform-origin: left; }
 .nova [hidden] { display: none !important; }
-.nova-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.nova-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-top: 8px; }
 .nova-foot > span { display: grid; font-weight: 800; }
 .nova-foot small { color: #b9bbef; font-size: 13px; font-weight: 700; }
-.nova-foot .hint { margin: 0; color: #b9bbef; font-weight: 650; font-size: 14px; text-align: center; }
+.nova-foot .hint { margin: 0; color: #b9bbef; font-weight: 750; font-size: 14px; text-align: center; display: flex; justify-content: center; gap: 4px 10px; flex-wrap: wrap; }
+.nova-foot .hint span { display: flex; align-items: center; gap: 4px; color: #fff; }
+.nova-foot .hint b { width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; color: #17112e; font-size: 12px; font-weight: 900; }
+.nova-foot button.urge { animation: nova-urge .35s infinite alternate; }
+@keyframes nova-urge { to { background: #ffb02e; scale: 1.06; } }
+@media (prefers-reduced-motion: reduce) { .nova-foot button.urge { animation: none; outline: 3px solid #ffe9a8; } }
 .nova-foot button {
   justify-self: end;
   width: 104px;
@@ -86,8 +92,8 @@
   .nova > header { font-size: 16px; white-space: nowrap; }
   .nova-stats strong { font-size: 22px; }
   .nova-foot { grid-area: 1 / 3 / -1 / 4; align-self: end; grid-template-columns: minmax(0, 1fr); justify-items: end; text-align: right; }
-  .nova-foot .hint { display: none; }
+  .nova-foot .hint.intro { font-size: 12px; }
 }
 @media (orientation: portrait) and (max-width: 359px) {
-  .nova-foot .hint { visibility: hidden; }
+  .nova-foot .hint.intro { font-size: 11px; }
 }

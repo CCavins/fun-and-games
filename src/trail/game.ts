@@ -13,6 +13,8 @@ const MAX_FALL = 620
 const COYOTE = 0.1
 const BUFFER = 0.13
 export const CLEAR_TIME = 1.7
+/** Every this many acorns earns a treat: a heart back, or points when hearts are full. */
+export const TREAT = 25
 
 export type Gift = 'coin' | 'shield' | 'star' | 'heart'
 export interface Block { col: number; row: number; gift?: Gift }
@@ -81,6 +83,7 @@ export interface Input { left: boolean; right: boolean; jump: boolean; press: bo
 export type Event =
   | { type: 'jump' | 'spring' | 'hurt' | 'block' | 'fall' | 'check' | 'late' | 'over' }
   | { type: 'coin'; x: number; y: number }
+  | { type: 'treat'; heart: boolean }
   | { type: 'stomp'; x: number; y: number; gained: number; combo: number }
   | { type: 'bump'; x: number; y: number; gift?: Gift }
   | { type: 'clear'; level: number; bonus: number }
@@ -132,7 +135,8 @@ export function buildLevel(seed: number, level: number): Level {
     bee() {
       const start = col()
       lay(7)
-      made.critters.push({ kind: 'bee', x: (start + 4) * TILE, y: height * TILE - 62 })
+      // High enough that running underneath is always safe. Jumping at it is the gamble.
+      made.critters.push({ kind: 'bee', x: (start + 4) * TILE, y: height * TILE - 78 })
       coin(start + 4, height * TILE - 128)
     },
     spikes() {
@@ -201,6 +205,8 @@ export function buildLevel(seed: number, level: number): Level {
     const name = menu.find(([, weight]) => (spin -= weight) < 0)?.[0] ?? 'run'
     // Two of the same in a row reads as a mistake.
     if (name === last) continue
+    // Stepping off a spring's high ledge lands blind, so what follows must be solid ground.
+    if (last === 'spring' && ['pit', 'spikes', 'ledges', 'lift'].includes(name)) continue
     last = name
     chunks[name]!()
     if (!made.checkpoint && col() > length / 2) {
@@ -212,7 +218,7 @@ export function buildLevel(seed: number, level: number): Level {
   made.goal = (col() + 1) * TILE
   lay(9)
   made.cols = col()
-  made.time = Math.round(made.goal / RUN * Math.max(1.2, 3.4 - level * 0.18))
+  made.time = Math.round(made.goal / RUN * Math.max(1.7, 3.4 - level * 0.18)) + made.lifts.length * 4
   if (cache.size > 8) cache.clear()
   cache.set(key, made)
   return made
@@ -268,8 +274,18 @@ function end(run: Run, events: Event[]): void {
   events.push({ type: 'over' })
 }
 
-function give(run: Run, gift: Gift): void {
-  if (gift === 'coin') { run.acorns++; run.score += 20 }
+function gather(run: Run, points: number, events: Event[]): void {
+  run.acorns++
+  run.score += points
+  if (run.acorns % TREAT) return
+  const heart = run.lives < 3
+  if (heart) run.lives++
+  else run.score += 250
+  events.push({ type: 'treat', heart })
+}
+
+function give(run: Run, gift: Gift, events: Event[]): void {
+  if (gift === 'coin') gather(run, 20, events)
   else if (gift === 'shield') run.shield = true
   else if (gift === 'star') run.star = 8
   else if (run.lives < 3) run.lives++
@@ -315,7 +331,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
     events.push({ type: 'jump' })
   }
   // Letting go early makes a shorter hop.
-  if (run.jumping && !input.jump && run.vy < -220) run.vy = -220
+  if (run.jumping && !input.jump && run.vy < -450) run.vy = -450
   if (run.vy >= 0) run.jumping = false
 
   // Ride a moving platform.
@@ -371,7 +387,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
         const gift = run.used.includes(index) ? undefined : level.blocks[index]!.gift
         if (gift) {
           run.used.push(index)
-          give(run, gift)
+          give(run, gift, events)
         }
         events.push({ type: 'bump', x: (hit + 0.5) * TILE, y: row * TILE, gift })
       }
@@ -389,7 +405,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
   }
 
   // Remember the last roomy patch of ground.
-  if (run.grounded && run.safe <= 0 && [-2, -1, 0, 1, 2].every(d => level.ground[column + d] === run.y / TILE && !level.spikes.has(column + d))) {
+  if (run.grounded && run.safe <= 0 && [-3, -2, -1, 0, 1, 2, 3].every(d => level.ground[column + d] === run.y / TILE && !level.spikes.has(column + d))) {
     run.backX = run.x
     run.backY = run.y
   }
@@ -408,9 +424,8 @@ function meet(run: Run, events: Event[]): void {
   level.coins.forEach((coin, i) => {
     if (Math.abs(coin.x - run.x) < 18 && coin.y > run.y - TALL - 12 && coin.y < run.y + 10 && !run.taken.includes(i)) {
       run.taken.push(i)
-      run.acorns++
-      run.score += 10
       events.push({ type: 'coin', x: coin.x, y: coin.y })
+      gather(run, 10, events)
     }
   })
   level.critters.forEach((critter, i) => {

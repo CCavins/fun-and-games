@@ -2,7 +2,7 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx } from '../fx.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
-import { H, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
+import { H, MAX_DRONES, MAX_POWER, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
 import { CAPSULES, drawSpace, drawWorld, skyOf } from './render.ts'
 import { loadNova, saveNova } from './storage.ts'
 import './play.css'
@@ -43,7 +43,7 @@ export async function mountNova(root: HTMLElement) {
       </div>
       <div class="nova-foot">
         <span><b data-stage></b><small data-chain></small></span>
-        <p class="hint">Drag anywhere to fly</p>
+        <p class="hint" data-load></p>
         <button data-bomb><b>Bomb</b><small data-bombs></small></button>
       </div>`,
     isOver: () => run.over,
@@ -54,6 +54,8 @@ export async function mountNova(root: HTMLElement) {
     onPause() {
       window.clearTimeout(ending)
       held.clear()
+      touches.clear()
+      lead = null
       pending = { dx: 0, dy: 0 }
     },
     restart() {
@@ -77,25 +79,30 @@ export async function mountNova(root: HTMLElement) {
   shell.listen('keyup', event => held.delete(event.key.toLowerCase()))
 
   // Relative dragging: the ship moves as the finger does, so it is never hidden underneath.
-  let from: { id: number; x: number; y: number } | null = null
-  const field = shell.get('.field')
-  field.onpointerdown = event => {
-    if (from) return
-    field.setPointerCapture(event.pointerId)
-    from = { id: event.pointerId, x: event.clientX, y: event.clientY }
+  // The whole screen takes drags, and the newest finger steers, so swapping thumbs never drops control.
+  const touches = new Map<number, { x: number; y: number }>()
+  let lead: number | null = null
+  const surface = shell.main
+  surface.onpointerdown = event => {
+    if ((event.target as Element).closest('button, a, dialog')) return
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    lead = event.pointerId
+    pending = { dx: 0, dy: 0 }
+    try { surface.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
   }
-  field.onpointermove = event => {
-    if (!from || event.pointerId !== from.id) return
-    const unit = W / canvas.getBoundingClientRect().width * 1.25
-    if (shell.playing()) {
-      pending.dx += (event.clientX - from.x) * unit
-      pending.dy += (event.clientY - from.y) * unit
+  surface.onpointermove = event => {
+    const last = touches.get(event.pointerId)
+    if (!last) return
+    if (event.pointerId === lead && shell.playing()) {
+      const unit = W / canvas.getBoundingClientRect().width * 1.25
+      pending.dx += (event.clientX - last.x) * unit
+      pending.dy += (event.clientY - last.y) * unit
     }
-    from = { id: from.id, x: event.clientX, y: event.clientY }
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
   }
-  field.onpointerup = field.onpointercancel = field.onlostpointercapture = event => {
-    if (from?.id !== event.pointerId) return
-    from = null
+  surface.onpointerup = surface.onpointercancel = surface.onlostpointercapture = event => {
+    if (!touches.delete(event.pointerId) || lead !== event.pointerId) return
+    lead = [...touches.keys()].pop() ?? null
     pending = { dx: 0, dy: 0 }
   }
   // Fires on touch down, so a second finger can bomb while the first one flies.
@@ -123,6 +130,19 @@ export async function mountNova(root: HTMLElement) {
     text('[data-stage]', `Stage ${run.stage}`)
     text('[data-chain]', multiplier(run) > 1 ? `Chain x${multiplier(run)}` : skyOf(run.stage).name)
     text('[data-bombs]', '●'.repeat(run.bombs) || 'none')
+    // New pilots get the one instruction they need. After that the slot shows what the ship is carrying.
+    const intro = run.stage === 1 && run.time < 7 && !run.score
+    const load = shell.get('[data-load]')
+    const wanted = intro ? 'intro' : `${run.power}${run.drones}${run.shield}`
+    if (load.dataset.shown !== wanted) {
+      load.dataset.shown = wanted
+      load.classList.toggle('intro', intro)
+      load.ariaLabel = intro ? null : `Firepower ${run.power} of ${MAX_POWER}, ${run.drones} of ${MAX_DRONES} wingmen, shield ${run.shield ? 'on' : 'off'}`
+      load.innerHTML = intro ? (matchMedia('(pointer: fine)').matches ? 'Arrow keys or drag to fly · Space bombs' : 'Drag anywhere to fly · Guns fire by themselves') : Object.entries({ power: `${run.power}/${MAX_POWER}`, drone: `${run.drones}/${MAX_DRONES}`, shield: run.shield ? 'on' : '–' })
+        .map(([kind, value]) => `<span><b style="background:${CAPSULES[kind as 'power'].color}">${CAPSULES[kind as 'power'].letter}</b>${value}</span>`).join('')
+    }
+    const crowded = run.bombs > 0 && run.shots.filter(shot => Math.hypot(shot.x - run.x, shot.y - run.y) < 120).length >= 6
+    shell.get('[data-bomb]').classList.toggle('urge', crowded)
     shell.get('[data-bomb]').ariaDisabled = String(!run.bombs)
     shell.get('[data-bomb]').ariaLabel = `Bomb, ${run.bombs} left`
     const boss = bossOf(run)
@@ -171,6 +191,7 @@ export async function mountNova(root: HTMLElement) {
         fx.shake(0.7)
         fx.hitStop(0.1)
         fx.burst(run.x, run.y, ['#f4f7ff', '#ff8a3d', '#5ad7ff'], { count: 24, speed: 230, gravity: 0 })
+        if (event.lost) fx.float(run.x + 10, run.y - 34, event.lost === 'drone' ? 'Wingman lost' : 'Firepower down', '#ff9db5', 16)
         shell.say(`${run.lives} lives left.`)
       } else if (event.type === 'block') {
         sfx('boom')
@@ -220,15 +241,21 @@ export async function mountNova(root: HTMLElement) {
     if (!move || run.over) return
     let dx = pending.dx
     let dy = pending.dy
+    let kx = 0
+    let ky = 0
     for (const key of held) {
-      dx += KEYS[key]![0] * 270 * move
-      dy += KEYS[key]![1] * 270 * move
+      kx += KEYS[key]![0]
+      ky += KEYS[key]![1]
     }
+    // Diagonals are no faster than straight lines.
+    const keys = 330 * move / (Math.hypot(kx, ky) || 1)
+    dx += kx * keys
+    dy += ky * keys
     const before = { x: run.x, y: run.y }
     const events = step(run, { dx, dy }, move)
     // Carry over what top speed couldn't cover, but not so much that the ship trails far behind the finger.
     // A ship that didn't budge is against an edge, and owes nothing on that axis.
-    const owed = (asked: number, moved: number) => from && moved ? Math.max(-60, Math.min(60, asked - moved)) : 0
+    const owed = (asked: number, moved: number) => lead !== null && moved ? Math.max(-60, Math.min(60, asked - moved)) : 0
     pending = { dx: owed(pending.dx, run.x - before.x), dy: owed(pending.dy, run.y - before.y) }
     lean += (Math.max(-0.22, Math.min(0.22, (run.y - before.y) * 0.05)) - lean) * Math.min(1, move * 12)
     react(events)

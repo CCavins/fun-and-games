@@ -45,16 +45,17 @@ export function library() {
     {
       id: 'ridge' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./ridge/play.ts')).mountRidge(app),
       name: 'Rumble Ridge', category: 'Arcade',
-      description: 'Crush cars and land monster truck flips for nitro.',
+      description: 'Hit the gas, fly off ramps and land monster truck flips.',
       best: ridge.best, saved: Boolean(ridge.saved),
       note: ridge.distance ? `Farthest drive ${ridge.distance.toLocaleString()} m` : '',
       reset: clearRidge,
       rules: [
-        'Your truck drives itself and picks up speed. Run straight through junk cars and crates to smash them for points.',
-        'Tap Jump or the track to leap over spiked mines. Striped ramps launch you automatically.',
-        'In the air, hold Backflip or Frontflip. Release as your wheels come back underneath you. A full flip earns 250 points and a burst of nitro. A smooth landing adds 25.',
-        'Follow the stars and grab red fuel cans. Each mine or bad landing costs a heart. The drive ends when you run out of fuel or lose all three hearts.',
-        'On a keyboard, jump with Space or Up. Hold Left or A for a backflip and Right or D for a frontflip.',
+        'Your truck drives itself. Hold Gas to go faster or Brake to slow down. The faster you hit a striped ramp, the higher you fly. Big ramps throw you highest.',
+        'In the air the same two buttons become Backflip and Frontflip. Hold one to spin and let go as your wheels come back underneath you. Landing on your roof costs a heart.',
+        'One flip earns 250 points, two in one flight earn 1,000 and three earn 2,250, plus a burst of nitro. Flips off ramps also refill some fuel and build a flip streak that multiplies flip points up to x5. A bad landing resets the streak.',
+        'Tap Jump or the track to hop anywhere. A flip off a hop still scores, but it does not build the streak or add fuel.',
+        'Drive through junk cars and crates to smash them, follow the stars and pick up red fuel cans. Gas burns fuel faster. The drive ends when you run out of fuel or lose all three hearts.',
+        'On a keyboard, hold Right or D for gas and frontflips, Left or A for brake and backflips, and jump with Space or Up.',
       ],
     },
     {
@@ -67,7 +68,7 @@ export function library() {
       rules: [
         'Hold the arrows to run and tap Jump, or tap the course itself. Hold the jump longer to go higher. On a keyboard, use the arrow keys or A and D, and Space to jump.',
         'Land on a critter to beat it. Stomp several before touching the ground for bigger points. Touching one from the side costs a heart, and so do thorns and pits.',
-        'Jump into golden blocks from below. They hold acorns, an acorn cap that takes one knock, a heart or starlight that makes you unbeatable for a while.',
+        'Jump into golden blocks from below. They hold acorns, an acorn cap that takes one knock, a heart or starlight that makes you unbeatable for a while. Every 25 acorns wins a heart back, or 250 points if your hearts are full.',
         'Red mushrooms launch you high and some platforms move. The lantern halfway along saves your place after a fall.',
         'Reach the flag before time runs out to win a heart back and move to the next course. Courses grow longer and trickier. The run ends when your hearts are gone.',
       ],
@@ -81,10 +82,10 @@ export function library() {
       reset: clearNova,
       rules: [
         'Drag anywhere to fly. Your ship moves with your finger and fires by itself. On a keyboard, use the arrow keys or WASD.',
-        'Only the pink dot at the middle of your ship can be hit by enemy fire, so you can slip through tight gaps.',
+        'Only the bright blue dot at the middle of your ship can be hit by enemy fire, so you can slip through tight gaps.',
         'Wipe out a whole line of purple darts, or shoot a red carrier, to drop a capsule. P adds firepower, W adds a wingman, S is a shield, B is a bomb and the heart restores a life.',
         'A bomb clears all enemy fire and hurts everything on screen. Tap Bomb, or press Space or B.',
-        'A mothership closes each stage. Beat it for a bonus and an extra bomb. Quick kills build a chain worth up to four times the points. A hit costs a life and some firepower.',
+        'A mothership closes each stage. Beat it for a bonus and an extra bomb, and shoot down both of its escorts for a capsule. Quick kills build a chain worth up to four times the points. A hit costs a life and a wingman, or one level of firepower if you have no wingman. Your firepower, wingmen and shield are shown under the field.',
       ],
     },
     {
