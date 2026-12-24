@@ -27,6 +27,7 @@ const ALSO: Record<string, string> = {
   pop: 'bubble shooter frog colors',
   echo: 'music simon memory singing song animals rhythm',
   catch: 'basket raccoon falling meteors',
+  jigsaw: 'jigsaw jigsawcard puzzle pieces cards photo picture painting art swap solitaire',
   slide: 'fifteen sliding jigsaw picture',
   dash: 'runner racing kart driving car',
 }

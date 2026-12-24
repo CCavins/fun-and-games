@@ -27,6 +27,7 @@ export const MEDALS = {
   echo: [350, 1200, 3000],
   catch: [400, 1500, 4000],
   slide: [800, 1400, 2000],
+  jigsaw: [1000, 2000, 2700],
   dash: [500, 2000, 5000],
   siege: [3000, 9000, 20000],
 } satisfies Record<string, readonly [number, number, number]>

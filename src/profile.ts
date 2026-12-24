@@ -103,6 +103,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   dash: 'Lane Dash', siege: 'Siege Run', trail: 'Fox Trail', nova: 'Nova Wing', ridge: 'Rumble Ridge',
   pantry: 'Pantry Panic',
   gems: 'Gem Drop',
+  jigsaw: 'Picture Snap',
   sweep: 'Burrow Sweep',
   solitaire: 'Solitaire',
   peaks: 'TriPeaks',

@@ -16,7 +16,7 @@
     // The slide-in on a new screen would be measured as overflow.
     const still = document.createElement('style'); still.id = 'audit-still'; still.textContent = 'body.route-in #app { animation: none !important }'; document.head.append(still)
   }
-  const GAMES = ['solitaire', 'peaks', 'golf', 'blackjack', 'sweep', 'gems', 'pantry', 'ridge', 'trail', 'nova', 'rampart', 'swarm', 'comet', 'words', 'hop', 'merge', 'bounce', 'stack', 'match', 'snake', 'pop', 'echo', 'catch', 'slide', 'dash', 'siege']
+  const GAMES = ['solitaire', 'peaks', 'golf', 'blackjack', 'sweep', 'gems', 'pantry', 'ridge', 'trail', 'nova', 'rampart', 'swarm', 'comet', 'words', 'hop', 'merge', 'bounce', 'stack', 'match', 'snake', 'pop', 'echo', 'catch', 'slide', 'jigsaw', 'dash', 'siege']
   const PAGES = ['/', '/scores', '/games/solitaire']
   const routes = window.__only ? window.__only.map(id => `/play/${id}`) : [...PAGES, ...GAMES.map(id => `/play/${id}`)]
   const wait = ms => new Promise(r => setTimeout(r, ms))
@@ -57,7 +57,7 @@
       if (hit && hit !== el && !el.contains(hit) && !(el.classList.contains('card') && hit.closest('.card'))) covered.push(`${name(el)} by ${name(hit)}`)
     }
     if (game) {
-      const big = [...root.querySelectorAll('canvas, .sized, .field, .board, .felt, [data-board], .grid, .band, .sky')].filter(visible)
+      const big = [...root.querySelectorAll('canvas, .sized, .jig-board, .field, .board, .felt, [data-board], .grid, .band, .sky')].filter(visible)
       for (const c of root.querySelectorAll('canvas')) {
         const r = c.getBoundingClientRect()
         if (!r.width || !c.height) continue

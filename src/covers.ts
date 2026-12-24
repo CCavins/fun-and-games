@@ -26,9 +26,10 @@ import pinball from './covers/pinball.webp'
 import fling from './covers/fling.webp'
 import swing from './covers/swing.webp'
 import hop from './covers/hop.webp'
+import jigsaw from './covers/jigsaw.webp'
 
 /** Illustrated covers. Berry Merge and Siege Run draw theirs in CSS. */
-export const covers: Partial<Record<string, string>> = { pinball, fling, swing, solitaire, peaks, golf, blackjack, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+export const covers: Partial<Record<string, string>> = { pinball, fling, swing, solitaire, peaks, golf, blackjack, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, jigsaw, match, pop, rampart, slide, snake, stack, swarm, comet, words }
 
 /** What fills the space beside each board on wide screens. */
 export const backdrops: Partial<Record<string, string>> = {
