@@ -1,11 +1,11 @@
 import { drawFrame, drawStrip, type Atlas } from '../sprites.ts'
-import { DOT_R, H, SHOT_R, W, drones, type Drop, type Foe, type Run } from './game.ts'
+import { DOT_R, H, SHOT_R, W, bossStyle, drones, type Bolt, type Drop, type Foe, type Run } from './game.ts'
 
 /** The atlas is drawn at three pixels to a game unit. */
 const PX = 1 / 3
-let art: { atlas: Atlas; skies: HTMLImageElement[] } | null = null
-export function useArt(atlas: Atlas, skies: HTMLImageElement[]): void {
-  art = { atlas, skies }
+let art: { atlas: Atlas; skies: HTMLImageElement[]; extra: Atlas } | null = null
+export function useArt(atlas: Atlas, skies: HTMLImageElement[], extra: Atlas): void {
+  art = { atlas, skies, extra }
 }
 
 export const SKIES = [
@@ -23,6 +23,9 @@ export const CAPSULES: Record<Drop['kind'], { label: string; color: string; lett
   shield: { label: 'Shield!', color: '#6df08a', letter: 'S' },
   bomb: { label: 'Bomb +1', color: '#ffc53a', letter: 'B' },
   heart: { label: 'Heart!', color: '#ff8fc2', letter: '♥' },
+  blaster: { label: 'Blaster!', color: '#ffa04a', letter: 'G' },
+  laser: { label: 'Laser!', color: '#4ff0ff', letter: 'L' },
+  seeker: { label: 'Seekers!', color: '#c99bff', letter: 'M' },
 }
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size
@@ -94,8 +97,15 @@ export function drawShip(ctx: CanvasRenderingContext2D, x: number, y: number, cl
   ctx.restore()
 }
 
-export function drawFoe(ctx: CanvasRenderingContext2D, foe: Foe, clock: number): void {
+export function drawFoe(ctx: CanvasRenderingContext2D, foe: Foe, clock: number, stage = 1): void {
   if (!art) return
+  const style = foe.kind === 'boss' ? bossStyle(stage) : 0
+  if (style) {
+    const pulse = 1 + Math.sin(clock * 4) * 0.025
+    // The three later bosses share the extra sheet, drawn to the mothership's size.
+    drawFrame(ctx, art.extra, ['jelly', 'crab', 'fort'][style - 1]!, foe.x, foe.y, { scale: PX * 1.1, sx: pulse, sy: style === 1 ? 2 - pulse : pulse })
+    return
+  }
   let name: string = foe.kind
   let tilt = 0
   let size = 1
@@ -115,19 +125,19 @@ export function drawFoe(ctx: CanvasRenderingContext2D, foe: Foe, clock: number):
 export function drawCapsule(ctx: CanvasRenderingContext2D, drop: Drop, clock: number): void {
   const pulse = 1 + Math.sin(clock * 8) * 0.07
   disc(ctx, drop.x, drop.y, 19 * pulse, `${CAPSULES[drop.kind].color}44`, false)
-  if (art) drawFrame(ctx, art.atlas, drop.kind === 'drone' ? 'drone-cap' : drop.kind, drop.x, drop.y, { scale: PX * pulse })
+  if (!art) return
+  const weapon = drop.kind === 'blaster' || drop.kind === 'laser' || drop.kind === 'seeker'
+  drawFrame(ctx, weapon ? art.extra : art.atlas, drop.kind === 'drone' ? 'drone-cap' : drop.kind, drop.x, drop.y, { scale: PX * pulse })
 }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, clock: number, reduce: boolean, lean: number): void {
-  ctx.fillStyle = '#fff6a8'
-  for (const bolt of run.bolts) {
-    ctx.beginPath()
-    ctx.roundRect(bolt.x - 9, bolt.y - 2.2, 16, 4.4, 2.2)
-    ctx.fill()
-  }
+  // The ship's own fire is a little see-through, so enemy fire always stands out.
+  ctx.globalAlpha = 0.85
+  for (const bolt of run.bolts) drawBolt(ctx, bolt, run.power)
+  ctx.globalAlpha = 1
   for (const foe of run.foes) {
     if (foe.age < 0 || foe.x > W + 60) continue
-    drawFoe(ctx, foe, clock)
+    drawFoe(ctx, foe, clock, run.stage)
     if (foe.kind === 'gunship' && foe.hp < foe.max) {
       ctx.fillStyle = '#17112ecc'
       ctx.fillRect(foe.x - 24, foe.y - 38, 48, 6)
@@ -159,8 +169,54 @@ export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, clock: number
     disc(ctx, run.x, run.y, DOT_R, '#3ff0ff')
   }
 
-  // Enemy fire goes on top so it is never hidden.
-  ctx.lineWidth = 2
-  ctx.strokeStyle = '#fff'
-  for (const shot of run.shots) disc(ctx, shot.x, shot.y, SHOT_R, '#ff3d7f')
+  // Enemy fire goes on top so it is never hidden: a glowing halo, a dark rim and a hot white heart.
+  const halo = glow()
+  const pulse = reduce ? 1 : 1 + Math.sin(clock * 16) * 0.12
+  for (const shot of run.shots) {
+    const size = (SHOT_R + 7) * pulse
+    ctx.drawImage(halo, shot.x - size, shot.y - size, size * 2, size * 2)
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = '#2a0518'
+    disc(ctx, shot.x, shot.y, SHOT_R + 0.5, '#ff2f74')
+    disc(ctx, shot.x, shot.y, SHOT_R * 0.5, '#fff', false)
+  }
+}
+
+let haloImage: HTMLCanvasElement | null = null
+function glow(): HTMLCanvasElement {
+  if (haloImage) return haloImage
+  haloImage = document.createElement('canvas')
+  haloImage.width = haloImage.height = 64
+  const paint = haloImage.getContext('2d')!
+  const fill = paint.createRadialGradient(32, 32, 8, 32, 32, 32)
+  fill.addColorStop(0, '#ff5c97cc')
+  fill.addColorStop(1, '#ff5c9700')
+  paint.fillStyle = fill
+  paint.fillRect(0, 0, 64, 64)
+  return haloImage
+}
+
+function drawBolt(ctx: CanvasRenderingContext2D, bolt: Bolt, power: number): void {
+  if (bolt.kind === 'laser') {
+    const thick = 2 + power * 1.6
+    ctx.fillStyle = '#4ff0ff88'
+    ctx.fillRect(bolt.x - 34, bolt.y - thick, 46, thick * 2)
+    ctx.fillStyle = '#eaffff'
+    ctx.fillRect(bolt.x - 32, bolt.y - thick * 0.4, 44, thick * 0.8)
+  } else if (bolt.kind === 'seeker') {
+    ctx.save()
+    ctx.translate(bolt.x, bolt.y)
+    ctx.rotate(Math.atan2(bolt.vy, bolt.vx!))
+    shape(ctx, [-9, 0, -16, -3, -16, 3], '#ffb347', false)
+    ctx.fillStyle = '#e4c6ff'
+    ctx.beginPath()
+    ctx.ellipse(-2, 0, 8, 3.2, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.restore()
+  } else {
+    ctx.fillStyle = '#fff6a8'
+    ctx.beginPath()
+    ctx.roundRect(bolt.x - 9, bolt.y - 2.2, 16, 4.4, 2.2)
+    ctx.fill()
+  }
 }

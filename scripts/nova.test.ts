@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { FOES, H, W, bomb, bossOf, startRun, step, type Foe, type FoeKind, type Run } from '../src/nova/game.ts'
+import { FOES, H, W, WEAPONS, bomb, bossOf, startRun, step, type Foe, type FoeKind, type Run, type Weapon } from '../src/nova/game.ts'
 import { loadNova, saveNova } from '../src/nova/storage.ts'
 import { seeded } from '../src/slot.ts'
 
@@ -73,10 +73,10 @@ test('a bomb clears the sky and a beaten mothership opens the next stage', () =>
  * Fly toward the nearest target's height while keeping clear of anything that
  * will be close in the next half second. A worse pilot looks less often.
  */
-function fly(seed: number, every: number, slip: number) {
+function fly(seed: number, every: number, slip: number, weapon: Weapon = 'blaster') {
   const random = seeded(seed)
   const chance = seeded(seed * 77)
-  const run = startRun()
+  const run = startRun(weapon)
   let move = still
   let time = 0
   for (let frame = 0; !run.over && time < 900; frame++, time += 1 / 60) {
@@ -136,4 +136,33 @@ test('refresh restores a flight, and damaged saves are dropped', () => {
   assert.equal(loadNova().best, 0)
   saveNova({ ...run, over: true, lives: 0, score: 640 })
   assert.deepEqual([loadNova().best, loadNova().saved], [640, null])
+})
+
+test('every weapon can carry a careful pilot past the first bosses', () => {
+  for (const weapon of WEAPONS) {
+    const runs = Array.from({ length: 12 }, (_, i) => fly(i + 1, 4, 0, weapon)).sort((a, b) => a.stage - b.stage)
+    console.log(`Nova Wing with ${weapon}: stages ${runs.map(run => run.stage).join(',')}`)
+    assert.ok(runs[6]!.stage >= 3, `${weapon} is too weak`)
+  }
+})
+
+test('each stage brings a different boss with its own fire', () => {
+  const patterns = [1, 2, 3, 4].map(stage => {
+    const run = quiet({ stage, safe: 1e6 })
+    run.foes = [foe('boss', 284, H / 2, { wait: 0.5 })]
+    for (let i = 0; i < 240; i++) step(run, still, 1 / 60, seeded(stage))
+    assert.ok(run.shots.length > 0, `boss ${stage} never fires`)
+    return `${run.shots.length}:${Math.round(run.foes[0]!.y)}`
+  })
+  assert.equal(new Set(patterns).size, 4)
+})
+
+test('a laser burns through a line and a capsule changes weapon', () => {
+  const run = quiet({ weapon: 'laser', cool: 0 })
+  run.foes = [foe('dart', 120, run.y, { hp: 1 }), foe('dart', 160, run.y, { id: 2, hp: 1 })]
+  for (let i = 0; i < 30; i++) step(run, still, 1 / 60, seeded(3))
+  assert.equal(run.foes.length, 0)
+  const ship = quiet({ drops: [{ x: 75, y: H / 2, kind: 'seeker', age: 0 }] })
+  step(ship, still, 1 / 60)
+  assert.equal(ship.weapon, 'seeker')
 })

@@ -23,10 +23,15 @@ export const FOES: Record<FoeKind, { hp: number; size: number; points: number }>
   pebble: { hp: 2, size: 13, points: 15 },
   carrier: { hp: 4, size: 18, points: 50 },
   gunship: { hp: 34, size: 30, points: 250 },
-  boss: { hp: 170, size: 50, points: 1500 },
+  boss: { hp: 150, size: 50, points: 1500 },
 }
 
-export type DropKind = 'power' | 'drone' | 'shield' | 'bomb' | 'heart'
+export const WEAPONS = ['blaster', 'laser', 'seeker'] as const
+export type Weapon = typeof WEAPONS[number]
+export type DropKind = 'power' | 'drone' | 'shield' | 'bomb' | 'heart' | Weapon
+/** One mothership per sky: the Mothership, the Jellyfish, the Crab and the Crystal Fortress. */
+export const bossStyle = (stage: number) => (stage - 1) % 4
+export const BOSS_NAMES = ['Mothership', 'Star Jelly', 'Iron Crab', 'Crystal Fortress']
 export interface Foe {
   id: number
   kind: FoeKind
@@ -42,7 +47,18 @@ export interface Foe {
   /** Formations that are wiped out leave a capsule. 0 for loners. */
   group: number
 }
-export interface Bolt { x: number; y: number; vy: number }
+export interface Bolt {
+  x: number
+  y: number
+  vy: number
+  /** Laser bolts pass through; seeker missiles steer. Plain blaster bolts have no kind. */
+  kind?: 'laser' | 'seeker'
+  vx?: number
+  dmg?: number
+  /** Foes a laser has already burned through. */
+  hits?: number[]
+  life?: number
+}
 export interface Shot { x: number; y: number; vx: number; vy: number }
 export interface Drop { x: number; y: number; kind: DropKind; age: number }
 
@@ -53,6 +69,7 @@ export interface Run {
   power: number
   drones: number
   shield: boolean
+  weapon: Weapon
   bombs: number
   score: number
   chain: number
@@ -81,9 +98,9 @@ export type Event =
   | { type: 'hurt'; lost: 'drone' | 'power' | null }
   | { type: 'stage'; stage: number; bonus: number }
 
-export function startRun(): Run {
+export function startRun(weapon: Weapon = 'blaster'): Run {
   return {
-    x: 70, y: H / 2, lives: 3, power: 1, drones: 0, shield: false, bombs: 2, score: 0, chain: 0, chainTime: 0,
+    x: 70, y: H / 2, lives: 3, power: 1, drones: 0, shield: false, weapon, bombs: 2, score: 0, chain: 0, chainTime: 0,
     safe: 1.5, cool: 0, bolts: [], shots: [], foes: [], drops: [], groups: {}, nextId: 1, stage: 1, time: 0, spawn: 1.2, over: false,
   }
 }
@@ -132,6 +149,7 @@ function prize(run: Run, random: () => number): DropKind {
   const menu: [DropKind, number][] = [
     ['power', run.power < MAX_POWER ? 5 : 0.6], ['drone', run.drones < MAX_DRONES ? 3 : 0], ['shield', run.shield ? 0 : 2],
     ['bomb', run.bombs < MAX_BOMBS ? 1.5 : 0], ['heart', run.lives < 3 ? 1.5 : 0],
+    ...WEAPONS.filter(weapon => weapon !== run.weapon).map(weapon => [weapon, 0.9] as [DropKind, number]),
   ]
   let spin = random() * menu.reduce((sum, [, weight]) => sum + weight, 0)
   return menu.find(([, weight]) => (spin -= weight) < 0)?.[0] ?? 'power'
@@ -206,7 +224,7 @@ export function bomb(run: Run, random: () => number = roll): Event[] {
   return events
 }
 
-const shotSpeed = (stage: number) => 112 + stage * 16
+const shotSpeed = (stage: number) => 100 + stage * 18
 
 function aim(run: Run, foe: Foe, spread = 0): void {
   const angle = Math.atan2(run.y - foe.y, run.x - foe.x) + spread
@@ -253,30 +271,125 @@ function steerFoe(run: Run, foe: Foe, dt: number, random: () => number): void {
       for (const spread of [-0.28, 0, 0.28]) aim(run, foe, spread)
       foe.wait = 2.2
     }
+  } else steerBoss(run, foe, dt, random)
+}
+
+function fire(run: Run, x: number, y: number, angle: number, speed: number): void {
+  run.shots.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed })
+}
+
+function escorts(run: Run, foe: Foe): void {
+  // Shooting down both escorts leaves a capsule, so a weakened ship can rebuild mid-fight.
+  const group = run.nextId
+  run.groups[group] = 2
+  for (const way of [-1, 1]) add(run, 'dart', foe.x, Math.max(60, Math.min(H - 60, foe.y + way * 90)), { group })
+}
+
+function steerBoss(run: Run, foe: Foe, dt: number, random: () => number): void {
+  const stage = run.stage
+  const style = bossStyle(stage)
+  const speed = shotSpeed(stage)
+  const beat = Math.floor(foe.age / 3.5)
+  let rest = 284
+  if (style === 1) foe.y = H / 2 + Math.sin(foe.age * 0.6) * 130 + Math.sin(foe.age * 2.2) * 14
+  else if (style === 2) {
+    // The crab follows the ship's height, and lunges every so often.
+    const phase = foe.age % 10
+    foe.y += Math.max(-55 * dt, Math.min(55 * dt, run.y - foe.y))
+    foe.y = Math.max(90, Math.min(H - 90, foe.y))
+    if (foe.age > 5 && phase > 7 && phase < 8.4) rest = 150
+  } else if (style === 3) foe.y = H / 2 + Math.sin(foe.age * 0.5) * 90
+  else foe.y = H / 2 + Math.sin(foe.age * 0.75) * 165
+  foe.x += (rest - foe.x) * Math.min(1, dt * (rest < 200 ? 2.6 : 0.9))
+  if (foe.wait > 0 || foe.x > W - 20) return
+
+  if (style === 1) {
+    if (beat % 3 === 2) {
+      escorts(run, foe)
+      foe.wait = 3
+    } else if (beat % 3 === 1) {
+      for (const spread of [-0.5, -0.17, 0.17, 0.5]) aim(run, foe, spread)
+      foe.wait = 1.1
+    } else {
+      // Rings of bubbles; the gaps between them are wide enough to slip through.
+      const count = Math.min(18, 11 + stage)
+      const twist = beat * 0.2 + foe.age
+      for (let i = 0; i < count; i++) fire(run, foe.x - 20, foe.y, twist + i / count * Math.PI * 2, speed * 0.8)
+      foe.wait = 1.6
+    }
+  } else if (style === 2) {
+    if (beat % 3 === 2) {
+      for (const spread of [-0.22, 0, 0.22]) aim(run, foe, spread)
+      foe.wait = 0.9
+    } else {
+      // Twin claw streams: stay between the lanes or outside them.
+      for (const way of [-1, 1]) fire(run, foe.x - 40, foe.y + way * 64, Math.PI, speed * 1.25)
+      foe.wait = 0.34
+    }
+  } else if (style === 3) {
+    if (beat % 3 === 2) {
+      for (const spread of [-0.4, -0.2, 0, 0.2, 0.4]) aim(run, foe, spread)
+      foe.wait = 1.2
+    } else {
+      // A sweeping spray that fans up and down the left side.
+      fire(run, foe.x - 34, foe.y, Math.PI + Math.sin(foe.age * 2.1) * 1.15, speed)
+      foe.wait = 0.2
+    }
   } else {
-    foe.x += (284 - foe.x) * Math.min(1, dt * 0.9)
-    foe.y = H / 2 + Math.sin(foe.age * 0.75) * 165
-    if (foe.wait > 0 || foe.x > W - 20) return
     // The mothership takes turns: a wide fan, quick aimed bolts, then escorts.
     const turn = Math.floor(foe.age / 3) % 3
     if (turn === 0) {
-      const count = Math.min(11, 5 + stage)
-      for (let i = 0; i < count; i++) {
-        const angle = Math.PI + (i / (count - 1) - 0.5) * 1.9
-        run.shots.push({ x: foe.x - 30, y: foe.y, vx: Math.cos(angle) * shotSpeed(stage), vy: Math.sin(angle) * shotSpeed(stage) })
-      }
-      foe.wait = 1.35
+      const count = Math.min(11, 4 + stage)
+      for (let i = 0; i < count; i++) fire(run, foe.x - 30, foe.y, Math.PI + (i / (count - 1) - 0.5) * 1.9, speed)
+      foe.wait = stage === 1 ? 1.6 : 1.35
     } else if (turn === 1) {
       aim(run, foe, (random() - 0.5) * 0.2)
-      foe.wait = 0.42
+      foe.wait = stage === 1 ? 0.6 : 0.42
     } else {
-      // Shooting down both escorts leaves a capsule, so a weakened ship can rebuild mid-fight.
-      const group = run.nextId
-      run.groups[group] = 2
-      for (const way of [-1, 1]) add(run, 'dart', foe.x, Math.max(60, Math.min(H - 60, foe.y + way * 90)), { group })
+      escorts(run, foe)
       foe.wait = 3
     }
   }
+}
+
+/** The weapons differ in shape: a spread of bolts, a piercing beam, or missiles that chase. */
+function volley(run: Run): void {
+  const nose = run.x + 18
+  if (run.weapon === 'laser') {
+    run.cool += 0.18
+    run.bolts.push({ x: nose + 12, y: run.y, vy: 0, kind: 'laser', dmg: [1.3, 2.3, 3.4, 4.6][run.power - 1]!, hits: [] })
+  } else if (run.weapon === 'seeker') {
+    run.cool += 0.32
+    const count = run.power + 1
+    for (let i = 0; i < count; i++) run.bolts.push({ x: run.x, y: run.y, vx: 150, vy: (i - (count - 1) / 2) * 120, kind: 'seeker', life: 2.2 })
+  } else {
+    run.cool += FIRE_EVERY
+    const spread = [[[0, 0]], [[-7, 0], [7, 0]], [[0, 0], [-4, -95], [4, 95]], [[-7, 0], [7, 0], [0, 0], [-6, -150], [6, 150]]][run.power - 1]!
+    for (const [dy, vy] of spread) run.bolts.push({ x: nose, y: run.y + dy!, vy: vy! })
+  }
+  for (const drone of drones(run)) run.bolts.push({ x: drone.x + 8, y: drone.y, vy: 0 })
+}
+
+function fly(run: Run, bolt: Bolt, dt: number): void {
+  if (bolt.kind !== 'seeker') {
+    bolt.x += (bolt.kind === 'laser' ? 720 : 540) * dt
+    bolt.y += bolt.vy * dt
+    return
+  }
+  let target: Foe | undefined
+  let near = Infinity
+  for (const foe of run.foes) {
+    if (foe.age < 0 || foe.x > W || foe.x < bolt.x - 30) continue
+    const gap = Math.hypot(foe.x - bolt.x, foe.y - bolt.y)
+    if (gap < near) [target, near] = [foe, gap]
+  }
+  const angle = target ? Math.atan2(target.y - bolt.y, target.x - bolt.x) : 0
+  const turn = Math.min(1, dt * 8)
+  bolt.vx! += (Math.cos(angle) * 430 - bolt.vx!) * turn
+  bolt.vy += (Math.sin(angle) * 430 - bolt.vy) * turn
+  bolt.x += bolt.vx! * dt
+  bolt.y += bolt.vy * dt
+  bolt.life! -= dt
 }
 
 /** Advance the run in place. `move` is how far the player wants the ship to travel. */
@@ -292,13 +405,7 @@ export function step(run: Run, move: { dx: number; dy: number }, dt: number, ran
   if (!run.chainTime) run.chain = 0
 
   run.cool -= dt
-  if (run.cool <= 0) {
-    run.cool += FIRE_EVERY
-    const nose = run.x + 18
-    const spread = [[[0, 0]], [[-7, 0], [7, 0]], [[0, 0], [-4, -95], [4, 95]], [[-7, 0], [7, 0], [0, 0], [-6, -150], [6, 150]]][run.power - 1]!
-    for (const [dy, vy] of spread) run.bolts.push({ x: nose, y: run.y + dy!, vy: vy! })
-    for (const drone of drones(run)) run.bolts.push({ x: drone.x + 8, y: drone.y, vy: 0 })
-  }
+  if (run.cool <= 0) volley(run)
 
   run.time += dt
   const boss = bossOf(run)
@@ -309,27 +416,35 @@ export function step(run: Run, move: { dx: number; dy: number }, dt: number, ran
       events.push({ type: 'boss' })
     } else if (run.spawn <= 0 && run.time < BOSS_AT - 3) {
       wave(run, random)
-      run.spawn += Math.max(0.8, 2.45 - run.stage * 0.2)
+      run.spawn += Math.max(0.8, 2.75 - run.stage * 0.25)
     }
   }
 
   for (const foe of [...run.foes]) steerFoe(run, foe, dt, random)
 
-  for (const bolt of run.bolts) {
-    bolt.x += 540 * dt
-    bolt.y += bolt.vy * dt
-  }
-  run.bolts = run.bolts.filter(bolt => {
-    if (bolt.x > W + 10 || bolt.y < -10 || bolt.y > H + 10) return false
-    const foe = run.foes.find(item => item.age >= 0 && item.x < W + 6 && Math.hypot(item.x - bolt.x, item.y - bolt.y) < FOES[item.kind].size + 4)
-    if (!foe) return true
-    foe.hp--
+  for (const bolt of run.bolts) fly(run, bolt, dt)
+  const strike = (foe: Foe, bolt: Bolt) => {
+    foe.hp -= bolt.dmg ?? 1
     if (foe.hp > 0) events.push({ type: 'spark', x: bolt.x, y: bolt.y })
     else {
       run.foes.splice(run.foes.indexOf(foe), 1)
       destroy(run, foe, events, random)
     }
-    return false
+  }
+  run.bolts = run.bolts.filter(bolt => {
+    if (bolt.x > W + 10 || bolt.x < -20 || bolt.y < -30 || bolt.y > H + 30 || (bolt.life !== undefined && bolt.life <= 0)) return false
+    const reach = bolt.kind === 'laser' ? 3 + run.power : 4
+    const touching = (item: Foe) => item.age >= 0 && item.x < W + 6 && Math.hypot(item.x - bolt.x, item.y - bolt.y) < FOES[item.kind].size + reach
+    if (bolt.kind === 'laser') {
+      for (const foe of run.foes.filter(item => !bolt.hits!.includes(item.id) && touching(item))) {
+        bolt.hits!.push(foe.id)
+        strike(foe, bolt)
+      }
+      return true
+    }
+    const foe = run.foes.find(touching)
+    if (foe) strike(foe, bolt)
+    return !foe
   })
 
   for (const shot of run.shots) {
@@ -368,6 +483,7 @@ export function step(run: Run, move: { dx: number; dy: number }, dt: number, ran
     else if (drop.kind === 'shield' && !run.shield) run.shield = true
     else if (drop.kind === 'bomb' && run.bombs < MAX_BOMBS) run.bombs++
     else if (drop.kind === 'heart' && run.lives < 3) run.lives++
+    else if ((WEAPONS as readonly string[]).includes(drop.kind) && run.weapon !== drop.kind) run.weapon = drop.kind as Weapon
     else run.score += bonus = 300
     events.push({ type: 'pickup', kind: drop.kind, x: drop.x, y: drop.y, bonus })
     return false

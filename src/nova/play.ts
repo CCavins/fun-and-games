@@ -5,13 +5,16 @@ import { mountShell, sharpCanvas } from '../shell.ts'
 import { loadAtlas, loadImage } from '../sprites.ts'
 import frames from './atlas.json'
 import atlasUrl from './atlas.webp'
+import extraFrames from './extra.json'
+import extraUrl from './extra.webp'
+import { isDaily } from '../slot.ts'
 import violet from './sky-violet.webp'
 import teal from './sky-teal.webp'
 import ember from './sky-ember.webp'
 import deep from './sky-deep.webp'
-import { H, MAX_DRONES, MAX_POWER, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
+import { BOSS_NAMES, H, MAX_DRONES, MAX_POWER, W, WEAPONS, bomb, bossOf, bossStyle, multiplier, startRun, step, type Event } from './game.ts'
 import { CAPSULES, drawSpace, drawWorld, skyOf, useArt } from './render.ts'
-import { loadNova, saveNova } from './storage.ts'
+import { DRAGS, loadNova, loadSettings, saveNova, saveSettings } from './storage.ts'
 import './play.css'
 
 const KEYS: Record<string, [number, number]> = {
@@ -20,10 +23,15 @@ const KEYS: Record<string, [number, number]> = {
 }
 
 export async function mountNova(root: HTMLElement) {
-  const [atlas, ...skies] = await Promise.all([loadAtlas(atlasUrl, frames), ...[violet, teal, ember, deep].map(loadImage)] as const) as [Awaited<ReturnType<typeof loadAtlas>>, ...HTMLImageElement[]]
-  useArt(atlas, skies)
+  const [atlas, extra, skies] = await Promise.all([
+    loadAtlas(atlasUrl, frames), loadAtlas(extraUrl, extraFrames), Promise.all([violet, teal, ember, deep].map(loadImage)),
+  ])
+  useArt(atlas, skies, extra)
+  const settings = loadSettings()
+  // Everyone flies the same ship in the daily challenge.
+  const launch = () => startRun(isDaily() ? 'blaster' : settings.weapon)
   const loaded = loadNova()
-  let run = loaded.saved ?? startRun()
+  let run = loaded.saved ?? launch()
   let record = loaded.best
   let previousBest = loaded.best
   let savedAt = 0
@@ -55,6 +63,11 @@ export async function mountNova(root: HTMLElement) {
         <p class="hint" data-load></p>
         <button data-bomb><b>Bomb</b><small data-bombs></small></button>
       </div>`,
+    menu: `
+      <div class="menu-row">
+        <button type="button" data-weapon></button>
+        <button type="button" data-drag></button>
+      </div>`,
     isOver: () => run.over,
     score: () => run.score,
     previousBest: () => previousBest,
@@ -69,7 +82,7 @@ export async function mountNova(root: HTMLElement) {
     },
     restart() {
       previousBest = record
-      run = startRun()
+      run = launch()
       fx.clear()
       persist()
     },
@@ -103,7 +116,7 @@ export async function mountNova(root: HTMLElement) {
     const last = touches.get(event.pointerId)
     if (!last) return
     if (event.pointerId === lead && shell.playing()) {
-      const unit = W / canvas.getBoundingClientRect().width * 1.25
+      const unit = W / canvas.getBoundingClientRect().width * DRAGS[settings.drag]!.gain
       pending.dx += (event.clientX - last.x) * unit
       pending.dy += (event.clientY - last.y) * unit
     }
@@ -120,6 +133,28 @@ export async function mountNova(root: HTMLElement) {
     blast()
   }
   shell.get('[data-bomb]').onclick = event => { if (!event.detail) blast() }
+
+  const WEAPON_NAMES = { blaster: 'Blaster', laser: 'Laser', seeker: 'Seekers' }
+  function paintSettings() {
+    const show = (selector: string, name: string, value: string) => { shell.get(selector).innerHTML = `<small>${name}</small>${value}` }
+    show('[data-weapon]', 'Weapon', WEAPON_NAMES[settings.weapon])
+    show('[data-drag]', 'Drag speed', DRAGS[settings.drag]!.name)
+    shell.get('[data-weapon]').hidden = isDaily()
+  }
+  shell.get('[data-weapon]').onclick = () => {
+    settings.weapon = WEAPONS[(WEAPONS.indexOf(settings.weapon) + 1) % WEAPONS.length]!
+    // A flight that has hardly begun switches straight away.
+    if (!run.score && !run.over) run.weapon = settings.weapon
+    saveSettings(settings)
+    paintSettings()
+    hud()
+    draw()
+  }
+  shell.get('[data-drag]').onclick = () => {
+    settings.drag = (settings.drag + 1) % DRAGS.length
+    saveSettings(settings)
+    paintSettings()
+  }
 
   function blast() {
     if (!shell.playing()) return
@@ -142,12 +177,12 @@ export async function mountNova(root: HTMLElement) {
     // New pilots get the one instruction they need. After that the slot shows what the ship is carrying.
     const intro = run.stage === 1 && run.time < 7 && !run.score
     const load = shell.get('[data-load]')
-    const wanted = intro ? 'intro' : `${run.power}${run.drones}${run.shield}`
+    const wanted = intro ? 'intro' : `${run.weapon}${run.power}${run.drones}${run.shield}`
     if (load.dataset.shown !== wanted) {
       load.dataset.shown = wanted
       load.classList.toggle('intro', intro)
-      load.ariaLabel = intro ? null : `Firepower ${run.power} of ${MAX_POWER}, ${run.drones} of ${MAX_DRONES} wingmen, shield ${run.shield ? 'on' : 'off'}`
-      load.innerHTML = intro ? (matchMedia('(pointer: fine)').matches ? 'Arrow keys or drag to fly · Space bombs' : 'Drag anywhere to fly · Guns fire by themselves') : Object.entries({ power: `${run.power}/${MAX_POWER}`, drone: `${run.drones}/${MAX_DRONES}`, shield: run.shield ? 'on' : '–' })
+      load.ariaLabel = intro ? null : `${WEAPON_NAMES[run.weapon]}, firepower ${run.power} of ${MAX_POWER}, ${run.drones} of ${MAX_DRONES} wingmen, shield ${run.shield ? 'on' : 'off'}`
+      load.innerHTML = intro ? (matchMedia('(pointer: fine)').matches ? 'Arrow keys or drag to fly · Space bombs' : 'Drag anywhere to fly · Guns fire by themselves') : Object.entries({ [run.weapon]: `${run.power}/${MAX_POWER}`, drone: `${run.drones}/${MAX_DRONES}`, shield: run.shield ? 'on' : '–' })
         .map(([kind, value]) => `<span><b style="background:${CAPSULES[kind as 'power'].color}">${CAPSULES[kind as 'power'].letter}</b>${value}</span>`).join('')
     }
     const crowded = run.bombs > 0 && run.shots.filter(shot => Math.hypot(shot.x - run.x, shot.y - run.y) < 120).length >= 6
@@ -214,7 +249,7 @@ export async function mountNova(root: HTMLElement) {
         fx.ring(run.x, run.y, '#fff', 420)
       } else if (event.type === 'boss') {
         sfx('leak')
-        banner('Mothership incoming!')
+        banner(`${BOSS_NAMES[bossStyle(run.stage)]} incoming!`)
       } else if (event.type === 'stage') {
         sfx('fanfare')
         comboNote(6)
@@ -274,6 +309,7 @@ export async function mountNova(root: HTMLElement) {
       saveNova(run)
     }
   }, draw)
+  paintSettings()
   hud()
   shell.start()
   return shell
