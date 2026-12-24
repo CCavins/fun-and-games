@@ -188,6 +188,8 @@ export function library() {
         'Land on a critter to beat it. Stomp several before touching the ground for bigger points. Touching one from the side costs a heart, and so do thorns and pits.',
         'Jump into golden blocks from below. They hold acorns, an acorn cap that takes one knock, a heart or starlight that makes you unbeatable for a while. Every 25 acorns wins a heart back, or 250 points if your hearts are full.',
         'Red mushrooms launch you high and some platforms move. The lantern halfway along saves your place after a fall.',
+        'Each course hides three golden acorns. Some need a bounce off a bee, a spring or the right block. Find all three for 1,000 points and a heart.',
+        'Every fourth course ends with the Badger King. Jump his charge, then stomp him three times. The brambles part when he flees.',
         'Reach the flag before time runs out to win a heart back and move to the next course. Courses grow longer and trickier. The run ends when your hearts are gone.',
       ],
     },

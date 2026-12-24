@@ -156,6 +156,19 @@ function think(run: Run): { input: (frame: number) => Input } {
   return { input: best }
 }
 
+/** The plain plan for the Badger King: run at him, jump when close, back off after a hit. */
+function duelling(run: Run, jumping: boolean): Input {
+  const boss = run.boss!
+  const gap = boss.x - run.x
+  const toward = gap > 0
+  const retreat = boss.state === 'hurt' || (Math.abs(gap) < 55 && run.grounded && boss.state !== 'dizzy')
+  const leap = run.grounded && !retreat && Math.abs(gap) < (boss.state === 'charge' ? 125 : 100)
+  const go = retreat ? !toward : toward
+  return { left: !go, right: go, jump: leap || jumping, press: leap }
+}
+
+const duels = (run: Run) => run.boss && run.boss.state !== 'gone' && run.x > levelOf(run).arena!.from + 30
+
 /** Carry out each idea in full, as it was imagined. `slip` is the chance of just running on instead. */
 function bot(seed: number, slip: number, limit = 240) {
   const random = seeded(seed * 31)
@@ -166,6 +179,11 @@ function bot(seed: number, slip: number, limit = 240) {
     if (frame >= 54 && run.grounded) {
       plan = random() < slip ? () => right : think(run).input
       frame = 0
+    }
+    if (duels(run) && !slip) {
+      step(run, duelling(run, !run.grounded && run.vy < 0), 1 / 60)
+      frame = 54
+      continue
     }
     step(run, frame < 54 ? plan(frame) : right, 1 / 60)
     frame++
@@ -201,4 +219,96 @@ test('refresh restores a trail run, and damaged saves are dropped', () => {
   assert.equal(loadTrail().best, 0)
   saveTrail({ ...run, over: true, lives: 0, score: 900 })
   assert.deepEqual([loadTrail().best, loadTrail().saved], [900, null])
+})
+
+test('three golden acorns hide on every course, within reach and spread out', () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const level = buildLevel(seed, 1 + seed % 12)
+    assert.equal(level.golds.length, 3, `seed ${seed} has ${level.golds.length}`)
+    for (const gold of level.golds) {
+      assert.ok(gold.x > 0 && gold.x < level.goal && gold.y > 0, `seed ${seed} hides one off the course`)
+      if (gold.block !== undefined) assert.equal(level.blocks[gold.block]!.gift, 'gold')
+    }
+  }
+})
+
+test('finding all three golden acorns pays a bonus', () => {
+  const run = fresh(2)
+  const level = levelOf(run)
+  const before = run.score
+  const events = []
+  for (const [i, gold] of level.golds.entries()) {
+    if (gold.block !== undefined) { run.golds.push(i); continue }
+    Object.assign(run, { x: gold.x, y: gold.y + 14, vy: 0, grounded: false, safe: 5 })
+    events.push(...step(run, still, 1 / 120))
+  }
+  assert.equal(run.golds.length, 3)
+  assert.ok(events.some(event => event.type === 'secrets'))
+  assert.ok(run.score - before >= 1300)
+})
+
+test('the Badger King guards the fourth course and falls to three stomps', () => {
+  const run = fresh(1)
+  run.level = 3
+  run.clear = 0.001
+  step(run, still, 1 / 60)
+  const level = levelOf(run)
+  assert.equal(run.level, 4)
+  assert.ok(level.arena && run.boss && run.boss.hp === 3)
+  Object.assign(run, { x: level.arena.to - 4, y: level.arena.y })
+  step(run, right, 1 / 60)
+  assert.ok(run.x <= level.arena.to - 10, 'the way out stays shut')
+  let down = false
+  for (let i = 0; i < 3; i++) {
+    Object.assign(run.boss, { state: 'dizzy', t: 1, armed: true })
+    Object.assign(run, { x: run.boss.x, y: level.arena.y - 40, vy: 200, grounded: false })
+    down = step(run, still, 1 / 120).some(event => event.type === 'bossDown')
+  }
+  assert.ok(down && run.boss.state === 'gone')
+  assert.equal(run.lives, 3)
+})
+
+test('a run from the old course layout restarts its course and keeps the score', () => {
+  const run = fresh(5)
+  play(run, right, 2)
+  const old = { ...run, level: 3, score: 4200 } as Partial<Run>
+  delete old.version
+  delete old.golds
+  delete old.boss
+  old.foes = []
+  storage.set('fag.trail', JSON.stringify({ best: 5000, level: 3, saved: old }))
+  const saved = loadTrail().saved!
+  assert.deepEqual([saved.level, saved.score, saved.x], [3, 4200, TILE * 2.5])
+})
+
+test('a charge that knocks the fox into the air never counts as a stomp', () => {
+  const run = fresh(1)
+  run.level = 3
+  run.clear = 0.001
+  step(run, still, 1 / 60)
+  const arena = levelOf(run).arena!
+  Object.assign(run, { x: arena.from + 100, y: arena.y, grounded: true })
+  Object.assign(run.boss!, { x: arena.from + 200, state: 'charge', dir: -1, t: 2 })
+  // Stand still through several charges: hearts go, the King never does.
+  const events = play(run, still, 20)
+  assert.ok(events.some(event => event.type === 'hurt'))
+  assert.ok(!events.some(event => event.type === 'bossHit'))
+})
+
+test('the Badger King can be beaten by jumping at him', () => {
+  for (const number of [4, 8, 12, 16]) {
+    let won = 0
+    for (let seed = 1; seed <= 10; seed++) {
+      const run = fresh(seed)
+      run.level = number - 1
+      run.clear = 0.001
+      step(run, still, 1 / 60)
+      const arena = levelOf(run).arena!
+      Object.assign(run, { x: arena.from + 40, y: arena.y })
+      for (let t = 0; t < 40 && !run.over && run.boss!.state !== 'gone'; t += 1 / 60) step(run, duelling(run, !run.grounded && run.vy < 0), 1 / 60)
+      if (run.boss!.state === 'gone') won++
+    }
+    console.log(`Badger King on course ${number}: beaten ${won}/10`)
+    assert.ok(won >= 6, `course ${number} is too hard: ${won}/10`)
+  }
 })

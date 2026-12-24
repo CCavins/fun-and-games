@@ -8,17 +8,23 @@ import atlasUrl from './atlas.webp'
 import meadow from './hills-meadow.webp'
 import maple from './hills-maple.webp'
 import frost from './hills-frost.webp'
+import dunes from './hills-dunes.webp'
 import hollow from './hills-hollow.webp'
+import crystal from './hills-crystal.webp'
+import foeFrames from './foes.json'
+import foesUrl from './foes.webp'
 import { HEIGHT, TILE, TREAT, levelOf, startRun, step, type Event } from './game.ts'
 import { drawSky, drawWorld, themeOf, useArt, type View } from './render.ts'
 import { loadTrail, saveTrail } from './storage.ts'
 import './play.css'
 
-const GIFTS = { coin: '+20', shield: 'Acorn cap!', star: 'Starlight!', heart: 'Heart!' }
+const GIFTS = { coin: '+20', shield: 'Acorn cap!', star: 'Starlight!', heart: 'Heart!', gold: '' }
 
 export async function mountTrail(root: HTMLElement) {
-  const [atlas, ...hills] = await Promise.all([loadAtlas(atlasUrl, frames), ...[meadow, maple, frost, hollow].map(loadImage)] as const) as [Awaited<ReturnType<typeof loadAtlas>>, ...HTMLImageElement[]]
-  useArt(atlas, hills)
+  const [atlas, foes, hills] = await Promise.all([
+    loadAtlas(atlasUrl, frames), loadAtlas(foesUrl, foeFrames), Promise.all([meadow, maple, frost, dunes, hollow, crystal].map(loadImage)),
+  ])
+  useArt(atlas, hills, foes)
   const loaded = loadTrail()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
@@ -27,6 +33,7 @@ export async function mountTrail(root: HTMLElement) {
   let clock = 0
   let ending = 0
   let pressed = false
+  let squash = 0
   // First-time players are coached through the first course, one move at a time.
   const lesson = { on: !loaded.saved && loaded.best < 600, from: run.x, moved: false, jumped: false, stomped: false, bumped: false }
   let camera = -1
@@ -49,6 +56,7 @@ export async function mountTrail(root: HTMLElement) {
       <div class="field">
         <canvas aria-label="The course. Tap to jump."></canvas>
         <span class="acorns" aria-label="Acorns toward the next treat"><i></i><b data-acorns></b></span>
+        <span class="golds" data-golds role="img"><i></i><i></i><i></i></span>
         <p class="banner-note" data-banner hidden></p>
         <p class="coach" data-coach hidden></p>
       </div>
@@ -166,7 +174,10 @@ export async function mountTrail(root: HTMLElement) {
       if (element.textContent !== value) element.textContent = value
     }
     text('[data-score]', run.score.toLocaleString())
-    text('[data-course]', `Course ${run.level} · ${Math.max(0, Math.ceil(run.time))}s`)
+    text('[data-course]', `${levelOf(run).arena ? 'Boss' : `Course ${run.level}`} · ${Math.max(0, Math.ceil(run.time))}s`)
+    const golds = shell.get('[data-golds]')
+    golds.setAttribute('aria-label', `${run.golds.length} of 3 golden acorns`)
+    golds.querySelectorAll('i').forEach((slot, i) => slot.classList.toggle('found', i < run.golds.length))
     shell.get('[data-course]').classList.toggle('low', run.time < 10)
     text('[data-acorns]', `${run.acorns % TREAT}/${TREAT}`)
     coach()
@@ -175,7 +186,7 @@ export async function mountTrail(root: HTMLElement) {
 
   function coach() {
     const element = shell.get('[data-coach]')
-    let message = ''
+    let message = run.over ? '' : bossTip()
     if (lesson.on && run.level === 1 && !run.over) {
       const near = (x: number, reach: number) => x > run.x - 20 && x < run.x + reach
       if (Math.abs(run.x - lesson.from) > 30) lesson.moved = true
@@ -189,6 +200,13 @@ export async function mountTrail(root: HTMLElement) {
       if (message) shell.say(message)
     }
     element.hidden = !message
+  }
+
+  /** The boss course explains itself whenever the Badger King is close. */
+  function bossTip(): string {
+    const boss = run.boss
+    if (!boss || boss.state === 'gone' || Math.abs(boss.x - run.x) > 260) return ''
+    return boss.state === 'dizzy' ? 'He’s dizzy. Stomp him!' : 'Jump over his charge'
   }
 
   function persist() {
@@ -233,7 +251,30 @@ export async function mountTrail(root: HTMLElement) {
         if (event.gift) lesson.bumped = true
         bumps.set(levelOf(run).blocks.findIndex(block => block.col === Math.floor(event.x / TILE) && block.row === event.y / TILE), clock)
         sfx(event.gift && event.gift !== 'coin' ? 'power' : event.gift ? 'coin' : 'brick')
-        if (event.gift) fx.float(event.x, event.y - 8, GIFTS[event.gift], '#ffe36a', event.gift === 'coin' ? 15 : 20)
+        if (event.gift && GIFTS[event.gift]) fx.float(event.x, event.y - 8, GIFTS[event.gift], '#ffe36a', event.gift === 'coin' ? 15 : 20)
+      } else if (event.type === 'gold') {
+        sfx('perfect')
+        buzz(20)
+        fx.burst(event.x, event.y, ['#ffd23f', '#fff3a6', '#fff'], { count: 24, speed: 200 })
+        fx.float(event.x, event.y - 16, `Golden acorn ${event.found}/3`, '#ffe36a', 17)
+      } else if (event.type === 'secrets') {
+        sfx('fanfare')
+        banner('All 3 golden acorns! +1,000')
+      } else if (event.type === 'charge') {
+        sfx('wave')
+        fx.shake(0.2)
+      } else if (event.type === 'bossHit') {
+        sfx('boom')
+        buzz(30)
+        fx.shake(0.45)
+        fx.hitStop(0.08)
+        fx.burst(event.x, event.y, ['#fff', '#ffd23f'], { count: 18, speed: 220 })
+        fx.float(event.x, event.y - 34, event.hp ? `${event.hp} to go` : 'Got him!', '#fff', 18)
+      } else if (event.type === 'bossDown') {
+        sfx('fanfare')
+        fx.burst(event.x, event.y, ['#ffd23f', '#ff5a68', '#21cdb9', '#fff'], { count: 60, speed: 300 })
+        banner(`The Badger King flees! +${event.bonus.toLocaleString()}`)
+        persist()
       } else if (event.type === 'block') {
         sfx('boom')
         fx.shake(0.35)
@@ -267,7 +308,7 @@ export async function mountTrail(root: HTMLElement) {
         camera = -1
         bumps.clear()
         fx.clear()
-        banner(`Course ${event.level}: ${themeOf(event.level).name}`)
+        banner(levelOf(run).arena ? 'Boss course! The Badger King waits' : `Course ${event.level}: ${themeOf(event.level).name}`)
         persist()
       } else if (event.type === 'over') {
         sfx('boom')
@@ -276,6 +317,10 @@ export async function mountTrail(root: HTMLElement) {
         ending = window.setTimeout(shell.showMenu, shell.reduce ? 200 : 900)
       }
     }
+  }
+
+  function dust(count: number) {
+    if (!shell.reduce) fx.burst(run.x, run.y - 2, ['#fff8', '#e9d8b4'], { count, speed: 70 })
   }
 
   function draw() {
@@ -290,7 +335,7 @@ export async function mountTrail(root: HTMLElement) {
     ctx.translate(0, view.height - HEIGHT)
     drawSky(ctx, view, run.level, shell.reduce ? 0 : clock)
     ctx.translate(-camera, 0)
-    drawWorld(ctx, run, view, clock, shell.reduce, bumps)
+    drawWorld(ctx, run, view, clock, shell.reduce, bumps, squash)
     fx.end(ctx)
   }
 
@@ -308,8 +353,18 @@ export async function mountTrail(root: HTMLElement) {
     const wanted = Math.max(0, Math.min(levelOf(run).cols * TILE - view.width, run.x - view.width * 0.3 + run.facing * 14))
     camera = camera < 0 || shell.reduce ? wanted : ease(camera, wanted, dt, 8)
     if (!move || run.over) return
+    const was = { grounded: run.grounded, vy: run.vy }
     const events = step(run, { left: holds.left.size > 0, right: holds.right.size > 0, jump: holds.jump.size > 0, press: pressed }, move)
     pressed = false
+    // Squash on landing, stretch on take-off, with a puff of dust for each.
+    squash += -squash * Math.min(1, move * 12)
+    if (run.grounded && !was.grounded && was.vy > 250) {
+      squash = Math.min(0.2, was.vy / 3000)
+      dust(8)
+    } else if (!run.grounded && was.grounded && run.vy < 0) {
+      squash = -0.12
+      dust(5)
+    }
     react(events)
     hud()
     if (!run.over && now - savedAt > 800) {
