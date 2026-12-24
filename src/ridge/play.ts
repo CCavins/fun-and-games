@@ -26,8 +26,8 @@ export async function mountRidge(root: HTMLElement) {
   let lift = 0
   /** How far the body sinks onto its springs after a landing. */
   let squash = 0
-  /** A press only acts where it began: gas held into a ramp never turns into a surprise frontflip. */
-  const held = new Map<string, { dir: number; air: boolean }>()
+  /** A held button carries over: gas becomes a frontflip on take-off, and a flip becomes gas on landing. */
+  const held = new Map<string, number>()
   const shell = mountShell(root, {
     id: 'ridge', name: 'Rumble Ridge', countdown: true,
     body: `
@@ -84,10 +84,8 @@ export async function mountRidge(root: HTMLElement) {
   const buttons = [...shell.main.querySelectorAll<HTMLButtonElement>('[data-tilt]')]
   const tank = shell.get('.gauge')
   const tip = shell.get('[data-tip]')
-  const holding = (dir: number) => [...held.values()].some(hold => hold.dir === dir && hold.air !== run.grounded)
-  const press = (source: string, dir: number) => {
-    if (!held.has(source)) held.set(source, { dir, air: !run.grounded })
-  }
+  const holding = (dir: number) => [...held.values()].includes(dir)
+  const press = (source: string, dir: number) => { held.set(source, dir) }
   let labelled: boolean | null = null
   function light() {
     for (const button of buttons) button.classList.toggle('held', holding(Number(button.dataset.tilt)))
@@ -140,7 +138,7 @@ export async function mountRidge(root: HTMLElement) {
       : run.safe ? 'Bad landing! −1 heart' : run.fuel < 20 ? 'Low fuel! Flip off ramps to refill'
       : run.boost ? 'Nitro!'
       : run.flips ? (run.flips < 4 && run.grounded ? 'More speed, more air, more flips' : '')
-      : run.grounded ? 'Hold Gas and hit the ramp' : 'Hold a flip, let go to land on your wheels'
+      : run.grounded ? 'Hold Gas off a ramp to flip' : 'Let go to land on your wheels'
     light()
     if (tip.textContent !== message) {
       text(tip, message)
