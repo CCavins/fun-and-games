@@ -1,4 +1,4 @@
-import{$t as e,Jt as t,Qt as n,Xt as r,Yt as i,Zt as a,c as o,en as s,i as c,p as l,qt as u,s as d,t as f}from"./index-CXcavcjz.js";import{t as p}from"./shell-B8qbs4U-.js";var m=`Tap any tile in line with the gap to slide the whole row.`,h=Object.values(f).slice(0,10),g=720/402;function _(f){let _=u(),v=_.saved?r(_.saved):s(),y=_.best,b=_.best,x=new Map,S=0,C=p(f,{id:`slide`,name:`Tile Slide`,body:`
+import{$t as e,Jt as t,Qt as n,Xt as r,Yt as i,Zt as a,c as o,en as s,i as c,p as l,qt as u,s as d,t as f}from"./index-C936evJs.js";import{t as p}from"./shell-Dtmi6ftf.js";var m=`Tap any tile in line with the gap to slide the whole row.`,h=Object.values(f).slice(0,10),g=720/402;function _(f){let _=u(),v=_.saved?r(_.saved):s(),y=_.best,b=_.best,x=new Map,S=0,C=p(f,{id:`slide`,name:`Tile Slide`,body:`
       <div class="slide-stats">
         <span>${c(`trophy`)} <b data-best></b></span>
         <strong data-score></strong>
