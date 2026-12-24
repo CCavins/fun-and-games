@@ -6,6 +6,15 @@ const KEY = 'fag.jigsaw'
 /** Finished pictures are kept across normal and daily runs. */
 const ALBUM_KEY = 'fag.jigsaw.album'
 const LEVEL_KEY = 'fag.jigsaw.level'
+/** The best score on each finished picture. */
+const RESULTS_KEY = 'fag.jigsaw.results'
+
+export interface Result {
+  points: number
+  stars: number
+  moves: number
+  cards: number
+}
 
 const whole = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
 const known = (id: unknown) => PICTURES.some(picture => picture.id === id)
@@ -52,8 +61,27 @@ export function loadAlbum(): string[] {
   }
 }
 
-export function addToAlbum(id: string): void {
+const isResult = (value: unknown): value is Result => {
+  const result = value as Result | null
+  return Boolean(result) && [result!.points, result!.stars, result!.moves, result!.cards].every(whole) && result!.stars >= 1 && result!.stars <= 3
+}
+
+export function loadResults(): Record<string, Result> {
+  try {
+    const data = JSON.parse(localStorage.getItem(RESULTS_KEY) ?? '{}') as Record<string, unknown>
+    return Object.fromEntries(Object.entries(data).filter((entry): entry is [string, Result] => known(entry[0]) && isResult(entry[1])))
+  } catch {
+    return {}
+  }
+}
+
+export function addToAlbum(id: string, result?: Result): void {
   localStorage.setItem(ALBUM_KEY, JSON.stringify([...new Set([...loadAlbum(), id])]))
+  if (!result) return
+  const results = loadResults()
+  const old = results[id]
+  if (old && (old.points > result.points || (old.points === result.points && old.moves <= result.moves))) return
+  localStorage.setItem(RESULTS_KEY, JSON.stringify({ ...results, [id]: result }))
 }
 
 export function loadLevel(): Level {

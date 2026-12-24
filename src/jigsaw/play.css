@@ -69,6 +69,28 @@
 }
 @keyframes jig-whole { from { opacity: 0; } }
 .jig-board.done .jig-card { pointer-events: none; }
+.jig-solved { display: none; }
+.jig-board.done .jig-solved {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  min-width: 70%;
+  padding: 8px 14px;
+  border: 2px solid #fff;
+  border-radius: 16px;
+  background: #1d9a50;
+  box-shadow: 0 8px 22px #0007;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: jig-stamp .35s .4s cubic-bezier(.2, 1.6, .4, 1) backwards;
+}
+.jig-solved b { font-size: 19px; }
+.jig-solved span { color: #ffe27a; font-size: 22px; letter-spacing: 3px; line-height: 1.1; }
+@keyframes jig-stamp { from { opacity: 0; transform: translateX(-50%) scale(1.5); } }
 .jig-tools { flex: none; display: flex; justify-content: center; gap: 8px; }
 .jig-tools button, .jig-view button {
   display: flex;
@@ -91,30 +113,56 @@
 .jigsaw .jig-tools [hidden] { display: none; }
 
 .jig-album {
-  width: min(620px, calc(100vw - 20px));
-  max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 20px);
-  padding: 14px;
+  width: min(680px, calc(100vw - 16px));
+  height: calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);
+  max-height: none;
+  padding: 12px 12px 0;
   border: 0;
   border-radius: 22px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   background: #22336b;
   color: #fff;
 }
+.jig-album[open] { display: flex; flex-direction: column; gap: 8px; }
 .jig-album::backdrop { background: #0a1130b0; }
-.jig-album header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.jig-album > * { flex: none; }
+.jig-album header { display: flex; align-items: center; justify-content: space-between; }
 .jig-album h2 { margin: 0; font-size: 21px; }
-.jig-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
-.jig-pages > * { aspect-ratio: 2 / 3; border: 0; border-radius: 8px; padding: 0; }
-.jig-pages button { background: var(--thumbs) 0 0 / 700% 600%; box-shadow: 0 0 0 2px #fff; }
-.jig-album p { margin: 12px 0 2px; text-align: center; font-weight: 650; color: #dfe8ff; }
-.jig-view { display: grid; justify-items: center; gap: 10px; margin: 0; }
-.jig-view img { width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 220px); border-radius: 10px; }
-.jig-view figcaption { display: grid; gap: 2px; text-align: center; }
+.jig-album button { font: inherit; }
+.jig-filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: #00000033; }
+.jig-filters button, .jig-sets button { min-height: 40px; border: 0; border-radius: 11px; background: none; color: #dfe8ff; font-size: 14px; font-weight: 750; }
+.jig-filters button[aria-pressed="true"] { background: #ffd257; color: #2b2400; }
+.jig-sets { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.jig-sets button { flex: none; min-height: 36px; padding: 0 12px; background: #ffffff1f; white-space: nowrap; }
+.jig-sets b { color: #ffd257; }
+.jig-album > .jig-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 14px; }
+.jig-album.viewing .jig-filters, .jig-album.viewing .jig-sets { display: none; }
+.jig-body h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 8px; font-size: 16px; }
+.jig-body section:first-child h3 { margin-top: 0; }
+.jig-body h3 span { font-size: 13px; font-weight: 650; color: #b9c8f5; }
+.jig-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.jig-pages button { position: relative; aspect-ratio: 2 / 3; border: 0; border-radius: 8px; padding: 0; color: #fff; }
+.jig-pages .found { background: var(--thumbs) 0 0 / 1000% calc(var(--rows) * 100%); box-shadow: 0 0 0 3px #3ddc7f; }
+.jig-pages i { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 50%; background: #1d9a50; font-size: 13px; font-style: normal; font-weight: 900; }
+.jig-pages em { position: absolute; right: 3px; bottom: 3px; padding: 1px 3px; border-radius: 6px; background: #0a1130c0; color: #ffd257; font-size: 11px; font-style: normal; }
+.jig-pages .mystery { background: #1a2753; box-shadow: inset 0 0 0 1.5px #ffffff30; }
+.jig-pages .mystery::before { content: '?'; font-size: 28px; font-weight: 800; color: #8ea2e0; }
+.jig-pages small { position: absolute; left: 3px; bottom: 3px; min-width: 18px; padding: 1px 4px; border-radius: 6px; background: #0a1130c0; font-size: 11px; font-weight: 800; }
+.jig-body > p { margin: 24px 0; text-align: center; font-weight: 650; color: #dfe8ff; }
+.jig-view { display: grid; justify-items: center; gap: 10px; margin: 0; text-align: center; }
+.jig-view img { width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - var(--safe-t) - var(--safe-b) - 310px); border-radius: 10px; }
+.jig-view figcaption { display: grid; gap: 2px; }
+.jig-result { display: grid; justify-items: center; gap: 2px; width: min(320px, 100%); padding: 10px 14px; border-radius: 14px; background: #00000033; }
+.jig-result b { color: #ffd257; font-size: 26px; letter-spacing: 4px; line-height: 1.1; }
+.jig-result strong { font-size: 20px; }
+.jig-result span { color: #dfe8ff; font-size: 14px; font-weight: 650; }
 .jig-view a { color: #ffd257; }
+.jig-view .jig-next { background: #ffd257; color: #2b2400; }
+.jig-secret { display: grid; place-items: center; width: min(200px, 55%); aspect-ratio: 2 / 3; border: 2px dashed #ffffff55; border-radius: 12px; background: #1a2753; font-size: 80px; font-weight: 800; color: #8ea2e0; }
 @media (prefers-reduced-motion: reduce) {
   .jig-card { transition: none; }
   .jig-card.hinted::after { animation: none; background: #ffd25755; }
+  .jig-board.done .jig-solved { animation: none; }
 }
 
 /* Short screens: tighter rows, so the board and its cards get the height back. */

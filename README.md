@@ -33,7 +33,7 @@ A portrait-first arcade with twenty-seven games. Search, pick a group, or choose
 - **Moon Stack** (`#/play/stack`): drop moon blocks. Centered drops grow the block back.
 - **Berry Merge** (`#/play/merge`): slide matching fruit together and fill orders for powers.
 - **Pond Pop** (`#/play/pop`): pop groups of lily pads to hit each level's target.
-- **Picture Snap** (`#/play/jigsaw`): swap picture cards until the jigsaw snaps together, from photos to crowded old paintings.
+- **Picture Snap** (`#/play/jigsaw`): swap picture cards until the jigsaw snaps together. 124 pictures, from photos and crowded old paintings to dragons and everyday rooms, with an album that keeps your best score on each.
 - **Tile Slide** (`#/play/slide`): rebuild five pictures in as few moves as you can.
 - **Lantern Match** (`#/play/match`): find every pair before the moves run out.
 - **Echo Chime** (`#/play/echo`): echo tunes back to a band of six animal singers, with duets, swaps, backward songs and lights out.
@@ -91,4 +91,4 @@ Then add the game to `library()` in `src/games.ts`, its medal scores to `src/med
 
 ## Credits
 
-Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. Picture Snap's 42 pictures come from Wikimedia Commons and are all CC0 or in the public domain; `src/jigsaw/pictures.ts` lists the maker and source of each. Most covers, game sprites and backdrops and the two music loops were generated with Higgsfield, including the art for Rumble Ridge, Fox Trail, Nova Wing, Pantry Panic and Gem Drop.
+Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. Picture Snap's first 42 pictures come from Wikimedia Commons and are all CC0 or in the public domain; `src/jigsaw/pictures.ts` lists the maker and source of each. The other 82 were generated with Higgsfield and prepared with `scripts/jigsaw-pictures.py`. Most covers, game sprites and backdrops and the two music loops were generated with Higgsfield, including the art for Rumble Ridge, Fox Trail, Nova Wing, Pantry Panic and Gem Drop.

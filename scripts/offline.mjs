@@ -32,9 +32,11 @@ export function releaseGroups(manifest, published) {
     visit(key)
     games[gameId(folder)] = [...files].filter(file => !shell.includes(file))
   }
+  // Saved in this order, so a game full of pictures never holds up the rest.
+  const ordered = Object.fromEntries(Object.entries(games).sort((a, b) => a[1].length - b[1].length))
   const claimed = new Set([...shell, ...Object.values(games).flat()])
   const menu = [...new Set([...entry.assets ?? [], ...published])].filter(file => !claimed.has(file))
-  return { entry: entry.file.split('/').pop(), shell, menu, games }
+  return { entry: entry.file.split('/').pop(), shell, menu, games: ordered }
 }
 
 /** Every hashed file a generated worker lists, to keep a published release alive a little longer. */

@@ -3,9 +3,9 @@ import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { dragCards } from '../cards/drag.ts'
 import { mountShell } from '../shell.ts'
 import { isDaily } from '../slot.ts'
-import { BOARDS, LEVELS, advance, groupOf, hint, joins, move, parFor, solved, spendHint, starsFor, startRun, type Level, type Run } from './game.ts'
-import { PICTURES } from './pictures.ts'
-import { addToAlbum, loadAlbum, loadJigsaw, loadLevel, saveJigsaw, saveLevel } from './storage.ts'
+import { BOARDS, LEVELS, advance, choosePicture, openSlot, groupOf, hint, joins, move, parFor, solved, spendHint, starsFor, startRun, type Level, type Run } from './game.ts'
+import { PICTURES, SETS } from './pictures.ts'
+import { addToAlbum, loadAlbum, loadJigsaw, loadLevel, loadResults, saveJigsaw, saveLevel, type Result } from './storage.ts'
 import thumbsUrl from './thumbs.webp'
 import './play.css'
 
@@ -14,6 +14,8 @@ const urlOf = (id: string) => FILES[`./pictures/${id}.webp`]
 const pictureOf = (id: string) => PICTURES.find(picture => picture.id === id)!
 const LEVEL_NAMES: Record<Level, string> = { relaxed: 'Relaxed', classic: 'Classic', expert: 'Expert' }
 const HINT = 'Swap the pieces. Matching edges stick together.'
+
+const starRow = (stars: number) => '★'.repeat(stars) + '☆'.repeat(3 - stars)
 
 export function mountJigsaw(root: HTMLElement) {
   const daily = isDaily()
@@ -44,8 +46,10 @@ export function mountJigsaw(root: HTMLElement) {
         <button class="jig-next" data-next hidden>Next picture</button>
       </div>
       <dialog class="jig-album" aria-labelledby="jig-album-title">
-        <header><h2 id="jig-album-title"></h2><button class="round" data-close aria-label="Close album">✕</button></header>
-        <div data-pages></div>
+        <header><h2 id="jig-album-title">Album</h2><button class="round" data-close aria-label="Close album">✕</button></header>
+        <div class="jig-filters" role="group" aria-label="Show"></div>
+        <nav class="jig-sets" aria-label="Jump to a theme"></nav>
+        <div class="jig-body" data-pages></div>
       </dialog>`,
     menu: daily ? '' : '<button type="button" class="secondary" data-level></button>',
     isOver: () => run.over,
@@ -132,6 +136,7 @@ export function mountJigsaw(root: HTMLElement) {
     fit()
     board.innerHTML = Array.from({ length: size * size }, (_, card) =>
       `<button class="jig-card" data-card="${card}" style="--px:${card % size};--py:${Math.floor(card / size)}"><i class="face"></i></button>`).join('')
+      + '<div class="jig-solved" aria-hidden="true"></div>'
     cards = [...board.querySelectorAll<HTMLButtonElement>('.jig-card')]
     paint()
     reveal(run.board || run.moves ? '' : HINT)
@@ -155,7 +160,11 @@ export function mountJigsaw(root: HTMLElement) {
     const group = picked < 0 ? [] : groupOf(run, run.cards.indexOf(picked)).map(cell => run.cards[cell])
     cards.forEach((element, card) => element.classList.toggle('picked', group.includes(card)))
     const picture = pictureOf(run.pictures[run.board])
-    if (done) note.innerHTML = `<b>${picture.title}</b> · ${picture.by}`
+    if (done) {
+      note.innerHTML = `<b>${picture.title}</b>${picture.source ? ` · ${picture.by}` : ''}`
+      const stars = run.stars[run.stars.length - 1]
+      board.querySelector('.jig-solved')!.innerHTML = `<b>✓ Solved!</b><span>${starRow(stars)}</span>`
+    }
     shell.get('[data-next]').hidden = !done
     shell.get('[data-next]').textContent = run.over ? 'See results' : 'Next picture'
     const button = shell.get<HTMLButtonElement>('[data-hint]')
@@ -186,7 +195,7 @@ export function mountJigsaw(root: HTMLElement) {
     note.textContent = ''
     paint()
     persist()
-    if (solved(run)) return finish()
+    if (solved(run)) return finish(run.score - before.score)
     const joinedIn = (state: Run) => state.cards.reduce((sum, _, cell) => sum + joins(state, cell).filter(Boolean).length, 0)
     if (joinedIn(run) > joinedIn(before)) {
       const group = groupOf(run, run.cards.indexOf(lead)).map(cell => run.cards[cell])
@@ -197,9 +206,10 @@ export function mountJigsaw(root: HTMLElement) {
     } else sfx('place')
   }
 
-  function finish() {
+  function finish(points: number) {
     const stars = run.stars[run.stars.length - 1]
-    addToAlbum(run.pictures[run.board])
+    addToAlbum(run.pictures[run.board], { points, stars, moves: run.moves, cards: run.cards.length })
+    board.querySelector('.jig-solved b')!.textContent = `✓ Solved! +${points.toLocaleString()}`
     sfx('fanfare')
     buzz(30)
     for (let i = 0; i < stars; i++) window.setTimeout(() => comboNote(i * 2), 350 + i * 160)
@@ -280,39 +290,113 @@ export function mountJigsaw(root: HTMLElement) {
     persist()
   }
 
+  type Show = 'all' | 'done' | 'todo'
+  const SHOWS: Record<Show, string> = { all: 'All', done: 'Solved', todo: 'To solve' }
+  const ROWS = Math.ceil(PICTURES.length / 10)
+  let show: Show = 'all'
+  let place = 0
+  const body = shell.get('[data-pages]')
+  const filters = shell.get('.jig-filters')
+  const themes = shell.get('.jig-sets')
+
+  /** Unsolved pictures are a number and a question mark: nothing of them is drawn. */
+  function tile(i: number, done: boolean, result?: Result) {
+    const picture = PICTURES[i]
+    const where = done ? ` style="background-position:${i % 10 / 9 * 100}% ${Math.floor(i / 10) / (ROWS - 1) * 100}%"` : ''
+    const label = done ? `${picture.title}, picture ${i + 1}, solved${result ? `, ${result.stars} of 3 stars` : ''}` : `Picture ${i + 1}, not solved yet`
+    const marks = done ? `<i>✓</i>${result ? `<em>${starRow(result.stars)}</em>` : ''}` : ''
+    return `<button class="${done ? 'found' : 'mystery'}" data-view="${picture.id}" aria-label="${label}"${where}><small>${i + 1}</small>${marks}</button>`
+  }
+
   function pages() {
-    const found = loadAlbum()
-    shell.get('#jig-album-title').textContent = `Album · ${found.length} of ${PICTURES.length}`
-    const left = PICTURES.length - found.length
-    const tiles = PICTURES.map((picture, i) => found.includes(picture.id)
-      ? `<button data-view="${picture.id}" aria-label="${picture.title}" style="background-position:${i % 7 / 6 * 100}% ${Math.floor(i / 7) / (Math.ceil(PICTURES.length / 7) - 1) * 100}%"></button>` : '')
-    shell.get('[data-pages]').innerHTML = `<div class="jig-pages">${tiles.join('')}</div>
-      <p>${left ? `${found.length ? '' : 'Finish a picture to keep it here. '}${left} still to discover.` : 'You found every picture!'}</p>`
+    const found = new Set(loadAlbum())
+    const results = loadResults()
+    const counts: Record<Show, number> = { all: PICTURES.length, done: found.size, todo: PICTURES.length - found.size }
+    album.classList.remove('viewing')
+    filters.innerHTML = (Object.keys(SHOWS) as Show[]).map(key =>
+      `<button data-show="${key}" aria-pressed="${key === show}">${SHOWS[key]} <b>${counts[key]}</b></button>`).join('')
+    const sections = Object.entries(SETS).map(([set, name]) => {
+      const all = PICTURES.map((picture, i) => ({ picture, i })).filter(({ picture }) => picture.set === set)
+      const have = all.filter(({ picture }) => found.has(picture.id)).length
+      const tiles = all.filter(({ picture }) => show === 'all' || found.has(picture.id) === (show === 'done'))
+      return { set, name, have, total: all.length, tiles: tiles.map(({ picture, i }) => tile(i, found.has(picture.id), results[picture.id])).join('') }
+    }).filter(section => section.tiles)
+    themes.innerHTML = sections.map(({ set, name, have, total }) => `<button data-jump="${set}">${name} <b>${have}/${total}</b></button>`).join('')
+    body.innerHTML = sections.map(({ set, name, have, total, tiles }) =>
+      `<section data-set="${set}"><h3>${name} <span>${have} of ${total} solved</span></h3><div class="jig-pages">${tiles}</div></section>`).join('')
+      || `<p>${show === 'done' ? 'Finish a picture to keep it here.' : 'You solved every picture!'}</p>`
   }
 
   function view(id: string) {
     const picture = pictureOf(id)
-    shell.get('[data-pages]').innerHTML = `<figure class="jig-view"><img src="${urlOf(id)}" alt="${picture.title}" width="800" height="1200">
-      <figcaption><b>${picture.title}</b><span>${picture.by} · ${picture.license} · <a href="${picture.source}" target="_blank" rel="noopener">Source</a></span></figcaption>
-      <button data-all>All pictures</button></figure>`
-    shell.get('[data-all]').focus()
+    const number = PICTURES.indexOf(picture) + 1
+    const found = loadAlbum().includes(id)
+    place = body.scrollTop
+    album.classList.add('viewing')
+    if (found) {
+      const credit = picture.source
+        ? `${picture.by} · ${picture.license} · <a href="${picture.source}" target="_blank" rel="noopener">Source</a>` : picture.by
+      const result = loadResults()[id]
+      const score = result
+        ? `<b>${starRow(result.stars)}</b><strong>${result.points.toLocaleString()} points</strong><span>${result.moves} ${result.moves === 1 ? 'move' : 'moves'} · ${result.cards} cards</span>`
+        : '<span>Solved before scores were kept. Solve it again to record one.</span>'
+      body.innerHTML = `<figure class="jig-view"><img src="${urlOf(id)}" alt="${picture.title}" width="800" height="1200">
+        <figcaption><b>✓ ${picture.title}</b><span>${credit}</span></figcaption>
+        <div class="jig-result">${score}</div>
+        <button data-all>Back to album</button></figure>`
+    } else {
+      const open = openSlot(run) >= 0
+      body.innerHTML = `<figure class="jig-view"><div class="jig-secret" aria-hidden="true">?</div>
+        <figcaption><b>Picture ${number}</b><span>${SETS[picture.set]} · not solved yet</span></figcaption>
+        ${daily ? '' : open ? `<button class="jig-next" data-play="${id}">${solved(run) ? 'Solve this next' : 'Solve this now'}</button>`
+          : `<span>${run.over ? 'Start a new game' : 'Finish the picture you’re on'}, then you can pick this one.</span>`}
+        <button data-all>Back to album</button></figure>`
+    }
+    body.scrollTop = 0
+    shell.get('[data-all]').focus({ preventScroll: true })
+  }
+
+  function back() {
+    pages()
+    body.scrollTop = place
+  }
+
+  /** Put the picked picture on the next free board and go to it. */
+  function playPicture(id: string) {
+    album.close()
+    const next = solved(run)
+    run = choosePicture(run, id)
+    if (next) run = advance(run)
+    layOut()
+    persist()
+    sfx('slide')
   }
 
   album.style.setProperty('--thumbs', `url("${thumbsUrl}")`)
+  album.style.setProperty('--rows', String(ROWS))
   shell.get('[data-album]').onclick = () => {
     window.clearTimeout(ending)
     pages()
     album.showModal()
+    body.scrollTop = 0
   }
   shell.get('[data-close]').onclick = () => album.close()
   // Keys belong to the album while it is open, so Escape must not also pause.
   album.onkeydown = event => event.stopPropagation()
   album.onclick = event => {
     const target = event.target as HTMLElement
-    const id = target.closest<HTMLElement>('[data-view]')?.dataset.view
-    if (id) view(id)
-    else if (target.closest('[data-all]')) pages()
-    else if (target === album) album.close()
+    const data = target.closest<HTMLElement>('button')?.dataset ?? {}
+    if (data.play) playPicture(data.play)
+    else if (data.view) view(data.view)
+    else if (data.all !== undefined) back()
+    else if (data.show) {
+      show = data.show as Show
+      pages()
+      body.scrollTop = 0
+    } else if (data.jump) {
+      const section = body.querySelector(`[data-set="${data.jump}"]`)!
+      body.scrollTop += section.getBoundingClientRect().top - body.getBoundingClientRect().top
+    } else if (target === album) album.close()
   }
 
   function levelLabel() {

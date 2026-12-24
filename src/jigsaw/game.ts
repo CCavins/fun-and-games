@@ -80,7 +80,10 @@ export function clump(run: Run, random: () => number = roll): Run {
     const from = next.cards.indexOf(mate)
     // Only loose cards are brought in and pushed out, so finished clumps stay whole.
     if (groupOf(next, from).length > 1 || groupOf(next, spot).length > 1 || groupOf(next, cell).length > 4) continue
-    next = move(next, from, spot).run
+    const moved = move(next, from, spot).run
+    // Always leave at least one loose card to start with.
+    if (!moved.cards.some((_, at) => groupOf(moved, at).length === 1)) continue
+    next = moved
     made++
   }
   return { ...next, moves: run.moves }
@@ -101,6 +104,23 @@ export function startRun(level: Level = 'classic', seen: readonly string[] = [],
   const piles = [pile(false), pile(true)]
   const pictures = BUSY.map(busy => piles[Number(busy)].shift()!)
   return { level, pictures, ...setUp(level, 0, random), score: 0, stars: [], over: false }
+}
+
+/** The board a picture picked from the album can go on without undoing any work, or -1. */
+export function openSlot(run: Run): number {
+  if (solved(run)) return run.board + 1 < BOARDS ? run.board + 1 : -1
+  return run.moves ? -1 : run.board
+}
+
+/** Put a chosen picture on an open board. One already in the run trades places. */
+export function choosePicture(run: Run, id: string): Run {
+  const slot = openSlot(run)
+  if (slot < 0) return run
+  const pictures = [...run.pictures]
+  const other = pictures.indexOf(id)
+  if (other >= 0) pictures[other] = pictures[slot]
+  pictures[slot] = id
+  return { ...run, pictures }
 }
 
 /** Which sides of a cell (above, right, below, left) are joined to a neighbor. */

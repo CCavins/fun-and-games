@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { BOARDS, HINTS, clump, LEVELS, advance, deal, groupOf, hint, joins, move, solved, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
-import { PICTURES } from '../src/jigsaw/pictures.ts'
-import { addToAlbum, loadAlbum, loadJigsaw, saveJigsaw } from '../src/jigsaw/storage.ts'
+import { BOARDS, HINTS, choosePicture, clump, LEVELS, advance, deal, groupOf, hint, joins, move, solved, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
+import { PICTURES, SETS } from '../src/jigsaw/pictures.ts'
+import { addToAlbum, loadAlbum, loadJigsaw, loadResults, saveJigsaw } from '../src/jigsaw/storage.ts'
 import { MEDALS } from '../src/medals.ts'
 import { seeded } from '../src/slot.ts'
 
@@ -118,14 +118,32 @@ test('a run mixes calm and busy pictures, new ones first', () => {
   assert.deepEqual(next.pictures.slice(0, 2), ['parrot', 'babel'])
 })
 
-test('every picture has a file, a credit and a free license', () => {
+test('every picture has a file and a credit, and the album groups them in order', () => {
   const folder = new URL('../src/jigsaw/pictures/', import.meta.url)
+  assert.ok(PICTURES.length >= 100)
   assert.equal(new Set(PICTURES.map(picture => picture.id)).size, PICTURES.length)
   assert.equal(readdirSync(folder).filter(name => name.endsWith('.webp')).length, PICTURES.length)
-  for (const { id, title, by, license, source } of PICTURES) {
+  for (const { id, title, by, license, source, set } of PICTURES) {
     assert.ok(existsSync(new URL(`${id}.webp`, folder)), id)
-    assert.ok(title && by && ['CC0', 'Public domain'].includes(license) && source.startsWith('https://commons.wikimedia.org/'), id)
+    assert.ok(title && by && set in SETS, id)
+    if (license === 'Original') assert.equal(source, '', id)
+    else assert.ok(['CC0', 'Public domain'].includes(license) && source.startsWith('https://commons.wikimedia.org/'), id)
   }
+  // Numbers in the album count up through one theme after another.
+  const order = PICTURES.map(picture => Object.keys(SETS).indexOf(picture.set))
+  assert.deepEqual(order, order.slice().sort((a, b) => a - b))
+})
+
+test('a picture picked from the album never costs any progress', () => {
+  const run = startRun('classic', [], seeded(5))
+  const pick = PICTURES.map(picture => picture.id).find(id => !run.pictures.includes(id))!
+  assert.equal(choosePicture(run, pick).pictures[0], pick)
+  assert.deepEqual(choosePicture(run, run.pictures[3]).pictures.slice().sort(), run.pictures.slice().sort())
+  assert.equal(choosePicture(run, run.pictures[3]).pictures[0], run.pictures[3])
+  const begun = move(run, hint(run)!.from, hint(run)!.to).run
+  assert.equal(choosePicture(begun, pick), begun)
+  const done = finish(begun)
+  assert.equal(advance(choosePicture(done, pick), seeded(1)).pictures[1], pick)
 })
 
 test('refresh restores a board or a finished picture, and damaged saves are dropped', () => {
@@ -145,5 +163,17 @@ test('refresh restores a board or a finished picture, and damaged saves are drop
   }
   addToAlbum('babel')
   addToAlbum('babel')
+  assert.deepEqual(loadAlbum(), ['babel'])
+})
+
+test('the album keeps the best score for each picture', () => {
+  storage.clear()
+  addToAlbum('babel', { points: 300, stars: 2, moves: 20, cards: 16 })
+  addToAlbum('babel', { points: 200, stars: 1, moves: 40, cards: 9 })
+  assert.equal(loadResults().babel.points, 300)
+  addToAlbum('babel', { points: 420, stars: 3, moves: 11, cards: 25 })
+  assert.deepEqual(loadResults().babel, { points: 420, stars: 3, moves: 11, cards: 25 })
+  storage.set('fag.jigsaw.results', '{"babel":{"points":-1},"nope":{"points":1,"stars":1,"moves":1,"cards":9}}')
+  assert.deepEqual(loadResults(), {})
   assert.deepEqual(loadAlbum(), ['babel'])
 })
