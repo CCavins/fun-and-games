@@ -229,7 +229,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, clock: number
     ctx.stroke()
   }
   // The dot at the heart of the ship is all that enemy fire can touch.
-  if (!run.over && run.shots.length) {
+  if (!run.over) {
     ctx.lineWidth = 1.5
     ctx.strokeStyle = '#17112e'
     disc(ctx, run.x, run.y, DOT_R, '#7dfcff')

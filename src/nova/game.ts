@@ -77,7 +77,8 @@ export type Event =
   | { type: 'spark'; x: number; y: number }
   | { type: 'boom'; x: number; y: number; size: number; points: number }
   | { type: 'pickup'; kind: DropKind; x: number; y: number; bonus: number }
-  | { type: 'hurt' | 'block' | 'boss' | 'bomb' | 'over' }
+  | { type: 'block' | 'boss' | 'bomb' | 'over' }
+  | { type: 'hurt'; lost: 'drone' | 'power' | null }
   | { type: 'stage'; stage: number; bonus: number }
 
 export function startRun(): Run {
@@ -105,7 +106,8 @@ function add(run: Run, kind: FoeKind, x: number, y: number, extra: Partial<Foe> 
 
 function wave(run: Run, random: () => number): void {
   const at = 60 + random() * (H - 120)
-  const pick = random()
+  // A new pilot's first waves are darts, which do not shoot yet and leave a capsule when wiped out.
+  const pick = run.stage === 1 && run.time < 8 ? 0 : random()
   if (pick < 0.3) {
     const group = run.nextId
     run.groups[group] = 5
@@ -171,12 +173,13 @@ function hit(run: Run, events: Event[]): boolean {
   }
   run.lives--
   // A wingman takes the blow if there is one, so a single hit never strips both upgrades.
-  if (run.drones) run.drones--
-  else run.power = Math.max(1, run.power - 1)
+  const lost = run.drones ? 'drone' : run.power > 1 ? 'power' : null
+  if (lost === 'drone') run.drones--
+  else if (lost) run.power--
   run.safe = 2.2
   run.chain = 0
   run.shots = run.shots.filter(shot => Math.hypot(shot.x - run.x, shot.y - run.y) > 110)
-  events.push({ type: 'hurt' })
+  events.push({ type: 'hurt', lost })
   if (run.lives <= 0) {
     run.over = true
     events.push({ type: 'over' })
@@ -186,6 +189,8 @@ function hit(run: Run, events: Event[]): boolean {
 
 export function bomb(run: Run, random: () => number = roll): Event[] {
   if (run.over || run.bombs <= 0) return []
+  // A bomb is never wasted on an empty sky.
+  if (!run.shots.length && !run.foes.some(foe => foe.x <= W + 10)) return []
   run.bombs--
   run.shots = []
   run.safe = Math.max(run.safe, 1)
