@@ -435,9 +435,22 @@ export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, view: View, c
   }
   // Blink during the safe moment after a knock.
   if (run.safe <= 0 || reduce || run.over || Math.floor(clock * 14) % 2) {
+    // The fox's tail and nose extend beyond its collision box. Hide them
+    // behind the dirt on either side as the fox drops into a pit.
+    const center = Math.floor(run.x / TILE)
+    const falling = !run.grounded && level.ground[center] === ROWS
+    if (falling) {
+      ctx.save()
+      ctx.beginPath()
+      for (let col = center - 2; col <= center + 2; col++) {
+        ctx.rect(col * TILE, -HEIGHT, TILE, HEIGHT + (level.ground[col] ?? ROWS) * TILE)
+      }
+      ctx.clip()
+    }
     drawFox(ctx, run.x, run.y, {
       facing: run.facing, running: Math.abs(run.vx) > 20, airborne: !run.grounded && !run.clear, rising: run.vy < 0, clock, cap: run.shield,
     })
+    if (falling) ctx.restore()
   }
 
   if (themeOf(run.level).snow && !reduce) {
