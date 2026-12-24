@@ -61,6 +61,10 @@ export interface Run {
   won: boolean
   /** The mine that ended the run, or -1. */
   boom: number
+  /** Lay mines so the board can be solved without guessing. */
+  fair: boolean
+  /** A hint was used, so the time does not count as a best. */
+  hinted: boolean
 }
 
 export type Event =
@@ -85,18 +89,18 @@ export function neighbors(run: Run, index: number): number[] {
   return out
 }
 
-function blank(size: SizeId, difficulty: DifficultyId): Run {
+function blank(size: SizeId, difficulty: DifficultyId, fair: boolean): Run {
   const { cols, rows } = SIZES[size]
   const mines = mineCount(size, difficulty)
   return {
     size, difficulty, cols, rows, mines,
     cells: Array.from({ length: cols * rows }, () => ({ mine: false, open: false, flag: false, near: 0 })),
-    planted: false, opened: 0, flags: 0, time: 0, score: 0, over: false, won: false, boom: -1,
+    planted: false, opened: 0, flags: 0, time: 0, score: 0, over: false, won: false, boom: -1, fair, hinted: false,
   }
 }
 
-export function startRun(size: SizeId = 'small', difficulty: DifficultyId = 'normal'): Run {
-  return blank(size, difficulty)
+export function startRun(size: SizeId = 'small', difficulty: DifficultyId = 'normal', fair = false): Run {
+  return blank(size, difficulty, fair)
 }
 
 function countNear(run: Run): void {
@@ -111,13 +115,125 @@ export function plant(run: Run, safe: number, random: () => number = roll): void
   const blocked = new Set([safe, ...neighbors(run, safe)])
   let spots = run.cells.map((_, i) => i).filter(i => !blocked.has(i))
   if (spots.length < run.mines) spots = run.cells.map((_, i) => i).filter(i => i !== safe)
-  for (let i = spots.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[spots[i], spots[j]] = [spots[j]!, spots[i]!]
+  const shuffle = () => {
+    for (let i = spots.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1))
+      ;[spots[i], spots[j]] = [spots[j]!, spots[i]!]
+    }
   }
-  for (const i of spots.slice(0, run.mines)) run.cells[i]!.mine = true
-  countNear(run)
+  shuffle()
+  for (let layout = 0; layout < 8; layout++) {
+    if (layout) {
+      shuffle()
+      for (const cell of run.cells) cell.mine = false
+    }
+    for (const i of spots.slice(0, run.mines)) run.cells[i]!.mine = true
+    countNear(run)
+    if (!run.fair || untangle(run, safe, random)) break
+  }
   run.planted = true
+}
+
+/** What can be proved from the numbers showing, without looking at where the mines are. */
+export function deduce(run: Run, seen: boolean[], mined: boolean[]): { safe: Set<number>; mines: Set<number> } {
+  const safe = new Set<number>()
+  const mines = new Set<number>()
+  const rules: { cells: number[]; count: number }[] = []
+  const touching = new Map<number, number[]>()
+  for (let i = 0; i < run.cells.length; i++) {
+    if (!seen[i] || !run.cells[i]!.near) continue
+    const around = neighbors(run, i)
+    const cells = around.filter(n => !seen[n] && !mined[n])
+    if (!cells.length) continue
+    const count = run.cells[i]!.near - around.filter(n => mined[n]).length
+    for (const n of cells) touching.set(n, [...touching.get(n) ?? [], rules.length])
+    rules.push({ cells, count })
+  }
+  const settle = (cells: number[], count: number) => {
+    if (count === 0) for (const n of cells) safe.add(n)
+    else if (count === cells.length) for (const n of cells) mines.add(n)
+  }
+  rules.forEach((rule, at) => {
+    settle(rule.cells, rule.count)
+    // If every tile of this number also touches another, the difference between them is known.
+    for (const other of new Set(rule.cells.flatMap(n => touching.get(n)!))) {
+      if (other === at) continue
+      const wider = rules[other]!
+      if (wider.cells.length <= rule.cells.length || !rule.cells.every(n => wider.cells.includes(n))) continue
+      settle(wider.cells.filter(n => !rule.cells.includes(n)), wider.count - rule.count)
+    }
+  })
+  if (!safe.size && !mines.size) {
+    const unknown = run.cells.flatMap((_, i) => seen[i] || mined[i] ? [] : [i])
+    settle(unknown, run.mines - mined.filter(Boolean).length)
+  }
+  return { safe, mines }
+}
+
+/** Play the board by logic alone from the first dig. Returns what was still unknown where it got stuck. */
+export function solve(run: Run, start: number): { solved: boolean; seen: boolean[]; mined: boolean[] } {
+  const seen = Array<boolean>(run.cells.length).fill(false)
+  const mined = Array<boolean>(run.cells.length).fill(false)
+  let count = 0
+  const reveal = (from: number) => {
+    const stack = [from]
+    while (stack.length) {
+      const i = stack.pop()!
+      if (seen[i] || run.cells[i]!.mine) continue
+      seen[i] = true
+      count++
+      if (!run.cells[i]!.near) stack.push(...neighbors(run, i))
+    }
+  }
+  reveal(start)
+  while (count < run.cells.length - run.mines) {
+    const found = deduce(run, seen, mined)
+    if (!found.safe.size && !found.mines.size) return { solved: false, seen, mined }
+    for (const i of found.mines) mined[i] = true
+    for (const i of found.safe) reveal(i)
+  }
+  return { solved: true, seen, mined }
+}
+
+/** Where logic runs out, move a mine out of the way and try again. */
+function untangle(run: Run, safe: number, random: () => number): boolean {
+  const keep = new Set([safe, ...neighbors(run, safe)])
+  const pick = (list: number[]) => list[Math.floor(random() * list.length)]!
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const { solved, seen, mined } = solve(run, safe)
+    if (solved) return true
+    const beside = (i: number) => neighbors(run, i).some(n => seen[n])
+    const stuck = run.cells.flatMap((cell, i) => cell.mine && !mined[i] && beside(i) ? [i] : [])
+    const free = run.cells.flatMap((cell, i) => !cell.mine && !seen[i] && !keep.has(i) ? [i] : [])
+    const away = free.filter(i => !beside(i))
+    const from = stuck.length ? pick(stuck) : pick(run.cells.flatMap((cell, i) => cell.mine && !mined[i] ? [i] : []))
+    const to = away.length ? pick(away) : pick(free)
+    if (from === undefined || to === undefined) break
+    run.cells[from]!.mine = false
+    run.cells[to]!.mine = true
+    countNear(run)
+  }
+  return false
+}
+
+/** Point out a tile that is certainly safe, at a small cost. Flags are not trusted. */
+export function hint(run: Run): number | null {
+  if (run.over) return null
+  if (!run.planted) return Math.floor(run.rows / 2) * run.cols + Math.floor(run.cols / 2)
+  const seen = run.cells.map(cell => cell.open)
+  const mined = Array<boolean>(run.cells.length).fill(false)
+  for (;;) {
+    const found = deduce(run, seen, mined)
+    const safe = [...found.safe].find(i => !seen[i])
+    if (safe !== undefined) {
+      run.hinted = true
+      run.score = Math.max(0, run.score - 25)
+      return safe
+    }
+    const news = [...found.mines].filter(i => !mined[i])
+    if (!news.length) return null
+    for (const i of news) mined[i] = true
+  }
 }
 
 function flood(run: Run, start: number): number[] {

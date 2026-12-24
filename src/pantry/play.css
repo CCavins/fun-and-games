@@ -7,8 +7,9 @@
 .pantry .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
 
 .pantry-stats .hearts .lost { color: #6a4a5a; }
-/* The whole area takes swipes, including the margins around the maze. */
-.pantry .field { touch-action: none; }
+/* Swipes work anywhere below the title bar. */
+.pantry .field, .pantry-stats { touch-action: none; }
+.pantry { touch-action: none; }
 .pantry .field canvas { border-radius: 14px; box-shadow: 0 10px 30px #0006; }
 .pantry .fright { position: absolute; top: 4px; left: 50%; translate: -50% 0; width: min(46%, 180px); height: 6px; border-radius: 3px; background: #ffffff2a; overflow: hidden; pointer-events: none; }
 .pantry .fright b { display: block; height: 100%; background: #7dc4ff; transform-origin: left; }
@@ -30,7 +31,8 @@
 }
 .pantry [hidden] { display: none !important; }
 .pantry-pad {
-  --pad: clamp(68px, 18vw, 80px);
+  /* Shorter screens get smaller arrows and a bigger maze; swiping works everywhere anyway. */
+  --pad: clamp(52px, min(18vw, 9dvh), 80px);
   display: grid;
   grid-template-columns: var(--pad) clamp(104px, 30vw, 128px) var(--pad);
   grid-template-rows: var(--pad) var(--pad);

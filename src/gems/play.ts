@@ -6,13 +6,15 @@ import frames from './atlas.json'
 import atlasUrl from './atlas.webp'
 import caveUrl from './cave.webp'
 import { COLS, hardDrop, hold, nudge, rotate, shift, startRun, step, type Event } from './game.ts'
-import { CELL, GLOW, H, W, cellX, cellY, drawGems, type Flash } from './render.ts'
-import { loadGems, saveGems } from './storage.ts'
+import { CELL, FLASH, GLOW, H, TRAIL, W, cellX, cellY, drawGems, type Flash, type Trail } from './render.ts'
+import { FEELS, STARTS, loadGems, saveGems, saveSettings } from './storage.ts'
 import './play.css'
 
 /** Delayed auto shift: how long a held direction waits before repeating, then how often it repeats. */
 const DAS = 0.16
 const ARR = 0.045
+/** For each swipe setting: cells of travel per column, and how fast a downward flick must be to drop. */
+const SWIPE = { Low: { step: 1.1, flick: 0.9 }, Medium: { step: 0.8, flick: 0.65 }, High: { step: 0.55, flick: 0.45 } }
 
 const NAMES = ['', 'Single', 'Double', 'Triple', 'Gem quad!']
 
@@ -26,13 +28,15 @@ const KEYS: Record<string, Action> = {
 export async function mountGems(root: HTMLElement) {
   const atlas = await loadAtlas(atlasUrl, frames)
   const loaded = loadGems()
-  let run = loaded.saved ?? startRun()
+  const settings = loaded.settings
+  let run = loaded.saved ?? startRun(undefined, settings.start)
   let record = loaded.best
   let previousBest = loaded.best
   let savedAt = 0
   let clock = 0
   let ending = 0
   let flashes: Flash[] = []
+  let trails: Trail[] = []
 
   const shell = mountShell(root, {
     id: 'gems',
@@ -57,10 +61,16 @@ export async function mountGems(root: HTMLElement) {
         </div>
         <div class="gems-pad right" role="group" aria-label="Turn and drop">
           <button data-act="ccw" aria-label="Turn left">↺</button>
-          <button data-act="cw" aria-label="Turn right">↻</button>
+          <button data-act="cw" aria-label="Turn">↻<small>Turn</small></button>
           <button data-act="soft" aria-label="Soft drop">▼</button>
-          <button data-act="drop" aria-label="Hard drop">⤓</button>
+          <button data-act="drop" aria-label="Drop">⤓<small>Drop</small></button>
         </div>
+      </div>`,
+    menu: `
+      <div class="menu-row">
+        <button type="button" data-start></button>
+        <button type="button" data-feel></button>
+        <button type="button" data-pads></button>
       </div>`,
     isOver: () => run.over,
     score: () => run.score,
@@ -75,8 +85,9 @@ export async function mountGems(root: HTMLElement) {
     },
     restart() {
       previousBest = record
-      run = startRun()
+      run = startRun(undefined, settings.start)
       flashes = []
+      trails = []
       fx.clear()
       persist()
     },
@@ -92,6 +103,34 @@ export async function mountGems(root: HTMLElement) {
   const fx = new Fx(shell.reduce)
   const canvas = shell.get<HTMLCanvasElement>('canvas')
   const ctx = sharpCanvas(canvas, W, H)
+
+  function paintSettings() {
+    const show = (selector: string, name: string, value: string) => { shell.get(selector).innerHTML = `<small>${name}</small>${value}` }
+    show('[data-start]', 'Start level', String(settings.start))
+    show('[data-feel]', 'Swipe', settings.feel)
+    show('[data-pads]', 'Buttons', settings.all ? 'All 7' : '3')
+    shell.get('.gems-pads').classList.toggle('few', !settings.all)
+  }
+  function change() {
+    saveSettings(settings)
+    paintSettings()
+    sfx('flip')
+  }
+  const after = <T>(list: readonly T[], value: T) => list[(list.indexOf(value) + 1) % list.length]!
+  shell.get('[data-start]').onclick = () => {
+    settings.start = after(STARTS, settings.start)
+    // A board with nothing on it yet can begin at the new level straight away.
+    if (!run.pieces && !run.over) run.level = run.start = settings.start
+    change()
+  }
+  shell.get('[data-feel]').onclick = () => {
+    settings.feel = after(FEELS, settings.feel)
+    change()
+  }
+  shell.get('[data-pads]').onclick = () => {
+    settings.all = !settings.all
+    change()
+  }
 
   // Held directions repeat after a short delay. The newest one wins, like a real pad.
   const held = new Map<Action, number>()
@@ -128,35 +167,42 @@ export async function mountGems(root: HTMLElement) {
 
   // On the board: drag sideways to slide a column at a time, drag down to pull the piece down,
   // tap to turn, and flick down to drop or up to hold.
-  let gesture: { x: number; y: number; ox: number; oy: number; at: number; moved: boolean; lastY: number; lastAt: number; speed: number } | null = null
+  let gesture: { id: number; x: number; y: number; ox: number; oy: number; at: number; moved: boolean; trail: { y: number; at: number }[] } | null = null
   const field = shell.get('.field')
   const pitch = () => canvas.getBoundingClientRect().width / W * CELL
   field.onpointerdown = event => {
-    if (!shell.playing()) return
+    if (!shell.playing() || gesture) return
     const now = performance.now()
-    gesture = { x: event.clientX, y: event.clientY, ox: event.clientX, oy: event.clientY, at: now, moved: false, lastY: event.clientY, lastAt: now, speed: 0 }
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, ox: event.clientX, oy: event.clientY, at: now, moved: false, trail: [{ y: event.clientY, at: now }] }
     try { field.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
   }
-  field.onpointermove = event => {
-    if (!gesture || !shell.playing()) return
-    const size = pitch()
+  /** Downward speed over the last moments of a stroke, in pixels a millisecond. */
+  function speed(y: number): number {
     const now = performance.now()
-    gesture.speed = (event.clientY - gesture.lastY) / Math.max(1, now - gesture.lastAt)
-    gesture.lastY = event.clientY
-    gesture.lastAt = now
-    while (event.clientX - gesture.x >= size * 0.8) {
-      gesture.x += size * 0.8
+    const from = gesture!.trail.find(point => now - point.at < 90) ?? gesture!.trail[gesture!.trail.length - 1]!
+    return (y - from.y) / Math.max(16, now - from.at)
+  }
+  field.onpointermove = event => {
+    if (!gesture || gesture.id !== event.pointerId || !shell.playing()) return
+    const size = pitch()
+    const stride = size * SWIPE[settings.feel].step
+    gesture.trail.push({ y: event.clientY, at: performance.now() })
+    if (gesture.trail.length > 12) gesture.trail.shift()
+    while (event.clientX - gesture.x >= stride) {
+      gesture.x += stride
       gesture.moved = true
       react(shift(run, 1))
     }
-    while (gesture.x - event.clientX >= size * 0.8) {
-      gesture.x -= size * 0.8
+    while (gesture.x - event.clientX >= stride) {
+      gesture.x -= stride
       gesture.moved = true
       react(shift(run, -1))
     }
     // Pulling down only counts once the stroke is mostly vertical, so sideways drags don't sink the piece.
+    // A fast stroke is left alone, because it is about to become a drop.
     const dy = event.clientY - gesture.y
     if (Math.abs(event.clientY - gesture.oy) > Math.abs(event.clientX - gesture.ox) * 1.2) {
+      if (speed(event.clientY) >= SWIPE[settings.feel].flick) return
       while (event.clientY - gesture.y >= size) {
         gesture.y += size
         gesture.moved = true
@@ -165,16 +211,17 @@ export async function mountGems(root: HTMLElement) {
     } else if (dy < 0) gesture.y = event.clientY
   }
   field.onpointerup = event => {
-    if (!gesture || !shell.playing()) {
+    if (!gesture || gesture.id !== event.pointerId) return
+    if (!shell.playing()) {
       gesture = null
       return
     }
     const dx = event.clientX - gesture.ox
     const dy = event.clientY - gesture.oy
-    const quick = performance.now() - gesture.at < 260
-    if (dy > 40 && gesture.speed > 0.7 && Math.abs(dy) > Math.abs(dx) * 1.5) drop()
+    const quick = performance.now() - gesture.at < 280
+    if (dy > 40 && speed(event.clientY) >= SWIPE[settings.feel].flick && Math.abs(dy) > Math.abs(dx) * 1.5) drop()
     else if (dy < -40 && Math.abs(dy) > Math.abs(dx) * 1.5) react(hold(run))
-    else if (!gesture.moved && quick && Math.hypot(dx, dy) < 12) {
+    else if (!gesture.moved && quick && Math.hypot(dx, dy) < 14) {
       // Tapping the left side turns left; anywhere else turns right.
       const box = canvas.getBoundingClientRect()
       react(rotate(run, event.clientX < box.left + box.width * 0.3 ? -1 : 1))
@@ -191,6 +238,7 @@ export async function mountGems(root: HTMLElement) {
       for (const event of events) {
         if (event.type !== 'lock' || !event.dropped) continue
         const color = GLOW[before.kind]
+        trails.push({ cells: event.cells, rows: event.dropped, color, left: TRAIL })
         for (const [x, y] of event.cells) fx.burst(cellX(x) + CELL / 2, cellY(y) + CELL, [color, '#fff'], { count: 3, speed: 60 })
       }
     }
@@ -241,7 +289,7 @@ export async function mountGems(root: HTMLElement) {
         sfx(big ? 'fanfare' : 'brick')
         if (event.combo > 0) comboNote(event.combo)
         buzz(big ? [30, 40, 30] : 20)
-        flashes.push({ rows: event.rows, left: 0.3 })
+        flashes.push({ rows: event.rows, left: FLASH })
         for (const row of event.rows) {
           for (let x = 0; x < COLS; x += shell.reduce ? 3 : 1) {
             const kinds = Object.values(GLOW)
@@ -271,7 +319,7 @@ export async function mountGems(root: HTMLElement) {
 
   function draw() {
     fx.begin(ctx)
-    drawGems(ctx, atlas, run, flashes, clock, shell.reduce)
+    drawGems(ctx, atlas, run, flashes, trails, clock, shell.reduce)
     fx.end(ctx)
   }
 
@@ -283,6 +331,7 @@ export async function mountGems(root: HTMLElement) {
   shell.loop((dt, now) => {
     clock += dt
     flashes = flashes.filter(flash => (flash.left -= dt) > 0)
+    trails = trails.filter(trail => (trail.left -= dt) > 0)
     const move = fx.step(dt)
     if (!move || run.over) return
     for (const act of ['left', 'right'] as const) {
@@ -305,7 +354,9 @@ export async function mountGems(root: HTMLElement) {
       saveGems(run)
     }
   }, draw)
+  paintSettings()
   hud()
   shell.start()
+  if (!run.pieces && matchMedia('(pointer: coarse)').matches) banner('Drag to move · Tap to turn · Flick down to drop')
   return shell
 }
