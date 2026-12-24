@@ -6,7 +6,7 @@ const count = (value: number) => Number.isSafeInteger(value) && value > 0 ? valu
 
 function valid(run: Run): boolean {
   return run && run.over === false && typeof run.grounded === 'boolean'
-    && Number.isSafeInteger(run.seed) && run.x >= 0 && run.x < 1e7
+    && Number.isSafeInteger(run.seed) && Number.isFinite(run.x) && run.x >= 0 && run.x < 1e7
     && run.section === sectionCount(run.x)
     && [run.y, run.vy, run.angle, run.speed, run.boost, run.safe, run.fuel].every(Number.isFinite)
     && run.speed > 0 && run.speed <= 300 && run.fuel > 0 && run.fuel <= 100

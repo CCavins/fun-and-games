@@ -12,7 +12,8 @@ function valid(run: Run): boolean {
   if (!finite(run.x, run.y, run.chain, run.chainTime, run.safe, run.cool, run.nextId, run.time, run.spawn) || !run.groups || typeof run.groups !== 'object') return false
   return Array.isArray(run.bolts) && run.bolts.every(bolt => Boolean(bolt) && finite(bolt.x, bolt.y, bolt.vy))
     && Array.isArray(run.shots) && run.shots.every(shot => Boolean(shot) && finite(shot.x, shot.y, shot.vx, shot.vy))
-    && Array.isArray(run.drops) && run.drops.every(drop => Boolean(drop) && finite(drop.x, drop.y, drop.age) && typeof drop.kind === 'string')
+    && Array.isArray(run.drops) && run.drops.every(drop => Boolean(drop) && finite(drop.x, drop.y, drop.age)
+      && ['power', 'drone', 'shield', 'bomb', 'heart'].includes(drop.kind))
     && Array.isArray(run.foes) && run.foes.every(foe => Boolean(foe) && Object.hasOwn(FOES, foe.kind) && finite(foe.id, foe.x, foe.y, foe.hp, foe.max, foe.base, foe.age, foe.wait, foe.group))
 }
 
@@ -30,7 +31,7 @@ export function saveNova(run: Run | null): { best: number; stage: number } {
   const before = loadNova()
   const best = Math.max(before.best, run?.score ?? 0)
   const stage = Math.max(before.stage, run && run.score > 0 ? run.stage : 0)
-  const fresh = !run || run.over || (run.score === 0 && run.lives === 3 && run.stage === 1)
+  const fresh = !run || run.over || (run.time === 0 && run.score === 0 && run.bombs === 2)
   writeSlot(KEY, JSON.stringify({ best, stage, saved: fresh || !valid(run) ? null : run }))
   return { best, stage }
 }

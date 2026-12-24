@@ -114,10 +114,17 @@ test('careful flying goes farther than careless flying, and every run ends', () 
 })
 
 test('refresh restores a flight, and damaged saves are dropped', () => {
+  const early = startRun()
+  step(early, still, 1 / 60)
+  bomb(early)
+  saveNova(early)
+  assert.equal(loadNova().saved?.bombs, 1)
   const run = quiet({ score: 120 })
   run.foes = [foe('turret', 300, 100)]
   saveNova(run)
   assert.equal(loadNova().saved?.foes[0]!.kind, 'turret')
+  storage.set('fag.nova', JSON.stringify({ saved: { ...run, drops: [{ x: 14, y: 24, age: 1, kind: 'unknown' }] } }))
+  assert.equal(loadNova().saved, null)
   storage.set('fag.nova', JSON.stringify({ best: 7, saved: { ...run, foes: [{ kind: 'cow' }] } }))
   assert.equal(loadNova().saved, null)
   storage.set('fag.nova', '{')
