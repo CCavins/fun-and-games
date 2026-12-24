@@ -22,6 +22,7 @@ import { clearNova, loadNova } from './nova/storage.ts'
 import { clearRidge, loadRidge } from './ridge/storage.ts'
 import { clearPantry, loadPantry } from './pantry/storage.ts'
 import { clearGems, loadGems } from './gems/storage.ts'
+import { clearSweep, loadSweep } from './sweep/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -45,7 +46,24 @@ export function library() {
   const ridge = loadRidge()
   const pantry = loadPantry()
   const gems = loadGems()
+  const sweep = loadSweep()
   return [
+    {
+      id: 'sweep' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./sweep/play.ts')).mountSweep(app),
+      name: 'Burrow Sweep', category: 'Puzzle',
+      description: 'Uncover the meadow without waking the buried boom-seeds.',
+      best: sweep.best, saved: Boolean(sweep.saved),
+      note: sweep.wins ? `${sweep.wins} meadow${sweep.wins === 1 ? '' : 's'} cleared` : '',
+      reset: clearSweep,
+      rules: [
+        'Tap a grassy tile to dig it up. A number tells how many bombs touch that tile. An empty tile opens its neighbors too.',
+        'Hold a tile, or switch to Flag, to mark a bomb. On a computer, right click or press F. Tap a number whose bombs are all flagged to open the rest around it.',
+        'The first dig is always safe. Clear every safe tile to win. Digging a bomb ends the run.',
+        'The button beside Dig and Flag shows the board size and difficulty. Open it to choose Small, Medium or Large, and Easy, Normal or Hard. Hard boards hide more bombs. If a game is already underway, changing either one asks before it starts a new board.',
+        'Drag to pan a board that does not fit on the screen.',
+        'Faster clears score more. The clock starts on the first dig.',
+      ],
+    },
     {
       id: 'gems' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./gems/play.ts')).mountGems(app),
       name: 'Gem Drop', category: 'Puzzle',

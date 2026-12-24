@@ -1,9 +1,10 @@
 # Fun & Games
 
-A portrait-first arcade with twenty-one games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
+A portrait-first arcade with twenty-two games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
 **New**
 
+- **Burrow Sweep** (`#/play/sweep`): uncover a moonlit meadow, flag the buried bombs and clear every safe tile.
 - **Pantry Panic** (`#/play/pantry`): a maze chase. Gobble every crumb while four cats hunt you, and grab cheese to turn the tables.
 - **Gem Drop** (`#/play/gems`): falling-block puzzle with hold, a ghost piece, T-spins and combos in a crystal cave.
 - **Rumble Ridge** (`#/play/ridge`): an endless monster truck stunt drive. Control your speed, fly off ramps and chain flips for points, fuel and nitro.

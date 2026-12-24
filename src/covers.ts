@@ -17,10 +17,11 @@ import nova from './covers/nova.webp'
 import ridge from './covers/ridge.webp'
 import pantry from './covers/pantry.webp'
 import gems from './covers/gems.webp'
+import sweep from './covers/sweep.webp'
 import hop from './covers/hop.webp'
 
 /** Illustrated covers. Berry Merge and Siege Run draw theirs in CSS. */
-export const covers: Partial<Record<string, string>> = { gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+export const covers: Partial<Record<string, string>> = { sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
 
 /** What fills the space beside each board on wide screens. */
 export const backdrops: Partial<Record<string, string>> = {
