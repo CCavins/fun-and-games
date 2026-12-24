@@ -1,5 +1,9 @@
 /** Words people might type that aren't in a game's name or description. */
 const ALSO: Record<string, string> = {
+  solitaire: 'klondike cards patience card game',
+  peaks: 'tripeaks cards pyramid card game',
+  golf: 'golf solitaire cards card game',
+  blackjack: 'twenty one 21 cards dealer hit stand card game',
   sweep: 'minesweeper mines mine flag bomb puzzle meadow burrow',
   gems: 'tetris tetromino blocks falling puzzle lines rows gems jewels stack',
   pantry: 'pacman pac-man pac man maze chase ghosts dots pellets arcade mouse cats cheese',
