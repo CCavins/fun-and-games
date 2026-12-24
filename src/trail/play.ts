@@ -238,7 +238,9 @@ export async function mountTrail(root: HTMLElement) {
         sfx('leak')
         buzz(60)
         camera = -1
-        banner('Down the pit!')
+        // Let go of the controls, so a held arrow cannot run the fox straight back in.
+        release()
+        banner('Down the pit! Jump over it')
       } else if (event.type === 'late') {
         buzz(60)
         sfx('deny')
@@ -268,7 +270,7 @@ export async function mountTrail(root: HTMLElement) {
 
   function draw() {
     const level = levelOf(run)
-    const wanted = Math.max(0, Math.min(level.cols * TILE - view.width, run.x - view.width * 0.36))
+    const wanted = Math.max(0, Math.min(level.cols * TILE - view.width, run.x - view.width * 0.3))
     if (camera < 0) camera = wanted
     view.camera = camera
     const scale = canvas.width / view.width
@@ -293,7 +295,7 @@ export async function mountTrail(root: HTMLElement) {
   shell.loop((dt, now) => {
     clock += dt
     const move = fx.step(dt)
-    const wanted = Math.max(0, Math.min(levelOf(run).cols * TILE - view.width, run.x - view.width * 0.36 + run.facing * 14))
+    const wanted = Math.max(0, Math.min(levelOf(run).cols * TILE - view.width, run.x - view.width * 0.3 + run.facing * 14))
     camera = camera < 0 || shell.reduce ? wanted : ease(camera, wanted, dt, 8)
     if (!move || run.over) return
     const events = step(run, { left: holds.left.size > 0, right: holds.right.size > 0, jump: holds.jump.size > 0, press: pressed }, move)

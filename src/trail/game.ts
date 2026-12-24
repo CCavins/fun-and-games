@@ -135,7 +135,8 @@ export function buildLevel(seed: number, level: number): Level {
     bee() {
       const start = col()
       lay(7)
-      made.critters.push({ kind: 'bee', x: (start + 4) * TILE, y: height * TILE - 62 })
+      // High enough that running underneath is always safe. Jumping at it is the gamble.
+      made.critters.push({ kind: 'bee', x: (start + 4) * TILE, y: height * TILE - 78 })
       coin(start + 4, height * TILE - 128)
     },
     spikes() {
@@ -204,6 +205,8 @@ export function buildLevel(seed: number, level: number): Level {
     const name = menu.find(([, weight]) => (spin -= weight) < 0)?.[0] ?? 'run'
     // Two of the same in a row reads as a mistake.
     if (name === last) continue
+    // Stepping off a spring's high ledge lands blind, so what follows must be solid ground.
+    if (last === 'spring' && ['pit', 'spikes', 'ledges', 'lift'].includes(name)) continue
     last = name
     chunks[name]!()
     if (!made.checkpoint && col() > length / 2) {
@@ -215,7 +218,7 @@ export function buildLevel(seed: number, level: number): Level {
   made.goal = (col() + 1) * TILE
   lay(9)
   made.cols = col()
-  made.time = Math.round(made.goal / RUN * Math.max(1.2, 3.4 - level * 0.18))
+  made.time = Math.round(made.goal / RUN * Math.max(1.7, 3.4 - level * 0.18)) + made.lifts.length * 4
   if (cache.size > 8) cache.clear()
   cache.set(key, made)
   return made
@@ -328,7 +331,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
     events.push({ type: 'jump' })
   }
   // Letting go early makes a shorter hop.
-  if (run.jumping && !input.jump && run.vy < -220) run.vy = -220
+  if (run.jumping && !input.jump && run.vy < -450) run.vy = -450
   if (run.vy >= 0) run.jumping = false
 
   // Ride a moving platform.
@@ -402,7 +405,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
   }
 
   // Remember the last roomy patch of ground.
-  if (run.grounded && run.safe <= 0 && [-2, -1, 0, 1, 2].every(d => level.ground[column + d] === run.y / TILE && !level.spikes.has(column + d))) {
+  if (run.grounded && run.safe <= 0 && [-3, -2, -1, 0, 1, 2, 3].every(d => level.ground[column + d] === run.y / TILE && !level.spikes.has(column + d))) {
     run.backX = run.x
     run.backY = run.y
   }

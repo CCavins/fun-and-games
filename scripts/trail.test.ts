@@ -36,7 +36,8 @@ test('the fox runs, hops higher while the button is held and lands again', () =>
     return high
   }
   assert.ok(peak(60) > 90 && peak(60) < 110)
-  assert.ok(peak(4) < peak(60) - 30)
+  assert.ok(peak(4) < peak(60) - 15, `${peak(4)} ${peak(60)}`)
+  assert.ok(peak(1) > TILE * 2, 'even the quickest tap clears a two-tile step')
 })
 
 test('falling in a pit and running out of time each cost a heart', () => {
