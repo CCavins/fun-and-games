@@ -50,8 +50,14 @@
 .snake-menu button, .snake-menu a { font-weight: 700; border: 0; text-decoration: none; }
 .snake-menu :is(a, [data-audio], .secondary) { background: none; color: #483aaa; box-shadow: none; }
 @media (max-height: 700px) {
-  
-  .steer button { min-height: 40px; }
+  /* One row of arrows leaves more height, and so more width, for the garden. */
+  .snake .steer { width: min(100%, 340px); margin-top: 6px; grid-template-columns: repeat(4, 1fr); }
+  .snake .steer button { min-height: 48px; grid-column: auto; grid-row: 1; }
+  .snake .steer [data-dir="left"] { grid-column: 1; }
+  .snake .steer [data-dir="up"] { grid-column: 2; }
+  .snake .steer [data-dir="down"] { grid-column: 3; }
+  .snake .steer [data-dir="right"] { grid-column: 4; }
+  .snake .hint { font-size: 13px; }
 }
 .steer [data-dir="up"] { grid-column: 2; }
 .steer [data-dir="left"] { grid-column: 1; }

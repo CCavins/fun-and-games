@@ -1,15 +1,14 @@
 import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
-import { covers } from '../covers.ts'
 import { mountShell } from '../shell.ts'
 import { BOARDS, PICTURES, advance, slide, solved, starsFor, startRun } from './game.ts'
 import { loadSlide, saveSlide } from './storage.ts'
 import './play.css'
 
 const HINT = 'Tap any tile in line with the gap to slide the whole row.'
-const PICTURE_URLS = Object.values(covers).slice(0, PICTURES)
-/** Covers are wider than they are tall, so each board uses the middle square. */
-const WIDE = 720 / 402
+/** Twelve square paintings, numbered so they stay in the same order. */
+const PICTURE_URLS = Object.entries(import.meta.glob<string>('./scene*.webp', { eager: true, query: '?url', import: 'default' }))
+  .sort(([a], [b]) => a.localeCompare(b)).map(([, url]) => url).slice(0, PICTURES)
 
 export function mountSlide(root: HTMLElement) {
   const loaded = loadSlide()
@@ -74,10 +73,10 @@ export function mountSlide(root: HTMLElement) {
     board.classList.remove('done')
     board.style.setProperty('--size', String(size))
     board.innerHTML = Array.from({ length: size * size }, (_, i) => {
-      const x = (i % size + (WIDE - 1) / 2 * size) / (WIDE * size - 1) * 100
+      const x = i % size / (size - 1) * 100
       const y = Math.floor(i / size) / (size - 1) * 100
       const last = i === size * size - 1
-      return `<${last ? 'i' : 'button'} class="piece${last ? ' last' : ''}" data-tile="${last ? 0 : i + 1}" style="background-size:${WIDE * size * 100}% ${size * 100}%;background-position:${x}% ${y}%">${last ? '' : `<span>${i + 1}</span>`}</${last ? 'i' : 'button'}>`
+      return `<${last ? 'i' : 'button'} class="piece${last ? ' last' : ''}" data-tile="${last ? 0 : i + 1}" style="background-size:${size * 100}% ${size * 100}%;background-position:${x}% ${y}%">${last ? '' : `<span>${i + 1}</span>`}</${last ? 'i' : 'button'}>`
     }).join('')
     pieces = new Map([...board.querySelectorAll<HTMLButtonElement>('.piece')].map(piece => [Number(piece.dataset.tile), piece]))
     paint()

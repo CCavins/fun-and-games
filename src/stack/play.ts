@@ -4,14 +4,16 @@ import { Fx, ease } from '../fx.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
 import { BLOCK_H, GLOW_AT, H, W, drop, glowing, height, startRun, stepMove } from './game.ts'
 import { loadStack, saveStack } from './storage.ts'
+import { loadImage } from '../sprites.ts'
+import villageUrl from './village.webp'
 import './play.css'
 
 const TONES = ['#f4e4b3', '#f0d48a', '#e7c56e', '#f7edd0', '#ead7a0', '#dcc27a']
 
 // The climb runs from a meadow at dawn out into deep space.
 const SKIES = [
-  { at: 0, name: 'The meadow', top: [98, 176, 240], low: [255, 224, 178] },
-  { at: 12, name: 'Above the clouds', top: [58, 124, 214], low: [168, 218, 255] },
+  { at: 0, name: 'The village', top: [46, 56, 128], low: [255, 164, 136] },
+  { at: 12, name: 'Above the clouds', top: [40, 70, 160], low: [150, 170, 240] },
   { at: 26, name: 'Edge of the sky', top: [24, 34, 104], low: [104, 122, 214] },
   { at: 42, name: 'Orbit', top: [10, 12, 44], low: [44, 38, 104] },
   { at: 65, name: 'Deep space', top: [28, 8, 52], low: [98, 32, 104] },
@@ -20,7 +22,8 @@ const zoneAt = (level: number) => SKIES.findLastIndex(sky => level >= sky.at)
 
 interface Scrap { x: number; y: number; w: number; vx: number; vy: number; spin: number; angle: number; color: string }
 
-export function mountStack(root: HTMLElement) {
+export async function mountStack(root: HTMLElement) {
+  const village = await loadImage(villageUrl)
   const loaded = loadStack()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
@@ -129,16 +132,55 @@ export function mountStack(root: HTMLElement) {
       : `${result.event === 'perfect' ? 'Perfect drop. ' : ''}+${result.gained}. Height ${height(run)}.`)
   }
 
+  /** The goal of the climb: a moon that draws nearer with every block. */
+  function moon(climbed: number) {
+    const near = Math.min(1, climbed / 60)
+    const radius = 30 + near * 46
+    const x = W - 76 - near * (W / 2 - 76)
+    const y = 82 + near * 40
+    const halo = ctx.createRadialGradient(x, y, radius * 0.8, x, y, radius * 2.2)
+    halo.addColorStop(0, 'rgba(255, 241, 190, .45)')
+    halo.addColorStop(1, 'rgba(255, 241, 190, 0)')
+    ctx.fillStyle = halo
+    ctx.fillRect(x - radius * 2.2, y - radius * 2.2, radius * 4.4, radius * 4.4)
+    ctx.fillStyle = '#fdf0bd'
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#ecd48c'
+    for (const [dx, dy, size] of [[-0.4, -0.25, 0.2], [0.3, 0.1, 0.27], [-0.15, 0.45, 0.14], [0.35, -0.5, 0.1]] as const) {
+      ctx.beginPath()
+      ctx.arc(x + dx * radius, y + dy * radius, size * radius, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  /** A carved moonstone brick: lit top edge, shaded foot, an outline and two craters. */
   function slabShape(x: number, y: number, w: number, color: string) {
+    const h = BLOCK_H - 2
+    const round = Math.min(8, w / 2)
     ctx.fillStyle = color
     ctx.beginPath()
-    ctx.roundRect(x, y, w, BLOCK_H - 3, Math.min(8, w / 2))
+    ctx.roundRect(x, y, w, h, round)
     ctx.fill()
-    if (w < 20) return
-    ctx.fillStyle = '#ffffff66'
+    ctx.save()
+    ctx.clip()
+    ctx.fillStyle = '#ffffff8c'
+    ctx.fillRect(x, y, w, 5)
+    ctx.fillStyle = '#7a4a1e3d'
+    ctx.fillRect(x, y + h - 6, w, 6)
+    ctx.fillStyle = '#7a4a1e26'
+    for (let at = 14; at < w - 8; at += 34) {
+      ctx.beginPath()
+      ctx.arc(x + at, y + h * 0.52, at % 68 === 14 ? 4 : 2.6, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.restore()
+    ctx.strokeStyle = '#4a2c5acc'
+    ctx.lineWidth = 1.5
     ctx.beginPath()
-    ctx.roundRect(x + 6, y + 4, w - 12, 4, 3)
-    ctx.fill()
+    ctx.roundRect(x, y, w, h, round)
+    ctx.stroke()
   }
 
   let drawnAt = performance.now()
@@ -186,9 +228,10 @@ export function mountStack(root: HTMLElement) {
         ctx.fill()
       }
     }
+    moon(climbed)
     const cloud = Math.max(0, 0.75 - night)
     if (cloud) {
-      ctx.fillStyle = `rgba(255, 255, 255, ${cloud})`
+      ctx.fillStyle = `rgba(255, 214, 224, ${cloud * 0.55})`
       for (let i = 0; i < 6; i++) {
         const x = (i * 137 + (shell.reduce ? 0 : now * 0.006 * (1 + i % 3))) % (W + 160) - 80
         const y = (i * 103 + lift * 0.5) % (H + 80) - 40
@@ -205,6 +248,13 @@ export function mountStack(root: HTMLElement) {
       glow.addColorStop(1, 'rgba(255, 224, 138, 0)')
       ctx.fillStyle = glow
       ctx.fillRect(-20, -20, W + 40, H + 40)
+    }
+    // The village sinks out of sight as the tower climbs; the tower stands in front of it.
+    const tall = W * 1.3 * village.naturalHeight / village.naturalWidth
+    if (lift < tall) {
+      ctx.fillStyle = '#4f8a45'
+      ctx.fillRect(-20, H - 22 + lift, W + 40, 60)
+      ctx.drawImage(village, -W * 0.15, H - tall - 6 + lift, W * 1.3, tall)
     }
     run.slabs.forEach((slab, i) => {
       const y = slabY(i)
@@ -228,10 +278,6 @@ export function mountStack(root: HTMLElement) {
       slabShape(-s.w / 2, -BLOCK_H / 2, s.w, s.color)
       ctx.restore()
     }
-    ctx.fillStyle = '#6fb765'
-    ctx.beginPath()
-    ctx.ellipse(W / 2, H + 32 + lift, W * 0.8, 62, 0, 0, Math.PI * 2)
-    ctx.fill()
     fx.end(ctx)
   }
 

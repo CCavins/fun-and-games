@@ -2,6 +2,7 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
 import { faceArt } from './faces.ts'
+import lantern from './lantern.webp'
 import { advance, cleared, flip, hide, previewTime, remaining, startRun, type Run, type Trait } from './game.ts'
 import { loadMatch, saveMatch } from './storage.ts'
 import './play.css'
@@ -56,6 +57,7 @@ export function mountMatch(root: HTMLElement) {
     },
   })
   const board = shell.get('.match-board')
+  board.style.setProperty('--lantern', `url(${lantern})`)
 
   /** Build the cards once per round so flips animate and focus stays put. */
   function deal() {
