@@ -108,6 +108,7 @@ export const GAME_NAMES: Record<GameId, string> = {
   peaks: 'TriPeaks',
   golf: 'Card Golf',
   blackjack: 'Blackjack',
+  pinball: 'Pinball',
 }
 
 /** The day's featured game, never the same two days running. */
