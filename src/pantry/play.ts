@@ -29,12 +29,12 @@ export async function mountPantry(root: HTMLElement) {
     name: 'Pantry Panic',
     countdown: true,
     body: `
-      <div class="pantry-stats">
+      <div class="hud-row pantry-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span data-level></span>
       </div>
-      <div class="field">
+      <div class="field fit">
         <canvas aria-label="The pantry maze. Swipe or use the arrow keys to steer the mouse."></canvas>
         <i class="fright" hidden><b></b></i>
         <p class="banner-note" data-banner hidden></p>

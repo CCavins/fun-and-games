@@ -28,12 +28,14 @@ export async function mountCatch(root: HTMLElement) {
     name: 'Star Catch',
     countdown: true,
     body: `
-      <div class="catch-stats">
+      <div class="hud-row catch-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
-      <canvas aria-label="Night sky. Drag to catch the falling stars."></canvas>
+      <div class="fit">
+        <canvas aria-label="Night sky. Drag to catch the falling stars."></canvas>
+      </div>
       <p class="hint">Catch the stars. Dodge the meteors.</p>`,
     isOver: () => run.over,
     score: () => run.score,

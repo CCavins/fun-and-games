@@ -48,15 +48,17 @@ export async function mountSwarm(root: HTMLElement) {
     name: 'Firefly Swarm',
     countdown: () => !run.offers.length,
     body: `
-      <div class="swarm-stats">
+      <div class="hud-row swarm-stats">
         <span data-time></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
       <div class="swarm-light"><i></i><b data-level></b></div>
-      <div class="swarm-field">
+      <div class="fit">
+      <div class="swarm-field sized">
         <canvas aria-label="A dark forest. Drag anywhere to walk; your powers fire on their own."></canvas>
         <div class="picker" data-picker hidden role="group" aria-label="Choose a power"></div>
+      </div>
       </div>
       <p class="hint">Drag to walk. Powers fire on their own.</p>`,
     isOver: () => run.over,

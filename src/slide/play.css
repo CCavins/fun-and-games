@@ -1,36 +1,13 @@
 .slide {
-  height: 100dvh;
-  max-width: 520px;
-  margin: auto;
-  padding: calc(var(--safe-t) + 12px) 16px var(--safe-b);
-  display: flex;
-  flex-direction: column;
   color: #24324a;
   background: linear-gradient(#e7f0ff, #b7c9ee);
-  user-select: none;
-  font-variant-numeric: tabular-nums;
 }
-.slide header, .slide-stats {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  justify-items: center;
-  font-weight: 800;
-  font-size: 22px;
-}
-.slide header > :first-child, .slide-stats > :first-child { justify-self: start; }
-.slide header > :last-child, .slide-stats > :last-child { justify-self: end; }
-.slide-stats { margin-top: 8px; font-size: 16px; }
-.slide-stats strong { font-size: clamp(28px, 5dvh, 46px); }
-.slide-stats span { display: flex; align-items: center; gap: 6px; }
+
 .slide-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; min-height: 0; }
 .slide-board {
   --gap: 8px;
   --cell: calc((100% - (var(--size) + 1) * var(--gap)) / var(--size));
   position: relative;
-  width: min(100%, 420px, calc(100dvh - 200px));
-  aspect-ratio: 1;
-  margin: auto;
   border-radius: 24px;
   background: #8ea4d4;
   box-shadow: inset 0 4px 0 #6d84b588;
@@ -57,7 +34,7 @@
 .slide-goal { width: 74px; aspect-ratio: 1; border-radius: 14px; background: var(--picture) center / cover; box-shadow: 0 0 0 3px #fff; }
 .slide-top div { display: grid; font-weight: 650; }
 .slide-stars { font-size: 26px; line-height: 1.1; color: #a86400; letter-spacing: 2px; }
-.slide-board { --gap: 5px; width: min(100%, 420px, calc(100dvh - 280px)); }
+.slide-board { --gap: 5px; }
 .piece { background-image: var(--picture); border-radius: 12px; padding: 0; }
 .piece span {
   position: absolute;
@@ -79,8 +56,3 @@
 .slide-board.done .piece { border-radius: 0; box-shadow: none; }
 .slide-board.done .piece.last { opacity: 1; }
 .slide-board.done .piece span { opacity: 0; }
-
-@media (min-width: 700px) {
-  .slide { max-width: 780px; }
-  .slide-board { width: min(100%, calc(100dvh - 280px - var(--safe-t) - var(--safe-b))); }
-}

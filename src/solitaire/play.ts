@@ -21,7 +21,7 @@ export function mountSolitaire(root: HTMLElement) {
     id: 'solitaire',
     name: 'Solitaire',
     body: `
-      <div class="table-stats"><span data-moves></span><strong data-score></strong><span data-left></span></div>
+      <div class="hud-row table-stats"><span data-moves></span><strong data-score></strong><span data-left></span></div>
       <div class="felt" data-board></div>
       <div class="table-tools">
         <button data-undo>Undo</button>

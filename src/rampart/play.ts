@@ -62,7 +62,7 @@ export async function mountRampart(root: HTMLElement) {
     name: 'Rampart Rush',
     countdown: () => run.phase === 'battle',
     body: `
-      <div class="rampart-stats">
+      <div class="hud-row rampart-stats">
         <div class="wall">${icon('castle')}<span class="track"><i data-wall></i></span><b data-castle></b></div>
         <strong data-score></strong>
         <span>Wave <b data-wave></b></span>

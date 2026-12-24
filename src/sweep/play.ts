@@ -37,7 +37,7 @@ export async function mountSweep(root: HTMLElement) {
     id: 'sweep',
     name: 'Burrow Sweep',
     body: `
-      <div class="sweep-stats">
+      <div class="hud-row sweep-stats">
         <span data-left></span>
         <strong data-score></strong>
         <span data-time></span>

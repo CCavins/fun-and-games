@@ -1,36 +1,11 @@
 .pop {
-  height: 100dvh;
-  max-width: 520px;
-  margin: auto;
-  padding: calc(var(--safe-t) + 12px) 16px var(--safe-b);
-  display: flex;
-  flex-direction: column;
   color: #1d3d48;
   background: linear-gradient(#d7f4ff, #8fd0e8 58%, #5aa7c4);
-  user-select: none;
-  font-variant-numeric: tabular-nums;
 }
-.pop header, .pop-stats {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  justify-items: center;
-  font-weight: 800;
-  font-size: 22px;
-  letter-spacing: -.03em;
-}
-.pop header > :first-child, .pop-stats > :first-child { justify-self: start; }
-.pop header > :last-child, .pop-stats > :last-child { justify-self: end; }
-.pop-stats { margin-top: 8px; font-size: 16px; }
-.pop-stats strong { font-size: clamp(28px, 5dvh, 46px); font-weight: 900; }
-.pop-stats span { display: flex; align-items: center; gap: 6px; }
+
 .pop-stats .glyph { color: #9d6100; fill: #ffcf3c; }
 .pond { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 10px; min-height: 0; position: relative; }
 .pop-board {
-  width: min(100%, 420px, calc((100dvh - 210px) * 7 / 9));
-  max-height: calc(100dvh - 210px);
-  aspect-ratio: 7 / 9;
-  margin: auto;
   display: grid;
   grid-template-columns: repeat(var(--cols), 1fr);
   grid-template-rows: repeat(9, 1fr);
@@ -39,6 +14,7 @@
   border-radius: 24px;
   background: #3f8eaa;
   box-shadow: inset 0 0 0 3px #ffffff55;
+  --ratio: 7 / 9;
 }
 .lily {
   aspect-ratio: auto;
@@ -94,10 +70,8 @@
 .pop-goal i { height: 12px; border-radius: 9px; background: #ffffff8c; overflow: hidden; }
 .pop-goal i b { display: block; height: 100%; border-radius: 9px; background: #ff9d3c; transition: width .3s ease; }
 .pop-stats.low > :last-child { color: #a8102f; }
-.pond { container-type: size; }
+
 .pop-board {
-  width: min(100%, 420px, calc((100cqh - 60px) * 7 / 9));
-  max-height: none;
   background: radial-gradient(circle at 30% 20%, #58abc6, #347f9b);
 }
 /* A notch turns each circle into a lily pad, and each color has its own flower. */
@@ -126,7 +100,5 @@
 .pop-float.big { font-size: 34px; animation-duration: 1.3s; }
 
 @media (min-width: 700px) {
-  .pop { max-width: 780px; }
-  .pop-board { width: min(100%, 640px, calc((100cqh - 60px) * 7 / 9)); }
   .lily { font-size: clamp(21px, 3.6vw, 32px); }
 }

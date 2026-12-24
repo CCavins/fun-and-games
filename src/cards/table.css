@@ -1,28 +1,12 @@
 .table-game {
-  height: 100dvh;
-  max-width: 720px;
-  margin: auto;
-  padding: calc(var(--safe-t) + 8px) 8px calc(var(--safe-b) + 8px);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   color: #fff;
   background: linear-gradient(#0d2818cc, #0d281866 40%, #0d2818dd), var(--felt, none) center / cover, #143d28;
-  user-select: none;
-  -webkit-user-select: none;
-  font-variant-numeric: tabular-nums;
+  --shell-w: 720px;
 }
-.table-game > header, .table-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  font-weight: 800;
-}
-.table-game > header { font-size: 21px; letter-spacing: -.03em; }
-.table-game > header > :last-child, .table-stats > :last-child { justify-self: end; }
+
 .table-game .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
-.table-stats { font-size: 15px; color: #e7f6d4; }
-.table-stats strong { font-size: 26px; line-height: 1; color: #fff; }
+.table-stats { color: #e7f6d4; }
+.table-stats strong { color: #fff; }
 .table-game .felt { position: relative; flex: 1; min-height: 0; overflow: auto; }
 .table-tools { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .table-tools button {

@@ -1,6 +1,6 @@
 .solitaire {
   --gap: clamp(4px, 1.2vw, 10px);
-  --card-w: min(calc((min(100vw, 720px) - 16px - 6 * var(--gap)) / 7), 96px, calc((100dvh - 230px - var(--safe-t) - var(--safe-b)) / 1.42 / 2.4));
+  --card-w: min(calc((min(100vw, 720px) - 20px - 6 * var(--gap)) / 7), 96px, calc((100dvh - 230px - var(--safe-t) - var(--safe-b)) / 1.42 / 2.4));
 }
 .solitaire .sol-top, .solitaire .sol-table { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--gap); justify-items: center; }
 .solitaire .sol-top { margin: 4px 0 calc(var(--gap) + 6px); }

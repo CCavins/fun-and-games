@@ -53,13 +53,15 @@ export async function mountWords(root: HTMLElement) {
     id: 'words',
     name: 'Word Vine',
     body: `
-      <div class="words-stats">
+      <div class="hud-row words-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
       <p class="words-now" data-now aria-live="off"></p>
-      <canvas tabindex="0" aria-label="Letter board. Drag across touching letters to spell a word, or type it and press Enter."></canvas>
+      <div class="fit">
+        <canvas tabindex="0" aria-label="Letter board. Drag across touching letters to spell a word, or type it and press Enter."></canvas>
+      </div>
       <div class="words-foot">
         <span data-level></span>
         <span class="words-left" data-left></span>

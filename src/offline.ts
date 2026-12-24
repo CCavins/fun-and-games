@@ -36,14 +36,15 @@ export function focusOffline(game: string): void {
 }
 
 /**
- * Reload on the newest release. A GitHub Pages deploy removes the old files, so
- * a game that was not saved yet can only load from the new one.
+ * Reload on the newest release. A GitHub Pages deploy removes old files, so a
+ * game that was not saved yet may only load from the new one. `wanted` is asked
+ * just before reloading, in case the player has moved on while waiting.
  */
-export async function reloadLatest(): Promise<void> {
-  if ('serviceWorker' in navigator) {
+export async function reloadLatest(wanted: () => boolean = () => true): Promise<void> {
+  if ('serviceWorker' in navigator && import.meta.env.PROD) {
     await Promise.race([takeLatest().catch(() => {}), new Promise(resolve => setTimeout(resolve, 15000))])
   }
-  location.reload()
+  if (wanted()) location.reload()
 }
 
 function start(): void {

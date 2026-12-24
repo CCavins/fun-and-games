@@ -29,12 +29,14 @@ export async function mountBounce(root: HTMLElement) {
     // A held ball already waits for the player, so only a live ball counts down.
     countdown: () => !run.stuck,
     body: `
-      <div class="bounce-stats">
+      <div class="hud-row bounce-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span>Level <b data-level></b></span>
       </div>
-      <canvas aria-label="Brick field. Drag to move the paddle. Tap to launch."></canvas>
+      <div class="fit">
+        <canvas aria-label="Brick field. Drag to move the paddle. Tap to launch."></canvas>
+      </div>
       <p class="hint"></p>`,
     isOver: () => run.over,
     score: () => run.score,

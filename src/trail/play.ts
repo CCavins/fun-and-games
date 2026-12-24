@@ -41,7 +41,7 @@ export async function mountTrail(root: HTMLElement) {
     name: 'Fox Trail',
     countdown: true,
     body: `
-      <div class="trail-stats">
+      <div class="hud-row trail-stats">
         <span class="hearts"></span>
         <strong data-score></strong>
         <span data-course></span>
