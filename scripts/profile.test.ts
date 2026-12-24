@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
 import { MEDALS, medalFor, nextMedal } from '../src/medals.ts'
-import { achievements, currentStreak, dailyGame, dailyGoals, GAME_NAMES, loadProfile, openGame, record } from '../src/profile.ts'
+import { achievements, dailyGame, GAME_NAMES, loadProfile, openGame, record } from '../src/profile.ts'
 import { enterDaily, leaveDaily, random, readSlot, reseed, writeSlot } from '../src/slot.ts'
 
 const storage = new Map<string, string>()
@@ -25,30 +25,15 @@ test('medal targets rise and report the next one', () => {
   assert.equal(nextMedal('hop', 1e9), null)
 })
 
-test('a streak grows on consecutive days, survives until tomorrow and then lapses', () => {
-  finish('hop', 10, '2026-12-30')
-  finish('hop', 10, '2026-12-31')
-  finish('hop', 10, '2026-12-31')
-  finish('hop', 10, '2027-01-01')
-  const profile = loadProfile('2027-01-02')
-  assert.equal(profile.streak.count, 3)
-  assert.equal(currentStreak(profile, '2027-01-02'), 3)
-  assert.equal(currentStreak(profile, '2027-01-03'), 0)
-  finish('hop', 10, '2027-01-05')
-  assert.equal(loadProfile('2027-01-05').streak.count, 1)
-  assert.equal(loadProfile('2027-01-05').streak.best, 3)
-})
-
-test('daily goals are stable all day, reset overnight and pay out once', () => {
-  const day = '2026-12-22'
-  const goals = dailyGoals(loadProfile(day), day)
-  assert.deepEqual(goals, dailyGoals(loadProfile(day), day))
-  assert.equal(new Set(goals.map(goal => goal.text)).size, 3)
-  const target = goals[1].game!
-  const first = finish(target, goals[1].need, day)
-  assert.ok(first.some(reward => reward.kind === 'goal'))
-  assert.ok(!finish(target, goals[1].need, day).some(reward => reward.kind === 'goal' && reward.text === goals[1].text))
-  assert.equal(dailyGoals(loadProfile('2026-12-23'), '2026-12-23')[0].now, 0)
+test('recently played games come first, without repeats, and daily runs stay out', () => {
+  openGame('hop')
+  openGame('pop')
+  openGame('hop')
+  openGame('dash', true)
+  assert.deepEqual(loadProfile().played, ['hop', 'pop'])
+  assert.ok(loadProfile().opened.includes('dash'))
+  storage.set('fag.profile', '{"last":"snake","streak":{"count":3},"goalDays":1}')
+  assert.deepEqual(loadProfile().played, ['snake'])
 })
 
 test('runs earn medals once, and pausing never counts as finishing', () => {
@@ -62,11 +47,11 @@ test('runs earn medals once, and pausing never counts as finishing', () => {
 })
 
 test('a damaged or missing profile starts fresh', () => {
-  for (const bad of ['{', 'null', '[]', '{"runs":4,"streak":"x","recent":[null],"today":{"day":3}}']) {
+  for (const bad of ['{', 'null', '[]', '{"runs":4,"played":"x","recent":[null]}']) {
     storage.set('fag.profile', bad)
-    assert.equal(loadProfile().last, '')
+    assert.deepEqual(loadProfile().played, [])
     openGame('pop')
-    assert.equal(loadProfile().last, 'pop')
+    assert.deepEqual(loadProfile().played, ['pop'])
   }
 })
 

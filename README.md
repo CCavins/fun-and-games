@@ -1,6 +1,6 @@
 # Fun & Games
 
-A portrait-first arcade with twenty-six games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
+A portrait-first arcade with twenty-six games. Search, pick a group, or choose **Surprise me**; games you played last sit at the top. Each game has its rules in the pause menu, and medals to earn. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
 **New**
 

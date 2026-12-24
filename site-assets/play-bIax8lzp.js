@@ -1,4 +1,4 @@
-import{A as e,C as t,D as n,E as r,O as i,S as a,T as o,j as s,k as c,p as l,w as u}from"./index-mp07bMHv.js";import{t as d}from"./shell-DYx2pdpp.js";import{n as f,t as p}from"./table-BXQmYam4.js";function m(m){let h=a(),g=h.saved??c(),_=h.best,v=h.best,y=null,b=[],x=d(m,{id:`solitaire`,name:`Solitaire`,body:`
+import{A as e,C as t,D as n,E as r,O as i,S as a,T as o,j as s,k as c,p as l,w as u}from"./index-B7jwbOxh.js";import{t as d}from"./shell-CQgzVw0P.js";import{n as f,t as p}from"./table-BXQmYam4.js";function m(m){let h=a(),g=h.saved??c(),_=h.best,v=h.best,y=null,b=[],x=d(m,{id:`solitaire`,name:`Solitaire`,body:`
       <div class="hud-row table-stats"><span data-moves></span><strong data-score></strong><span data-left></span></div>
       <div class="felt" data-board></div>
       <div class="table-tools">

@@ -7,13 +7,14 @@ import { setMuted, sfx } from './game/audio.ts'
 import { fruitArt } from './merge/fruits.ts'
 import { icon } from './icons.ts'
 import { MEDALS, TIERS, medalFor, nextMedal, type GameId } from './medals.ts'
-import { achievements, currentStreak, dailyGame, dailyGoals, loadProfile, type Profile } from './profile.ts'
+import { achievements, loadProfile, type Profile } from './profile.ts'
 import { covers } from './covers.ts'
 import { applyTheme, cycleTheme, loadTheme, themeLabel } from './theme.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
 import logo from './favicon.svg?no-inline'
 
 const FILTER_KEY = 'fag.filter'
+const GROUPS = ['Action', 'Puzzle', 'Cards', 'Strategy']
 
 function cover(game: Game): string {
   const art = covers[game.id]
@@ -35,10 +36,10 @@ function launch(game: Game): string {
 }
 
 function card(game: Game, profile: Profile): string {
-  const fresh = 'isNew' in game && game.isNew && !profile.opened.includes(game.id)
+  const fresh = 'isNew' in game && Boolean(game.isNew) && !profile.opened.includes(game.id)
   return `<article class="game-card" data-game="${game.id}" data-category="${game.category}">
     ${cover(game)}
-    ${fresh ? '<span class="tag new">New</span>' : game.saved ? '<span class="tag">In progress</span>' : ''}
+    ${fresh ? '<span class="tag new">New</span>' : game.saved ? '<span class="tag">Resume</span>' : ''}
     <div class="summary">
       <div class="title-line">
         <h3><a class="open" href="#/play/${game.id}" aria-label="${game.saved ? 'Continue' : 'Play'} ${game.name}">${game.name}</a></h3>
@@ -50,44 +51,18 @@ function card(game: Game, profile: Profile): string {
   </article>`
 }
 
-function feature(game: Game, kind: string, line: string, href: string, action: string): string {
-  return `<article class="feature">
-    ${cover(game)}
-    <div>
-      <p class="kicker">${kind}</p>
-      <h2>${game.name}</h2>
-      <p>${line}</p>
-      <a class="launch-btn" href="${href}" aria-label="${action} ${game.name}">${icon('play')}${action}</a>
-    </div>
-  </article>`
-}
-
-function spotlight(games: readonly Game[], profile: Profile): string {
-  const last = games.find(game => game.id === profile.last)
-  const current = last?.saved ? last : games.find(game => game.saved) ?? last
-  const target = current && nextMedal(current.id, current.best)
-  const main = current
-    ? feature(current, current.saved ? 'Pick up where you left off' : 'Play again',
-      target ? `${target.name} medal at ${target.target.toLocaleString()}` : `Gold earned · Best ${current.best.toLocaleString()}`,
-      `#/play/${current.id}`, current.saved ? 'Continue' : 'Play')
-    : feature(games[0], 'Start here', games[0].description, `#/play/${games[0].id}`, 'Play')
-  const daily = games.find(game => game.id === dailyGame(games.filter(item => item.daily).map(item => item.id)))!
-  const goals = dailyGoals(profile)
-  const streak = currentStreak(profile)
-  const done = goals.filter(goal => goal.done).length
-  return `<section class="spotlight" aria-label="Today">
-    ${main}
-    ${feature(daily, 'Daily challenge', profile.today.daily ? 'Finished today. Try to beat it!' : 'Same setup for everyone, new every day', '#/daily', profile.today.daily ? 'Replay' : 'Play')}
-    <article class="goals">
-      <header><h2>Daily goals</h2><span class="streak${streak ? ' lit' : ''}">${icon('flame')}${streak ? `${streak}-day streak` : 'Start a streak'}</span></header>
-      <ul>${goals.map(goal => `<li class="${goal.done ? 'done' : ''}">
-        <span class="tick">${goal.done ? icon('check') : ''}</span>
-        <span>${goal.game ? `<a href="${goal.game === 'daily' ? '#/daily' : `#/play/${goal.game}`}">${goal.text}</a>` : goal.text}</span>
-        <small>${goal.done ? 'Done' : `${goal.now.toLocaleString()} / ${goal.need.toLocaleString()}`}</small>
-        <progress max="${goal.need}" value="${goal.now}" aria-label="${goal.text}"></progress>
-      </li>`).join('')}</ul>
-      <p class="sr-only">${done} of 3 goals done today.</p>
-    </article>
+/** The games a player is most likely after: the ones just played and any left unfinished. */
+function recents(games: readonly Game[], profile: Profile): string {
+  const ids = [...new Set([...profile.played, ...games.filter(game => game.saved).map(game => game.id)])]
+  const tiles = ids.flatMap(id => games.find(game => game.id === id) ?? []).slice(0, 6)
+  if (!tiles.length) return ''
+  return `<section class="recents" aria-labelledby="recents-title">
+    <h2 id="recents-title">Jump back in</h2>
+    <div>${tiles.map(game => `<a href="#/play/${game.id}" aria-label="${game.saved ? 'Continue' : 'Play'} ${game.name}">
+      ${cover(game)}
+      <b>${game.name}</b>
+      ${game.saved ? '<span class="tag">Resume</span>' : ''}
+    </a>`).join('')}</div>
   </section>`
 }
 
@@ -116,22 +91,28 @@ function detail(game: Game): string {
 const accent = '<svg viewBox="0 0 45 42" aria-hidden="true"><path d="m6 19 4-14m9 20L33 9m-9 27 16-3" stroke="#ffb925" stroke-linecap="round" stroke-width="7"/></svg>'
 const localNote = `<p class="local-note">${icon('device')}Progress saved on this device</p><p class="local-note offline-note" data-offline role="status" hidden></p>`
 
-function picker(games: readonly Game[], profile: Profile): string {
-  const categories = ['All', ...new Set(games.map(game => game.category))]
-  return `<h1 class="sr-only">Fun &amp; Games</h1>
+/** Search and groups stay at the top of the screen while the list scrolls. */
+function finder(): string {
+  return `<div class="finder"><div class="wrap">
     <form class="search" role="search">
       <label class="sr-only" for="find">Search games</label>
       ${icon('search')}
       <input id="find" type="search" placeholder="Search games" autocomplete="off" enterkeyhint="go">
       <kbd aria-hidden="true">/</kbd>
     </form>
-    ${spotlight(games, profile)}
-    <div class="picker-heading">
-      <h2>Pick a game${accent}</h2>
-      <button class="surprise">${icon('shuffle')}Surprise me</button>
-    </div>
-    <div class="filters" role="group" aria-label="Filter games">${categories.map(name => `<button data-filter="${name}" aria-pressed="false">${name}</button>`).join('')}</div>
-    <section class="game-grid" aria-label="Games">${games.map(game => card(game, profile)).join('')}</section>
+    <button class="surprise" aria-label="Surprise me" title="Surprise me">${icon('shuffle')}</button>
+    <div class="filters" role="group" aria-label="Filter games">${['All', ...GROUPS].map(name => `<button data-filter="${name}" aria-pressed="false">${name}</button>`).join('')}</div>
+  </div></div>`
+}
+
+function picker(games: readonly Game[], profile: Profile): string {
+  const groups = GROUPS.map(name => {
+    const list = games.filter(game => game.category === name).sort((a, b) => a.name.localeCompare(b.name))
+    return `<h2 data-group="${name}">${name}</h2>${list.map(game => card(game, profile)).join('')}`
+  })
+  return `<h1 class="sr-only">Fun &amp; Games</h1>
+    ${recents(games, profile)}
+    <section class="game-grid" aria-label="Games">${groups.join('')}</section>
     <div class="no-match" hidden><p></p><button data-clear>Show all games</button></div>
     <p class="sr-only" role="status" data-found></p>
     ${localNote}`
@@ -146,8 +127,6 @@ function scoresPage(games: readonly Game[], profile: Profile): string {
     <section class="totals" aria-label="Totals">
       ${stat(`${tiers.reduce((sum, tier) => sum + tier, 0)}<small> / ${games.length * 3}</small>`, 'Medals')}
       ${stat(total.toLocaleString(), 'Runs finished')}
-      ${stat(currentStreak(profile), 'Day streak')}
-      ${stat(profile.streak.best, 'Best streak')}
     </section>
     <h2 class="section-title">Achievements <small>${all.filter(item => item.done).length} of ${all.length}</small></h2>
     <ul class="achievements">${all.map(item => `<li class="${item.done ? 'done' : ''}">${icon(item.done ? 'trophy' : 'lock')}<div><b>${item.name}</b><span>${item.text}</span></div>${item.done ? '<span class="sr-only">Earned</span>' : ''}</li>`).join('')}</ul>
@@ -191,6 +170,7 @@ export function renderArcade(app: HTMLElement, path: string): void {
         <button class="round" data-sound></button>
       </div>
     </header>
+    ${game || scores ? '' : finder()}
     <main class="wrap">${game ? detail(game) : scores ? scoresPage(games, profile) : picker(games, profile)}</main>
   </div>`
   const sound = app.querySelector<HTMLButtonElement>('[data-sound]')!
@@ -224,29 +204,34 @@ export function renderArcade(app: HTMLElement, path: string): void {
     const known = filters.some(button => button.dataset.filter === name) ? name : 'All'
     filters.forEach(button => { button.ariaPressed = String(button.dataset.filter === known) })
     app.querySelectorAll<HTMLElement>('.game-card').forEach(item => { item.hidden = known !== 'All' && item.dataset.category !== known })
+    app.querySelectorAll<HTMLElement>('[data-group]').forEach(item => { item.hidden = known !== 'All' && item.dataset.group !== known })
+    const recent = app.querySelector<HTMLElement>('.recents')
+    if (recent) recent.hidden = known !== 'All'
   }
   const find = app.querySelector<HTMLInputElement>('#find')
   if (find) {
     const cards = [...app.querySelectorAll<HTMLElement>('.game-card')]
     const grid = app.querySelector<HTMLElement>('.game-grid')!
+    const usual = [...grid.children]
     const none = app.querySelector<HTMLElement>('.no-match')!
     let found: string[] = []
     // Searching looks through every game, whatever filter is on.
     const search = () => {
       const query = find.value.trim()
-      app.querySelector('main')!.classList.toggle('searching', Boolean(query))
+      app.querySelector('.arcade')!.classList.toggle('searching', Boolean(query))
       found = query ? searchGames(games, query) : []
       none.hidden = !query || found.length > 0
       none.querySelector('p')!.textContent = `No games match “${query}”.`
       app.querySelector('[data-found]')!.textContent = query ? `${found.length} ${found.length === 1 ? 'game' : 'games'} found` : ''
       if (!query) {
-        // Put the cards back in their usual order.
-        cards.forEach(item => grid.append(item))
+        // Put the cards and headings back in their usual order.
+        usual.forEach(item => grid.append(item))
         filter(sessionStorage.getItem(FILTER_KEY) ?? 'All')
         return
       }
       cards.forEach(item => { item.hidden = !found.includes(item.dataset.game!) })
       for (const id of found) grid.append(cards.find(item => item.dataset.game === id)!)
+      window.scrollTo(0, 0)
     }
     find.oninput = search
     find.form!.onsubmit = event => {
@@ -276,7 +261,13 @@ export function renderArcade(app: HTMLElement, path: string): void {
   if (filters.length) filter(sessionStorage.getItem(FILTER_KEY) ?? 'All')
   filters.forEach(button => button.onclick = () => {
     sessionStorage.setItem(FILTER_KEY, button.dataset.filter!)
+    // Picking a group ends a search, and shows the group from its first game.
+    if (find?.value) {
+      find.value = ''
+      find.dispatchEvent(new Event('input'))
+    }
     filter(button.dataset.filter!)
+    window.scrollTo(0, 0)
   })
   app.querySelector('.surprise')?.addEventListener('click', () => {
     go(`/play/${games[Math.floor(Math.random() * games.length)].id}`)

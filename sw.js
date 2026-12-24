@@ -5,13 +5,13 @@
  * so the page and its bundles always come from the same release, however bad the
  * connection is. Only downloads that pass a check are ever written to the cache.
  */
-const CACHE = 'fag-offline-6d5a929f932f'
+const CACHE = 'fag-offline-7414be604613'
 const RELEASE = {
-  "entry": "index-mp07bMHv.js",
+  "entry": "index-B7jwbOxh.js",
   "shell": [
     "index.html",
-    "site-assets/index-mp07bMHv.js",
-    "site-assets/index-Ct6NLc0t.css"
+    "site-assets/index-B7jwbOxh.js",
+    "site-assets/index-h4YdBRvz.css"
   ],
   "menu": [
     "site-assets/bounce-CyXf5lqd.webp",
@@ -45,10 +45,10 @@ const RELEASE = {
   ],
   "games": {
     "blackjack": [
-      "site-assets/play-Dj72kV11.js",
+      "site-assets/play-Cl3USCiV.js",
       "site-assets/play-C67h0F-H.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/table-BXQmYam4.js",
       "site-assets/table-DAih8SmZ.css",
@@ -56,84 +56,84 @@ const RELEASE = {
       "site-assets/felt-DNdZMe4M.webp"
     ],
     "bounce": [
-      "site-assets/play-BjKPsXrt.js",
+      "site-assets/play-B2Acc4m-.js",
       "site-assets/play-BcwNpzHd.css",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "catch": [
-      "site-assets/play-5tAg8UnM.js",
+      "site-assets/play-BmlmI8kb.js",
       "site-assets/play-BbEFNvmx.css",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "comet": [
-      "site-assets/play-C8YeucAJ.js",
+      "site-assets/play-DupMF5sZ.js",
       "site-assets/play-rM9m-9wy.css",
       "site-assets/atlas-DmASdeT7.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "dash": [
-      "site-assets/play-4ySWCVyb.js",
+      "site-assets/play-BYRPQNf_.js",
       "site-assets/play-Bb3DHARK.css",
       "site-assets/forest-0H51cYWA.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "echo": [
-      "site-assets/play-CK3y-7-u.js",
+      "site-assets/play-DO1aLp8L.js",
       "site-assets/play-iHerwVBP.css",
       "site-assets/singers-CiBPky9I.webp",
       "site-assets/venue0-tTLN7YbO.webp",
       "site-assets/venue1-DQoVZoAv.webp",
       "site-assets/venue2-3szdG_wb.webp",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "siege": [
-      "site-assets/play--QlDcm8v.js",
+      "site-assets/play-BugWsp45.js",
       "site-assets/play-D1XcjdQj.css",
       "site-assets/atlas-C-zw3Vw2.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "gems": [
-      "site-assets/play-C42miFwv.js",
+      "site-assets/play-VHTdicQM.js",
       "site-assets/play-DhMRIqnr.css",
       "site-assets/atlas-D7EDIkME.webp",
       "site-assets/cave-k_aovdGT.webp",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "golf": [
-      "site-assets/play-Cc7t7Ar5.js",
+      "site-assets/play-plAO9aL6.js",
       "site-assets/play-Qnq0tLGz.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/table-BXQmYam4.js",
       "site-assets/table-DAih8SmZ.css",
@@ -141,7 +141,7 @@ const RELEASE = {
       "site-assets/felt-DNdZMe4M.webp"
     ],
     "hop": [
-      "site-assets/play-T4mTiufT.js",
+      "site-assets/play-PKxW9K07.js",
       "site-assets/play-Cpqrq_97.css",
       "site-assets/atlas-CxbncYYH.webp",
       "site-assets/floor0-DBvHTsnb.webp",
@@ -152,52 +152,52 @@ const RELEASE = {
       "site-assets/floor5-Tan51OOz.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "match": [
-      "site-assets/play-D00aGjih.js",
+      "site-assets/play-DsaABH1U.js",
       "site-assets/play-CEW2jCG0.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "merge": [
-      "site-assets/play-DTCAv8Sy.js",
+      "site-assets/play-BubNcWHQ.js",
       "site-assets/play-C9NyicnL.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "nova": [
-      "site-assets/play-CIOUASIj.js",
+      "site-assets/play-_kr44i-_.js",
       "site-assets/play-DwRPKAM7.css",
       "site-assets/atlas-Rakh5t1W.webp",
       "site-assets/sky-violet-DzvYytDp.webp",
       "site-assets/sky-teal--J6TcoYF.webp",
       "site-assets/sky-ember-DHCtSRWa.webp",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "pantry": [
-      "site-assets/play-CVmNSHOK.js",
+      "site-assets/play-C70SnvYD.js",
       "site-assets/play-Np54h1t-.css",
       "site-assets/atlas--hFRrsP2.webp",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "peaks": [
-      "site-assets/play-B-eRcGtS.js",
+      "site-assets/play-CZZxcLcq.js",
       "site-assets/play-BkPeXXsL.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/table-BXQmYam4.js",
       "site-assets/table-DAih8SmZ.css",
@@ -205,14 +205,14 @@ const RELEASE = {
       "site-assets/felt-DNdZMe4M.webp"
     ],
     "pop": [
-      "site-assets/play-B36sEjtP.js",
+      "site-assets/play-8I82IXDI.js",
       "site-assets/play-Czllni6t.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "rampart": [
-      "site-assets/play-BcJ2ncpV.js",
+      "site-assets/play-CTrdoGNX.js",
       "site-assets/play-C-gc0QLD.css",
       "site-assets/atlas-D4dJeGMx.webp",
       "site-assets/hills-B2K9RIgE.webp",
@@ -220,46 +220,46 @@ const RELEASE = {
       "site-assets/ground-ddfVimm5.webp",
       "site-assets/music-7b9NFIky.m4a",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "ridge": [
-      "site-assets/play-Dtv52bd3.js",
+      "site-assets/play-Bks69llb.js",
       "site-assets/play-CsUpB0NM.css",
       "site-assets/atlas-Ci6dDRyy.webp",
       "site-assets/mesas-CN1kpuki.webp",
       "site-assets/scrub-CBK05-c2.webp",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "slide": [
-      "site-assets/play-DumVy-_B.js",
+      "site-assets/play-BCqUjtAI.js",
       "site-assets/play-7IUeY6by.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "snake": [
-      "site-assets/play-CVl268xJ.js",
+      "site-assets/play-C9Dvcy2E.js",
       "site-assets/play-DHKcpBVx.css",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/art-CZTWJrt5.js",
       "site-assets/atlas-BZMagn4t.webp",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "solitaire": [
-      "site-assets/play-DymZt3-Z.js",
+      "site-assets/play-bIax8lzp.js",
       "site-assets/play-Com67JSx.css",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/table-BXQmYam4.js",
       "site-assets/table-DAih8SmZ.css",
@@ -267,37 +267,37 @@ const RELEASE = {
       "site-assets/felt-DNdZMe4M.webp"
     ],
     "stack": [
-      "site-assets/play-B13qFyvT.js",
+      "site-assets/play-CleqgXY3.js",
       "site-assets/play-CYzNCocC.css",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "swarm": [
-      "site-assets/play-CIWVxjzu.js",
+      "site-assets/play-Cp5D9nnu.js",
       "site-assets/play-B8j8MENL.css",
       "site-assets/atlas-D6hX8psI.webp",
       "site-assets/music-B8s7d817.m4a",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ],
     "sweep": [
-      "site-assets/play-DknOMuqT.js",
+      "site-assets/play-2OGkAqjA.js",
       "site-assets/play-DynzuoTG.css",
       "site-assets/atlas-BIpvzV4P.webp",
       "site-assets/meadow-CXBL4eiU.webp",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "trail": [
-      "site-assets/play-rVtKtB-c.js",
+      "site-assets/play-HWzKMISE.js",
       "site-assets/play-FL_2aCxK.css",
       "site-assets/atlas-Dt415YNG.webp",
       "site-assets/hills-meadow-CMZ8Kp4l.webp",
@@ -305,21 +305,21 @@ const RELEASE = {
       "site-assets/hills-frost-DGQuZVw-.webp",
       "site-assets/hills-hollow-D8i5qVe8.webp",
       "site-assets/fx-C9o0gWFS.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css",
       "site-assets/sprites-16k08eYP.js"
     ],
     "words": [
-      "site-assets/play-C1zcfFw4.js",
+      "site-assets/play-DWZW9D1s.js",
       "site-assets/play-CMVjnMgF.css",
       "site-assets/atlas-C00aMWyj.webp",
       "site-assets/words-Dp_qPINs.txt",
       "site-assets/jungle-DkrWSt7C.webp",
       "site-assets/fx-C9o0gWFS.js",
       "site-assets/sprites-16k08eYP.js",
-      "site-assets/shell-DYx2pdpp.js",
-      "site-assets/shell-yW3BOIIr.js",
+      "site-assets/shell-CQgzVw0P.js",
+      "site-assets/shell-CRFVa2qs.js",
       "site-assets/shell-VWoI266L.css"
     ]
   }

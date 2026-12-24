@@ -12,7 +12,7 @@ export function settle(id: string, score: number, previousBest: number, finished
 export function rewardList(rewards: Reward[]): string {
   return rewards.map(reward => `<li class="${reward.kind}">${reward.kind === 'medal'
     ? `<i class="medal won ${['bronze', 'silver', 'gold'][(reward.tier ?? 1) - 1]}"></i>`
-    : icon(reward.kind === 'goal' ? 'check' : 'trophy')}<span>${reward.kind === 'goal' ? 'Goal done: ' : reward.kind === 'achievement' ? 'Achievement: ' : ''}${reward.text}</span></li>`).join('')
+    : icon('trophy')}<span>${reward.kind === 'achievement' ? 'Achievement: ' : ''}${reward.text}</span></li>`).join('')
 }
 
 /** What to aim for next, based on the best score so far. */
