@@ -156,7 +156,7 @@ export function mountRidge(root: HTMLElement) {
         buzz(18)
       }
       fx.burst(x, y - 10, smash ? ['#ffab50', '#ad4736', '#453052'] : ['#ffe779', '#fff'], { count: smash ? 20 : 6 })
-      if (kind !== 'star') fx.float(x + 24, y - 63, kind === 'fuel' ? '+Fuel' : `Smash! +${event.points}`, '#ffed98')
+      if (kind !== 'star') fx.float(Math.max(x + 24, run.x + 50), y - 63, kind === 'fuel' ? '+Fuel' : `Smash! +${event.points}`, '#ffed98')
     } else if (event.type === 'spin') {
       comboNote(event.count)
       fx.float(run.x, -run.y - 58, event.count > 1 ? `${event.count} flips!` : '1 flip', '#ffe779', 17)
