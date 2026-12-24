@@ -8,7 +8,7 @@ export function loadBlackjack(): { best: number; saved: Run | null } {
     const data = JSON.parse(readSlot(KEY) ?? '{}') as { best?: number; saved?: Run | null }
     const best = Number.isSafeInteger(data.best) && (data.best ?? 0) > 0 ? data.best! : 0
     const saved = data.saved
-    const ok = saved && !saved.over && Array.isArray(saved.player) && Number.isSafeInteger(saved.chips)
+    const ok = saved && !saved.over && Array.isArray(saved.hands) && Array.isArray(saved.shoe) && typeof saved.phase === 'string' && Number.isSafeInteger(saved.chips)
     return { best, saved: ok ? saved : null }
   } catch {
     return { best: 0, saved: null }

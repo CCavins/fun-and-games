@@ -1,9 +1,9 @@
 import { sfx } from '../game/audio.ts'
-import { cardButton } from '../cards/deck.ts'
+import { cardButton, type Card } from '../cards/deck.ts'
 import { mountShell } from '../shell.ts'
 import backUrl from '../cards/back.webp'
 import feltUrl from '../cards/felt.webp'
-import { clone, drawStock, move, startRun, toFoundation, type Run, type Spot } from './game.ts'
+import { canFound, canStack, clone, drawStock, move, startRun, toFoundation, type Run, type Spot } from './game.ts'
 import { loadSolitaire, saveSolitaire } from './storage.ts'
 import '../cards/cards.css'
 import '../cards/table.css'
@@ -26,6 +26,7 @@ export function mountSolitaire(root: HTMLElement) {
       <div class="table-tools">
         <button data-undo>Undo</button>
         <button data-draw>Draw ${run.draw}</button>
+        <button class="on" data-auto hidden>Finish</button>
       </div>`,
     isOver: () => run.over,
     score: () => run.score,
@@ -51,32 +52,94 @@ export function mountSolitaire(root: HTMLElement) {
     if (history.length > 40) history.shift()
   }
 
+  function picked(): Card | undefined {
+    if (pick?.zone === 'waste') return run.waste.at(-1)
+    if (pick?.zone === 'tableau') return run.tableau[pick.pile]?.[pick.index]
+    return undefined
+  }
+
   function paint() {
     const board = shell.get('[data-board]')
-    const slot = (label: string) => `<button class="card slot" aria-label="${label}"></button>`
+    const slot = (label: string, extra = '') => `<button class="card slot ${extra}" aria-label="${label}"></button>`
+    const moving = picked()
+    const single = pick?.zone === 'waste' || (pick?.zone === 'tableau' && pick.index === run.tableau[pick.pile]!.length - 1)
+    const fan = run.waste.slice(run.draw === 3 ? -3 : -1)
     board.innerHTML = `
       <div class="sol-top">
-        <button class="card ${run.stock.length ? 'back' : 'slot'}" data-stock aria-label="${run.stock.length ? 'Draw from the stock' : 'Recycle the waste'}"></button>
-        <div class="waste">${run.waste.length ? cardButton(run.waste[run.waste.length - 1]!, pick?.zone === 'waste' ? 'picked' : '') : slot('Waste')}</div>
-        <div class="foundations">${run.foundations.map((pile, i) => `<div data-found="${i}">${pile.length ? cardButton(pile[pile.length - 1]!) : slot('Foundation')}</div>`).join('')}</div>
+        <button class="card ${run.stock.length ? 'back' : 'slot recycle'}" data-stock aria-label="${run.stock.length ? 'Draw from the stock' : 'Recycle the waste'}"></button>
+        <div class="waste">${fan.length ? fan.map((card, i) => cardButton(card, i === fan.length - 1 && pick?.zone === 'waste' ? 'picked' : '')).join('') : slot('Waste')}</div>
+        <div class="foundations">${run.foundations.map((pile, i) => {
+          const target = moving && single && canFound(moving, pile) ? 'target' : ''
+          return `<div data-found="${i}">${pile.length ? cardButton(pile[pile.length - 1]!, target) : slot('Foundation', target)}</div>`
+        }).join('')}</div>
       </div>
-      <div class="sol-table">${run.tableau.map((pile, p) => `
+      <div class="sol-table">${run.tableau.map((pile, p) => {
+        const target = moving && !(pick?.zone === 'tableau' && pick.pile === p) && canStack(moving, pile.at(-1)) ? 'target' : ''
+        return `
         <div class="sol-pile" data-pile="${p}">
-          ${pile.length ? pile.map((card, index) => cardButton(card, pick?.zone === 'tableau' && pick.pile === p && index >= pick.index ? 'picked' : '')).join('') : slot('Empty pile')}
-        </div>`).join('')}</div>`
+          ${pile.length ? pile.map((card, index) => cardButton(card, [
+            pick?.zone === 'tableau' && pick.pile === p && index >= pick.index ? 'picked' : '',
+            index === pile.length - 1 ? target : '',
+          ].join(' '))).join('') : slot('Empty pile', target)}
+        </div>`
+      }).join('')}</div>`
     shell.get('[data-score]').textContent = run.score.toLocaleString()
     shell.get('[data-moves]').textContent = `${run.moves} moves`
     shell.get('[data-left]').textContent = `${run.stock.length} left`
     shell.get('[data-draw]').textContent = `Draw ${run.draw}`
+    shell.get('[data-auto]').hidden = !canFinish()
+    fanPiles(board)
+  }
+
+  /** Spread each column as wide as the felt allows, squeezing face-down cards first. */
+  function fanPiles(board: HTMLElement) {
+    const sample = board.querySelector<HTMLElement>('.sol-pile .card')
+    const table = board.querySelector<HTMLElement>('.sol-table')
+    if (!sample || !table) return
+    const cardH = sample.offsetHeight
+    const room = Math.max(cardH * 2, board.clientHeight - table.offsetTop - 8)
     for (const pile of board.querySelectorAll<HTMLElement>('.sol-pile')) {
       const cards = [...pile.querySelectorAll<HTMLElement>('.card')]
+      const backs = cards.filter(card => card.classList.contains('back')).length
+      const ups = Math.max(0, cards.length - backs - 1)
+      let back = cardH * 0.12
+      let up = cardH * 0.3
+      const fits = () => cardH + backs * back + ups * up <= room
+      if (!fits()) back = cardH * 0.06
+      if (!fits() && ups) up = Math.max(cardH * 0.2, (room - cardH - backs * back) / ups)
       let top = 0
       cards.forEach((card, index) => {
         card.style.top = `${top}px`
-        if (index < cards.length - 1) top += card.classList.contains('back') ? 10 : 22
+        if (index < cards.length - 1) top += card.classList.contains('back') ? back : up
       })
-      pile.style.height = `${66 + top}px`
+      pile.style.height = `${cardH + top}px`
     }
+  }
+
+  function canFinish(): boolean {
+    return !run.over && !run.stock.length && !run.waste.length && run.tableau.every(pile => pile.every(card => card.up))
+  }
+
+  function autoFinish() {
+    if (!shell.playing() || !canFinish()) return
+    remember()
+    pick = null
+    const step = () => {
+      if (run.over || !shell.playing()) return
+      const pile = run.tableau
+        .map((cards, p) => ({ p, card: cards.at(-1) }))
+        .filter(entry => entry.card)
+        .sort((a, b) => a.card!.rank - b.card!.rank)[0]
+      if (!pile) return
+      const index = run.tableau[pile.p]!.length - 1
+      if (!toFoundation(run, { zone: 'tableau', pile: pile.p, index })) return
+      sfx(run.won ? 'fanfare' : 'place')
+      persist()
+      paint()
+      if (run.over) window.setTimeout(shell.showMenu, 500)
+      else window.setTimeout(step, shell.reduce ? 0 : 70)
+    }
+    step()
   }
 
   function sameSpot(a: Spot, b: Spot): boolean {
@@ -177,10 +240,15 @@ export function mountSolitaire(root: HTMLElement) {
     run.draw = run.draw === 1 ? 3 : 1
     paint()
   }
+  shell.get('[data-auto]').onclick = autoFinish
 
   function persist() {
     record = saveSolitaire(run)
   }
+
+  const resize = () => paint()
+  window.addEventListener('resize', resize)
+  shell.onDestroy(() => window.removeEventListener('resize', resize))
 
   paint()
   shell.start()
