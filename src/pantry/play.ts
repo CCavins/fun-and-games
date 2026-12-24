@@ -40,10 +40,10 @@ export async function mountPantry(root: HTMLElement) {
         <p class="banner-note" data-banner hidden></p>
       </div>
       <div class="pantry-pad" role="group" aria-label="Steer">
-        <button data-dir="up" aria-label="Up">▲</button>
-        <button data-dir="left" aria-label="Left">◀</button>
-        <button data-dir="down" aria-label="Down">▼</button>
-        <button data-dir="right" aria-label="Right">▶</button>
+        <button data-dir="up" aria-label="Up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5 21 19H3z" fill="currentColor"/></svg></button>
+        <button data-dir="left" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5 21 19H3z" fill="currentColor"/></svg></button>
+        <button data-dir="down" aria-label="Down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5 21 19H3z" fill="currentColor"/></svg></button>
+        <button data-dir="right" aria-label="Right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5 21 19H3z" fill="currentColor"/></svg></button>
       </div>`,
     isOver: () => run.over,
     score: () => run.score,

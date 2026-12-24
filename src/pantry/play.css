@@ -51,26 +51,31 @@
 .pantry [hidden] { display: none !important; }
 .pantry-pad {
   display: grid;
-  grid-template-columns: repeat(3, clamp(58px, 17vw, 76px));
-  grid-template-rows: repeat(2, clamp(48px, 7dvh, 62px));
+  grid-template-columns: repeat(3, clamp(68px, 21vw, 88px));
+  grid-template-rows: repeat(2, clamp(56px, 8dvh, 72px));
   grid-template-areas: ". up ." "left down right";
-  gap: 6px;
+  gap: 8px;
   justify-content: center;
   touch-action: none;
 }
 .pantry-pad button {
+  display: grid;
+  place-items: center;
   border: 0;
   border-radius: 16px;
   background: #6b3f58;
   color: #fff;
-  font-size: 20px;
   box-shadow: inset 0 -4px 0 #0003, inset 0 0 0 1.5px #ffffff26;
   touch-action: none;
 }
+.pantry-pad button svg { width: 32px; height: 32px; display: block; }
 .pantry-pad [data-dir="up"] { grid-area: up; }
 .pantry-pad [data-dir="left"] { grid-area: left; }
+.pantry-pad [data-dir="left"] svg { rotate: -90deg; }
 .pantry-pad [data-dir="down"] { grid-area: down; }
+.pantry-pad [data-dir="down"] svg { rotate: 180deg; }
 .pantry-pad [data-dir="right"] { grid-area: right; }
+.pantry-pad [data-dir="right"] svg { rotate: 90deg; }
 .pantry-pad button.held { background: #9a5a7e; }
 .pantry-pad button:active { translate: 0 2px; box-shadow: inset 0 -2px 0 #0003; }
 /* A mouse or keyboard has no use for the on-screen pad. */
@@ -90,5 +95,5 @@
   .pantry > header { grid-template-columns: auto auto; justify-content: space-between; }
   .pantry-stats { grid-template-columns: 1fr; justify-items: start; row-gap: 6px; }
   .pantry .field { grid-area: 1 / 2 / -1 / 3; width: calc((100dvh - var(--safe-t) - var(--safe-b) - 16px) * 342 / 378); height: 100%; }
-  .pantry-pad { grid-area: 1 / 3 / -1 / 4; align-self: end; justify-content: end; }
+  .pantry-pad { grid-area: 1 / 3 / -1 / 4; align-self: end; justify-content: end; grid-template-columns: repeat(3, minmax(0, 74px)); width: 100%; max-width: 236px; justify-self: end; }
 }

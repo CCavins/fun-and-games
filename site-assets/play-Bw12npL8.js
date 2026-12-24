@@ -1,4 +1,4 @@
-import{Ar as e,Fr as t,Ir as n,Lr as r,Mr as i,Nr as a,Or as o,Pr as s,a as c,c as l,i as u,jr as d,kr as f,o as p,p as m,s as h}from"./index-B4Pox6B-.js";import{t as g}from"./shell-CJsqSRO5.js";var _=`Swipe to slide the fruit. Matching fruit merge.`,v={ArrowLeft:`left`,ArrowRight:`right`,ArrowUp:`up`,ArrowDown:`down`,a:`left`,d:`right`,w:`up`,s:`down`};function y(y){let b=o(),x=b.saved??n(),S=b.best,C=b.best,w=null,T=0,E=null,D=-1,O=-1,k=g(y,{id:`merge`,name:`Berry Merge`,body:`
+import{Ar as e,Fr as t,Ir as n,Lr as r,Mr as i,Nr as a,Or as o,Pr as s,a as c,c as l,i as u,jr as d,kr as f,o as p,p as m,s as h}from"./index-hvfibZLL.js";import{t as g}from"./shell-HMJjhCJV.js";var _=`Swipe to slide the fruit. Matching fruit merge.`,v={ArrowLeft:`left`,ArrowRight:`right`,ArrowUp:`up`,ArrowDown:`down`,a:`left`,d:`right`,w:`up`,s:`down`};function y(y){let b=o(),x=b.saved??n(),S=b.best,C=b.best,w=null,T=0,E=null,D=-1,O=-1,k=g(y,{id:`merge`,name:`Berry Merge`,body:`
       <div class="merge-stats">
         <span>${u(`trophy`)} <b data-best></b></span>
         <strong data-score></strong>
