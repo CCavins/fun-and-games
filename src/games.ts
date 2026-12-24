@@ -475,8 +475,9 @@ export function library() {
         'Drag a card onto another to swap them, or tap one and then the other. On a keyboard, move with the arrow keys and choose with Enter.',
         'As soon as two cards that belong side by side touch, they stick and move as one bigger piece. Some start out joined. Dropping a piece on part of another can split it.',
         'You find out what the picture is by building it. If you get stuck, Hint shows where one card goes. You get three per picture, and each one costs 20 points.',
-        'A run is five pictures, from simple photos to crowded and strange old paintings. Fewer moves earn up to three stars and more points.',
-        'Every picture you finish goes in your album. Pause to choose Relaxed, Classic or Expert, which goes up to 81 cards.',
+        'A run is five pictures: photos, old paintings, make-believe worlds and everyday rooms. Fewer moves earn up to three stars and more points.',
+        'Every picture you finish goes in your album. The album also lists the ones still to solve, and you can pick one of those to play.',
+        'Pause to choose Relaxed, Classic or Expert, which goes up to 81 cards.',
       ],
     },
     {
