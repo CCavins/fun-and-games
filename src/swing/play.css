@@ -1,0 +1,46 @@
+.swing {
+  color: #fff;
+  background: linear-gradient(#1f6660, #0f3330);
+  touch-action: none;
+  --ratio: 360 / 560;
+}
+.swing .round { background: #ffffff26; color: #fff; border-color: #ffffff3d; }
+.swing .field { touch-action: none; }
+.swing .field canvas { border-radius: 20px; }
+.swing-stats .banana { width: 16px; height: 16px; border-radius: 0 0 50% 50%; background: #ffd23f; rotate: -30deg; }
+.swing .hint { flex: none; margin: 0; min-height: 20px; font-size: 15px; font-weight: 750; text-align: center; color: #cdeee4; }
+.swing [hidden] { display: none !important; }
+.swing .banner-note {
+  position: absolute;
+  top: 34px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 30px;
+  background: #0d2b28e6;
+  font-weight: 800;
+  pointer-events: none;
+}
+.swing-over {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: min(84%, 320px);
+  padding: 18px 16px;
+  border-radius: 24px;
+  background: #0d2b28ee;
+  text-align: center;
+  pointer-events: none;
+}
+.swing-over strong { font-size: 22px; }
+.swing-over b { font-size: 52px; line-height: 1; font-weight: 900; color: #ffe066; }
+.swing-over span { font-weight: 700; color: #cdeee4; }
+.swing-over .rewards { margin: 4px 0 0; }
+.swing-over em { margin-top: 6px; font-style: normal; font-weight: 800; font-size: 17px; }
