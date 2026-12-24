@@ -1,3 +1,6 @@
+import spider from './covers/spider.webp'
+import freecell from './covers/freecell.webp'
+import poker from './covers/poker.webp'
 import bounce from './covers/bounce.webp'
 import caught from './covers/catch.webp'
 import dash from './covers/dash.webp'
@@ -29,7 +32,7 @@ import hop from './covers/hop.webp'
 import jigsaw from './covers/jigsaw.webp'
 
 /** Illustrated covers. Berry Merge and Siege Run draw theirs in CSS. */
-export const covers: Partial<Record<string, string>> = { pinball, fling, swing, solitaire, peaks, golf, blackjack, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, jigsaw, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+export const covers: Partial<Record<string, string>> = { pinball, fling, swing, solitaire, peaks, golf, blackjack, spider, freecell, poker, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, jigsaw, match, pop, rampart, slide, snake, stack, swarm, comet, words }
 
 /** What fills the space beside each board on wide screens. */
 export const backdrops: Partial<Record<string, string>> = {

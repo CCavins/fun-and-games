@@ -29,6 +29,9 @@ import { clearSolitaire, loadSolitaire } from './solitaire/storage.ts'
 import { clearPeaks, loadPeaks } from './peaks/storage.ts'
 import { clearGolf, loadGolf } from './golf/storage.ts'
 import { clearBlackjack, loadBlackjack } from './blackjack/storage.ts'
+import { clearSpider, loadSpider } from './spider/storage.ts'
+import { clearFreecell, loadFreecell } from './freecell/storage.ts'
+import { clearPoker, loadPoker } from './poker/storage.ts'
 import { clearPinball, loadPinball } from './pinball/storage.ts'
 import { clearCamp, loadCamp } from './fling/storage.ts'
 import { clearSwinging, loadSwinging } from './swing/storage.ts'
@@ -62,6 +65,9 @@ export function library() {
   const peaks = loadPeaks()
   const golf = loadGolf()
   const blackjack = loadBlackjack()
+  const spider = loadSpider()
+  const freecell = loadFreecell()
+  const poker = loadPoker()
   const pinball = loadPinball()
   const fling = loadCamp()
   const swing = loadSwinging()
@@ -126,6 +132,35 @@ export function library() {
       ],
     },
     {
+      id: 'spider' as const, daily: true, mount: async (app: HTMLElement) => (await import('./spider/play.ts')).mountSpider(app),
+      name: 'Spider', category: 'Cards',
+      description: 'Line up whole suits from king to ace across ten columns.',
+      best: spider.best, saved: Boolean(spider.saved), note: '',
+      reset: clearSpider,
+      rules: [
+        'Drag a card, or tap it and then tap a column. Tap it twice to send it to the best place.',
+        'Any card can go on a card one rank higher. Cards move together only when they are one suit, counting down.',
+        'A full run from king to ace in one suit leaves the table. Clear all eight to win.',
+        'The deck deals one card onto every column. Each column needs a card first.',
+        'Choose one, two or four suits. More suits are harder and worth more. Changing the number deals a new game.',
+      ],
+    },
+    {
+      id: 'freecell' as const, daily: true, mount: async (app: HTMLElement) => (await import('./freecell/play.ts')).mountFreecell(app),
+      name: 'FreeCell', category: 'Cards',
+      description: 'Every card is face up. Use four free cells to sort them all.',
+      best: freecell.best, saved: Boolean(freecell.saved),
+      note: freecell.wins ? `${freecell.wins} deal${freecell.wins === 1 ? '' : 's'} cleared` : '',
+      reset: clearFreecell,
+      rules: [
+        'Drag a card, or tap it and then tap a spot. Tap it twice to send it to the best place.',
+        'Build columns downward in alternating colors. Any card can go in an empty column or a free cell, one per cell.',
+        'Suit piles build up from ace to king. Cards that are no longer needed go there on their own.',
+        'Several cards can move together when there are enough empty cells and columns to carry them.',
+        'Almost every deal can be won. Hint searches ahead for a way through, and Undo takes back any move.',
+      ],
+    },
+    {
       id: 'peaks' as const, daily: true, mount: async (app: HTMLElement) => (await import('./peaks/play.ts')).mountPeaks(app),
       name: 'TriPeaks', category: 'Cards',
       description: 'Clear three peaks of cards by playing one rank higher or lower.',
@@ -162,6 +197,20 @@ export function library() {
         'Hit takes a card, Stand stops, Double doubles the bet for exactly one more card, and Split turns a pair into two hands. Surrender on your first two cards to get half your bet back.',
         'Six-deck shoe. Blackjack pays 3 to 2, the dealer stands on all 17s and checks for blackjack, and insurance pays 2 to 1 when the dealer shows an ace. Split aces get one card each. The run ends when you drop below 5 chips.',
         'Rebet and 2× change your wager in one tap. During a hand, Strategy tip shows what basic strategy would do.',
+      ],
+    },
+    {
+      id: 'poker' as const, daily: true, mount: async (app: HTMLElement) => (await import('./poker/play.ts')).mountPoker(app),
+      name: 'Video Poker', category: 'Cards',
+      description: 'Hold your best cards and draw for a winning poker hand.',
+      best: poker.best, saved: Boolean(poker.saved), note: '',
+      reset: clearPoker,
+      rules: [
+        'Choose a bet from 1 to 5 credits and deal. Tap the cards to keep, then draw to replace the rest.',
+        'A pair of jacks or better pays your bet back. The table above the cards shows what each hand pays.',
+        'A royal flush pays 4,000 at the full five credits.',
+        'You start with 100 credits. Your score is the most you hold in one run. Cash out whenever you like.',
+        'Hint marks the hold with the best average return.',
       ],
     },
     {
