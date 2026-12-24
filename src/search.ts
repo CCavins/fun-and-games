@@ -1,5 +1,6 @@
 /** Words people might type that aren't in a game's name or description. */
 const ALSO: Record<string, string> = {
+  pinball: 'pin ball flippers bumpers arcade table space haunted jungle ghost multiball',
   solitaire: 'klondike cards patience card game',
   peaks: 'tripeaks cards pyramid card game',
   golf: 'golf solitaire cards card game',

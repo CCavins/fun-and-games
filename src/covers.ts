@@ -22,10 +22,11 @@ import solitaire from './covers/solitaire.webp'
 import peaks from './covers/peaks.webp'
 import golf from './covers/golf.webp'
 import blackjack from './covers/blackjack.webp'
+import pinball from './covers/pinball.webp'
 import hop from './covers/hop.webp'
 
 /** Illustrated covers. Berry Merge and Siege Run draw theirs in CSS. */
-export const covers: Partial<Record<string, string>> = { solitaire, peaks, golf, blackjack, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+export const covers: Partial<Record<string, string>> = { pinball, solitaire, peaks, golf, blackjack, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
 
 /** What fills the space beside each board on wide screens. */
 export const backdrops: Partial<Record<string, string>> = {

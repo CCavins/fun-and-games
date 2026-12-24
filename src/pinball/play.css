@@ -1,0 +1,73 @@
+.pinball {
+  color: #fff;
+  background: linear-gradient(#1d1747, #0b0920);
+  touch-action: none;
+  --ratio: 360 / 640;
+  --glow: #5ad7ff;
+}
+.pinball .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
+.pinball .field { touch-action: none; }
+.pinball .cabinet { position: relative; }
+.pinball .cabinet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px var(--glow), 0 0 22px color-mix(in srgb, var(--glow) 45%, transparent);
+}
+/* In the empty corner under the left flipper's inlane. */
+.pinball .nudge {
+  position: absolute;
+  left: 4%;
+  bottom: 0.8%;
+  min-width: 56px;
+  height: max(34px, 6%);
+  border: 1.5px solid #ffffff55;
+  border-radius: 12px;
+  background: #0c0a24cc;
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  touch-action: none;
+}
+.pinball .nudge:active { translate: 0 -2px; }
+.pinball .hint { flex: none; margin: 0; min-height: 17px; color: #c3c6f5; font-size: 13px; font-weight: 700; text-align: center; line-height: 1.3; }
+.pinball [hidden] { display: none !important; }
+
+.pinball .sheet.picker {
+  position: absolute;
+  inset: calc(var(--safe-t) + 60px) 10px calc(var(--safe-b) + 8px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: none;
+  margin: 0;
+  padding: 14px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.pinball .picker h2 { text-align: center; font-size: 22px; }
+.pinball .picker [data-cards] { flex: 1; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); gap: 10px; }
+.pinball .picker button {
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #ffffff44;
+  border-radius: 16px;
+  background: var(--card) center 30% / cover;
+  color: #fff;
+  text-align: left;
+}
+.pinball .picker button span { display: grid; gap: 1px; width: 100%; padding: 18px 12px 9px; background: linear-gradient(#0c0a2400, #0c0a24e8 45%); }
+.pinball .picker b { font-size: 19px; }
+.pinball .picker small { font-size: 12.5px; font-weight: 650; color: #dfe0ff; }
+.pinball .picker em { font-style: normal; font-size: 12px; font-weight: 800; color: #ffe66b; }
+.pinball .picker button:active { scale: .98; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .pinball .hint { display: none; }
+  .pinball .sheet.picker [data-cards] { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}

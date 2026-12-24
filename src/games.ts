@@ -27,6 +27,7 @@ import { clearSolitaire, loadSolitaire } from './solitaire/storage.ts'
 import { clearPeaks, loadPeaks } from './peaks/storage.ts'
 import { clearGolf, loadGolf } from './golf/storage.ts'
 import { clearBlackjack, loadBlackjack } from './blackjack/storage.ts'
+import { clearPinball, loadPinball } from './pinball/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -55,7 +56,24 @@ export function library() {
   const peaks = loadPeaks()
   const golf = loadGolf()
   const blackjack = loadBlackjack()
+  const pinball = loadPinball()
   return [
+    {
+      id: 'pinball' as const, daily: true, mount: async (app: HTMLElement) => (await import('./pinball/play.ts')).mountPinball(app),
+      name: 'Pinball', category: 'Action',
+      description: 'Flip, bump and chase missions on three themed tables.',
+      best: pinball.best, saved: Boolean(pinball.saved), note: '',
+      reset: clearPinball,
+      rules: [
+        'Tap the left half of the screen for the left flipper and the right half for the right one. Hold to trap the ball. On a keyboard, use the arrow keys or Z and /.',
+        'To launch, press and hold, then let go. Hitting the blinking lane at the top is a skill shot.',
+        'You get three balls. A ball lost in the first seconds comes straight back, and the kickback saves one from the left side. Lighting all three top lanes raises the bonus multiplier and relights the kickback.',
+        'Knock down a bank of targets to light the lock, then shoot the hole. Lock two balls to start multiball, where every ramp is a jackpot.',
+        'The mission is shown above the table. Finish all five for double points and a multiball. Scoring 500,000 earns an extra ball.',
+        'Swipe up, or tap Nudge, to shake the table. Do it too often and it tilts.',
+        'Star Harbor, Moonlit Manor and Golden Temple each play differently. Switch tables from the pause menu.',
+      ],
+    },
     {
       id: 'solitaire' as const, daily: true, mount: async (app: HTMLElement) => (await import('./solitaire/play.ts')).mountSolitaire(app),
       name: 'Solitaire', category: 'Cards',
