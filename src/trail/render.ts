@@ -1,4 +1,15 @@
-import { HEIGHT, ROWS, TILE, levelOf, liftX, type Run } from './game.ts'
+import { drawFrame, drawStrip, type Atlas } from '../sprites.ts'
+import { HEIGHT, ROWS, TILE, levelOf, liftX, type Gift, type Run } from './game.ts'
+
+/** The atlas is drawn at three pixels to a game unit. */
+const PX = 1 / 3
+let art: { atlas: Atlas; hills: HTMLImageElement[] } | null = null
+export function useArt(atlas: Atlas, hills: HTMLImageElement[]): void {
+  art = { atlas, hills }
+}
+const sprite = (ctx: CanvasRenderingContext2D, name: string, x: number, y: number, scale = 1, flip = false, tilt = 0) => {
+  if (art) drawFrame(ctx, art.atlas, name, x, y, { scale: PX * scale, flip, tilt })
+}
 
 export const THEMES = [
   { name: 'Clover Meadow', sky: ['#62c4ff', '#d8f4ff'], far: '#a9dfa0', near: '#6cc46b', dirt: '#a8673d', dark: '#8a5030', top: '#52bf47', lip: '#8ee05f', night: false, snow: false },
@@ -75,41 +86,8 @@ export function drawSky(ctx: CanvasRenderingContext2D, view: View, level: number
     ctx.fill()
   }
 
-  for (const [speed, base, tall, color] of [[0.2, 250, 62, theme.far], [0.42, 305, 46, theme.near]] as const) {
-    ctx.fillStyle = color
-    ctx.beginPath()
-    ctx.moveTo(-10, HEIGHT)
-    for (let x = -10; x <= width + 10; x += 10) {
-      const at = x + camera * speed
-      ctx.lineTo(x, base - Math.abs(Math.sin(at / 97) * tall) - Math.sin(at / 41) * 9)
-    }
-    ctx.lineTo(width + 10, HEIGHT)
-    ctx.fill()
-    // Trees along each ridge.
-    const spacing = speed < 0.3 ? 127 : 171
-    const first = Math.floor(camera * speed / spacing)
-    for (let i = first - 1; i < first + width / spacing + 2; i++) {
-      const at = i * spacing + wrap(i * 53, 60)
-      const x = at - camera * speed
-      const y = base - Math.abs(Math.sin(at / 97) * tall) - Math.sin(at / 41) * 9 + 8
-      const size = speed < 0.3 ? 0.7 : 1
-      ctx.fillStyle = color
-      if (theme.snow || theme.night) {
-        ctx.beginPath()
-        ctx.moveTo(x, y - 52 * size)
-        ctx.lineTo(x + 17 * size, y)
-        ctx.lineTo(x - 17 * size, y)
-        ctx.fill()
-      } else {
-        ctx.fillRect(x - 3 * size, y - 24 * size, 6 * size, 26 * size)
-        ctx.beginPath()
-        ctx.arc(x, y - 34 * size, 17 * size, 0, Math.PI * 2)
-        ctx.arc(x - 11 * size, y - 23 * size, 11 * size, 0, Math.PI * 2)
-        ctx.arc(x + 11 * size, y - 23 * size, 11 * size, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  }
+  const hills = art?.hills[(level - 1) % THEMES.length]
+  if (hills) drawStrip(ctx, hills, camera * 0.3, HEIGHT - 26, 150, width + 4)
 }
 
 function drawGround(ctx: CanvasRenderingContext2D, run: Run, view: View): void {
@@ -164,60 +142,25 @@ function drawGround(ctx: CanvasRenderingContext2D, run: Run, view: View): void {
 }
 
 export function drawAcorn(ctx: CanvasRenderingContext2D, x: number, y: number, size = 1): void {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(size, size)
-  ctx.strokeStyle = INK
-  ctx.lineWidth = 1.5
-  blob(ctx, 0, 2, 6.5, 7.5, '#f2a93b')
-  ctx.beginPath()
-  ctx.ellipse(0, -2, 8, 5.5, 0, Math.PI, Math.PI * 2)
-  ctx.closePath()
-  ctx.fillStyle = '#8a5325'
-  ctx.fill()
-  ctx.stroke()
-  ctx.fillStyle = INK
-  ctx.fillRect(-1, -10, 2.5, 4)
-  blob(ctx, -2.5, 3, 1.6, 2.6, '#ffe2a0', false)
-  ctx.restore()
+  sprite(ctx, 'acorn', x, y, size)
 }
+
+const GIFT_ART: Record<Gift, string> = { coin: 'acorn', shield: 'cap', star: 'star', heart: 'heart' }
 
 function drawBlocks(ctx: CanvasRenderingContext2D, run: Run, clock: number, bumps: Map<number, number>): void {
   const level = levelOf(run)
-  ctx.lineWidth = 2
-  ctx.strokeStyle = INK
   level.blocks.forEach((block, i) => {
     const x = block.col * TILE
     const since = clock - (bumps.get(i) ?? -9)
     const y = block.row * TILE - (since < 0.18 ? Math.sin(since / 0.18 * Math.PI) * 7 : 0)
     const spent = run.used.includes(i)
-    const prize = block.gift && !spent
-    ctx.fillStyle = prize ? '#ffc53a' : block.gift ? '#a98d78' : '#d9804a'
-    ctx.beginPath()
-    ctx.roundRect(x + 1, y + 1, TILE - 2, TILE - 2, 6)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = '#ffffff55'
-    ctx.fillRect(x + 4, y + 4, TILE - 8, 3)
-    if (prize) {
-      ctx.fillStyle = INK
-      ctx.font = '900 20px "Outfit Variable", sans-serif'
-      ctx.textAlign = 'center'
-      ctx.fillText('?', x + TILE / 2, y + 23)
-    } else if (!block.gift) {
-      ctx.strokeStyle = '#7a3f27'
-      ctx.beginPath()
-      ctx.moveTo(x + 2, y + 16)
-      ctx.lineTo(x + 30, y + 16)
-      ctx.moveTo(x + 16, y + 3)
-      ctx.lineTo(x + 16, y + 16)
-      ctx.moveTo(x + 9, y + 16)
-      ctx.lineTo(x + 9, y + 30)
-      ctx.moveTo(x + 23, y + 16)
-      ctx.lineTo(x + 23, y + 30)
-      ctx.stroke()
-      ctx.strokeStyle = INK
+    // A prize pops out of the block it came from.
+    if (block.gift && spent && since < 0.7) {
+      ctx.globalAlpha = Math.min(1, (0.7 - since) * 4)
+      sprite(ctx, GIFT_ART[block.gift], x + TILE / 2, y - 12 - Math.min(1, since * 3) * 18)
+      ctx.globalAlpha = 1
     }
+    sprite(ctx, block.gift ? (spent ? 'spent' : 'prize') : 'brick', x, y)
   })
 }
 
@@ -225,18 +168,7 @@ function drawFittings(ctx: CanvasRenderingContext2D, run: Run, clock: number): v
   const level = levelOf(run)
   ctx.lineWidth = 2
   ctx.strokeStyle = INK
-  for (const ledge of level.ledges) {
-    const x = ledge.col * TILE
-    const y = ledge.row * TILE
-    ctx.fillStyle = '#b5763f'
-    ctx.beginPath()
-    ctx.roundRect(x, y, ledge.width * TILE, 14, 7)
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = themeOf(run.level).lip
-    ctx.fillRect(x + 6, y + 1.5, ledge.width * TILE - 12, 3.5)
-    for (let i = 0; i < ledge.width; i++) blob(ctx, x + 16 + i * TILE, y + 9, 3, 2, '#8a5325', false)
-  }
+  for (const ledge of level.ledges) plank(ctx, ledge.col * TILE, ledge.row * TILE - 3, ledge.width * TILE)
   for (const lift of level.lifts) {
     const x = liftX(lift, run.clock)
     ctx.fillStyle = '#7b86b8'
@@ -247,27 +179,11 @@ function drawFittings(ctx: CanvasRenderingContext2D, run: Run, clock: number): v
     ctx.fillStyle = '#ffd23f'
     for (let i = 8; i < lift.width - 8; i += 18) shape(ctx, [x + i, lift.y + 4, x + i + 7, lift.y + 7.5, x + i, lift.y + 11], '#ffd23f', false)
   }
-  for (const col of level.spikes) {
-    const x = col * TILE
-    const y = level.ground[col]! * TILE
-    for (let i = 0; i < 3; i++) shape(ctx, [x + i * 10.6, y + 2, x + i * 10.6 + 5.3, y - 14 - (i === 1 ? 3 : 0), x + i * 10.6 + 10.6, y + 2], '#8b3566')
-  }
+  for (const col of level.spikes) sprite(ctx, 'spikes', col * TILE, level.ground[col]! * TILE + 2)
   for (const col of level.springs) {
-    const x = col * TILE + TILE / 2
-    const y = level.ground[col]! * TILE
-    ctx.fillStyle = '#fbe9cd'
-    ctx.beginPath()
-    ctx.roundRect(x - 6, y - 10, 12, 11, 4)
-    ctx.fill()
-    ctx.stroke()
-    ctx.beginPath()
-    ctx.ellipse(x, y - 9, 16, 11, 0, Math.PI, Math.PI * 2)
-    ctx.closePath()
-    ctx.fillStyle = '#ff5a68'
-    ctx.fill()
-    ctx.stroke()
-    blob(ctx, x - 7, y - 13, 3, 2.4, '#fff', false)
-    blob(ctx, x + 5, y - 15, 3.5, 2.8, '#fff', false)
+    // The cap squashes as the fox bounces off it.
+    const near = Math.abs(run.x - (col + 0.5) * TILE) < TILE && run.vy < -500
+    if (art) drawFrame(ctx, art.atlas, 'spring', col * TILE + TILE / 2, level.ground[col]! * TILE + 1, { scale: PX, sy: near ? 0.8 : 1 })
   }
 
   // The halfway lantern and the finishing flag.
@@ -275,65 +191,38 @@ function drawFittings(ctx: CanvasRenderingContext2D, run: Run, clock: number): v
   const check = level.checkpoint
   if (check) {
     const y = post(check)
-    ctx.fillStyle = '#6e4a3a'
-    ctx.fillRect(check - 2.5, y - 46, 5, 46)
-    if (run.check) blob(ctx, check, y - 50, 18, 18, '#ffe36a55', false)
-    ctx.beginPath()
-    ctx.roundRect(check - 8, y - 60, 16, 20, 6)
-    ctx.fillStyle = run.check ? '#ffd23f' : '#8d93a8'
-    ctx.fill()
-    ctx.stroke()
+    if (run.check) {
+      const glow = ctx.createRadialGradient(check - 12, y - 34, 0, check - 12, y - 34, 30)
+      glow.addColorStop(0, '#ffe36a88')
+      glow.addColorStop(1, '#ffe36a00')
+      ctx.fillStyle = glow
+      ctx.fillRect(check - 42, y - 64, 60, 60)
+    } else ctx.filter = 'grayscale(0.9) brightness(0.8)'
+    sprite(ctx, 'lantern', check, y + 1)
+    ctx.filter = 'none'
   }
   const y = post(level.goal)
-  ctx.fillStyle = '#f4f1ff'
-  ctx.fillRect(level.goal - 2.5, y - 120, 5, 120)
-  blob(ctx, level.goal, y - 122, 6, 6, '#ffd23f')
   const raised = run.clear > 0 ? Math.min(1, (1.7 - run.clear) * 2) : 0
-  const flag = y - 62 - raised * 56
-  const wave = Math.sin(clock * 6) * 3
-  shape(ctx, [level.goal + 2, flag, level.goal + 44, flag + 10 + wave, level.goal + 2, flag + 30], '#ff5a68')
-  drawAcorn(ctx, level.goal + 16, flag + 15 + wave * 0.3, 0.8)
+  if (art) drawFrame(ctx, art.atlas, 'flag', level.goal, y + 1, { scale: PX, sy: 1 + raised * 0.08 * Math.sin(clock * 12), tilt: Math.sin(clock * 3) * 0.02 })
+}
+
+function plank(ctx: CanvasRenderingContext2D, x: number, y: number, width: number): void {
+  const frames = art?.atlas.frames
+  if (!art || !frames) return
+  const [lx, ly, lw, lh] = frames['ledge-l']!
+  const [mx, my, mw, mh] = frames['ledge-m']!
+  const [rx, ry, rw, rh] = frames['ledge-r']!
+  const cap = lw * PX
+  const image = art.atlas.image
+  ctx.drawImage(image, lx, ly, lw, lh, x, y, cap, lh * PX)
+  ctx.drawImage(image, mx, my, mw, mh, x + cap - 0.3, y, width - cap * 2 + 0.6, mh * PX)
+  ctx.drawImage(image, rx, ry, rw, rh, x + width - rw * PX, y, rw * PX, rh * PX)
 }
 
 function drawCritter(ctx: CanvasRenderingContext2D, kind: 'hog' | 'bee', x: number, y: number, dir: number, clock: number): void {
-  ctx.save()
-  ctx.translate(x, y)
-  ctx.scale(dir < 0 ? -1 : 1, 1)
-  ctx.lineWidth = 2
-  ctx.strokeStyle = INK
-  ctx.lineJoin = 'round'
-  if (kind === 'hog') {
-    const step = Math.sin(clock * 14) * 2
-    blob(ctx, -7, -2 + Math.max(0, step), 4, 3, '#6b4332')
-    blob(ctx, 6, -2 + Math.max(0, -step), 4, 3, '#6b4332')
-    const spikes: number[] = [-13, -5]
-    for (let i = 0; i <= 6; i++) {
-      const angle = Math.PI * (1.05 + i * 0.12)
-      spikes.push(Math.cos(angle) * 18 - 1, -7 + Math.sin(angle) * 18, Math.cos(angle + 0.19) * 12 - 1, -7 + Math.sin(angle + 0.19) * 12)
-    }
-    spikes.push(9, -5)
-    shape(ctx, spikes, '#8c5a9e')
-    blob(ctx, 6, -8, 8, 7, '#f6cfa0')
-    blob(ctx, 14, -7, 2.5, 2.5, INK, false)
-    blob(ctx, 7, -11, 2.2, 3, '#fff', false)
-    blob(ctx, 7.8, -10.5, 1.3, 2, INK, false)
-    ctx.beginPath()
-    ctx.moveTo(4, -15)
-    ctx.lineTo(11, -13)
-    ctx.stroke()
-  } else {
-    const flap = Math.sin(clock * 34)
-    blob(ctx, -4, -11, 6, 9 + flap * 3, '#e6f6ffd0', true, -0.5)
-    blob(ctx, 4, -11, 6, 9 - flap * 3, '#e6f6ffd0', true, 0.4)
-    shape(ctx, [-13, -3, -20, 1, -12, 4], INK, false)
-    blob(ctx, 0, 1, 13, 10, '#ffd23f')
-    ctx.fillStyle = INK
-    ctx.fillRect(-7, -7.5, 4, 17)
-    ctx.fillRect(0, -9, 4, 20)
-    blob(ctx, 9, -1, 3, 3.8, '#fff', false)
-    blob(ctx, 10, -0.6, 1.6, 2.4, INK, false)
-  }
-  ctx.restore()
+  // Both critters are drawn facing left.
+  if (kind === 'hog') sprite(ctx, `hog${Math.floor(clock * 7) % 2}`, x, y + 1, 1, dir > 0)
+  else sprite(ctx, `bee${Math.floor(clock * 18) % 2}`, x, y, 1, dir > 0)
 }
 
 export interface FoxPose {
@@ -343,70 +232,20 @@ export interface FoxPose {
   rising: boolean
   clock: number
   cap?: boolean
+  hurt?: boolean
+  cheer?: boolean
 }
+
+const STRIDE = ['run0', 'run1', 'run2', 'run1']
 
 /** The fox, standing on (x, y). */
 export function drawFox(ctx: CanvasRenderingContext2D, x: number, y: number, pose: FoxPose): void {
   const { facing, running, airborne, rising, clock } = pose
-  const gait = running && !airborne ? clock * 18 : 0
-  const bob = running && !airborne ? Math.abs(Math.sin(gait)) * 2 : 0
-  ctx.save()
-  ctx.translate(x, y - bob)
-  ctx.scale(facing < 0 ? -1 : 1, 1)
-  if (airborne) ctx.rotate(rising ? -0.12 : 0.12)
-  ctx.lineWidth = 2
-  ctx.strokeStyle = INK
-  ctx.lineJoin = 'round'
-
-  const sway = Math.sin(clock * (running ? 12 : 3)) * 0.18
-  ctx.save()
-  ctx.translate(-8, -10)
-  ctx.rotate(sway - (airborne ? 0.3 : 0))
-  blob(ctx, -10, -3, 13, 7.5, '#ff8a2b', true, 0.35)
-  blob(ctx, -18, -6.5, 6, 5, '#fff4e2', true, 0.35)
-  ctx.restore()
-
-  const stride = airborne ? 0 : Math.sin(gait) * (running ? 6 : 0)
-  for (const [at, swing] of [[-6, -stride], [5, stride]] as const) {
-    blob(ctx, at + swing + (airborne ? (at < 0 ? -3 : 3) : 0), airborne ? -4 : -2.5, 4.5, 3.5, '#5a2c22')
-  }
-  blob(ctx, -1, -11, 10, 10, '#ff8a2b')
-  blob(ctx, 3, -8, 5.5, 6, '#fff4e2', false)
-
-  // Head, ears, muzzle.
-  shape(ctx, [-5, -27, -7, -41, 3, -32], '#ff8a2b')
-  shape(ctx, [6, -31, 14, -40, 15, -26], '#ff8a2b')
-  shape(ctx, [-3.5, -30, -4.5, -37, 1, -32], '#5a2c22', false)
-  shape(ctx, [9, -31, 12.5, -36, 13, -28], '#5a2c22', false)
-  blob(ctx, 4, -24, 11.5, 10, '#ff8a2b')
-  shape(ctx, [2, -20, 18, -21, 9, -15], '#fff4e2', false)
-  blob(ctx, 17.5, -21.5, 2.4, 2.2, INK, false)
-  if (Math.sin(clock * 1.7) > 0.985) {
-    ctx.beginPath()
-    ctx.moveTo(6, -26)
-    ctx.lineTo(11, -26)
-    ctx.stroke()
-  } else blob(ctx, 8.5, -26, 2, 2.8, INK, false)
-
-  const flutter = Math.sin(clock * 16) * (running || airborne ? 3 : 1)
-  shape(ctx, [-6, -17, -19, -18 + flutter, -17, -12 + flutter, -5, -13], '#19b5a5')
-  ctx.beginPath()
-  ctx.roundRect(-7, -18, 17, 6, 3)
-  ctx.fillStyle = '#21cdb9'
-  ctx.fill()
-  ctx.stroke()
-
-  if (pose.cap) {
-    ctx.beginPath()
-    ctx.ellipse(3, -31, 13, 9, 0, Math.PI, Math.PI * 2)
-    ctx.closePath()
-    ctx.fillStyle = '#8a5325'
-    ctx.fill()
-    ctx.stroke()
-    ctx.fillStyle = INK
-    ctx.fillRect(2, -44, 3, 5)
-  }
-  ctx.restore()
+  const name = pose.hurt ? 'hurt' : pose.cheer ? 'cheer' : airborne ? (rising ? 'jump' : 'fall')
+    : running ? STRIDE[Math.floor(clock * 12) % 4]! : 'idle'
+  const breathe = name === 'idle' ? 1 + Math.sin(clock * 3) * 0.015 : 1
+  if (art) drawFrame(ctx, art.atlas, name, x, y, { scale: PX, flip: facing < 0, sy: breathe })
+  if (pose.cap) sprite(ctx, 'cap', x + facing * 7, y - 36 + (airborne ? 2 : 0), 1, facing < 0, facing * 0.15)
 }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, view: View, clock: number, reduce: boolean, bumps: Map<number, number>): void {
@@ -449,6 +288,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, view: View, c
     }
     drawFox(ctx, run.x, run.y, {
       facing: run.facing, running: Math.abs(run.vx) > 20, airborne: !run.grounded && !run.clear, rising: run.vy < 0, clock, cap: run.shield,
+      hurt: run.safe > 1.25 && !run.clear, cheer: run.clear > 0,
     })
     if (falling) ctx.restore()
   }

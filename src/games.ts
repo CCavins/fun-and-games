@@ -20,6 +20,8 @@ import { clearDash, loadDash } from './dash/storage.ts'
 import { clearTrail, loadTrail } from './trail/storage.ts'
 import { clearNova, loadNova } from './nova/storage.ts'
 import { clearRidge, loadRidge } from './ridge/storage.ts'
+import { clearPantry, loadPantry } from './pantry/storage.ts'
+import { clearGems, loadGems } from './gems/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -41,7 +43,40 @@ export function library() {
   const trail = loadTrail()
   const nova = loadNova()
   const ridge = loadRidge()
+  const pantry = loadPantry()
+  const gems = loadGems()
   return [
+    {
+      id: 'gems' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./gems/play.ts')).mountGems(app),
+      name: 'Gem Drop', category: 'Puzzle',
+      description: 'Turn and drop falling gems to fill rows in the crystal cave.',
+      best: gems.best, saved: Boolean(gems.saved),
+      note: gems.lines ? `Most lines ${gems.lines.toLocaleString()}` : '',
+      reset: clearGems,
+      rules: [
+        'Pieces of four gems fall into the well. Fill a whole row to clear it. The game ends when the gems stack up past the top.',
+        'On a phone, drag on the well to slide the piece, tap to turn it (the left edge turns it the other way), drag down to pull it down, flick down to drop it and flick up to hold it. The buttons do the same.',
+        'With a keyboard: left and right move, up or X turns, Z turns back, E turns it right round, down drops softly, Space drops at once and C or Shift holds.',
+        'Hold sets a piece aside for later, once per piece. The faint ghost shows where the piece will land, and the next three pieces wait on the right.',
+        'Clearing 1, 2, 3 or 4 rows at once scores 100, 300, 500 or 800 times the level. Turning a T piece into a tight slot is a T-spin, worth more. Clears in a row build a combo, and clearing the whole well pays a big bonus.',
+        'Every 10 rows the level goes up and the gems fall faster.',
+      ],
+    },
+    {
+      id: 'pantry' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./pantry/play.ts')).mountPantry(app),
+      name: 'Pantry Panic', category: 'Arcade',
+      description: 'Gobble every crumb in the cupboard maze before the cats catch you.',
+      best: pantry.best, saved: Boolean(pantry.saved),
+      note: pantry.level ? `Farthest level ${pantry.level}` : '',
+      reset: clearPantry,
+      rules: [
+        'Swipe on the maze, tap the arrows or use the arrow keys or WASD to steer. You can turn early: the mouse takes the next opening in the direction you chose.',
+        'Eat every crumb to clear the level. Each level is a little faster.',
+        'The four cats hunt in different ways. The red cat chases you directly, the pink cat cuts you off, the blue cat works with the red one and the orange cat loses its nerve up close.',
+        'Big cheese wedges scare the cats for a few seconds. Catch scared cats for 200, 400, 800 and 1,600 points. They flash when they are about to recover.',
+        'Treats appear below the cats’ house twice a level for bonus points. The side tunnel wraps around and slows the cats. You earn an extra life at 10,000 points.',
+      ],
+    },
     {
       id: 'ridge' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./ridge/play.ts')).mountRidge(app),
       name: 'Rumble Ridge', category: 'Arcade',

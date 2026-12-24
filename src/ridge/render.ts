@@ -1,48 +1,20 @@
-import { drawProp, drawTruck } from './art.ts'
+import { drawStrip } from '../sprites.ts'
+import { drawCactus, drawProp, drawTruck } from './art.ts'
 import { road, slope, TIRE, type Run } from './game.ts'
 
 type Ink = CanvasRenderingContext2D
 export interface View { width: number; height: number; base: number; camera: number }
+
+let scenery: { mesas: HTMLImageElement; scrub: HTMLImageElement } | null = null
+export function useScenery(mesas: HTMLImageElement, scrub: HTMLImageElement): void {
+  scenery = { mesas, scrub }
+}
 
 function disc(ctx: Ink, x: number, y: number, r: number, color: string) {
   ctx.fillStyle = color
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.fill()
-}
-
-function mesa(ctx: Ink, x: number, base: number, width: number, height: number, color: string, shade: string) {
-  ctx.save()
-  ctx.translate(x, base)
-  ctx.scale(width, height)
-  ctx.fillStyle = color
-  ctx.beginPath()
-  ctx.moveTo(-0.3, 0)
-  ctx.lineTo(0.09, -0.39)
-  ctx.lineTo(0.18, -0.43)
-  ctx.lineTo(0.22, -0.89)
-  ctx.lineTo(0.28, -1)
-  ctx.lineTo(0.7, -1)
-  ctx.lineTo(0.75, -0.94)
-  ctx.lineTo(0.78, -0.64)
-  ctx.lineTo(0.87, -0.6)
-  ctx.lineTo(0.93, -0.28)
-  ctx.lineTo(1.38, 0)
-  ctx.fill()
-  ctx.fillStyle = shade
-  ctx.beginPath()
-  ctx.moveTo(0.28, -1)
-  ctx.lineTo(0.46, -1)
-  ctx.lineTo(0.39, -0.88)
-  ctx.lineTo(0.34, -0.4)
-  ctx.lineTo(0.55, -0.34)
-  ctx.lineTo(0.21, 0)
-  ctx.lineTo(-0.3, 0)
-  ctx.lineTo(0.09, -0.39)
-  ctx.lineTo(0.18, -0.43)
-  ctx.lineTo(0.22, -0.89)
-  ctx.fill()
-  ctx.restore()
 }
 
 export function drawSky(ctx: Ink, { width, height, base, camera }: View) {
@@ -67,34 +39,20 @@ export function drawSky(ctx: Ink, { width, height, base, camera }: View) {
     ctx.roundRect(x + 20, y - 5, 24 + i % 4 * 11, 10, 5)
     ctx.fill()
   }
-  for (const far of [true, false]) {
-    const offset = camera * (far ? 0.13 : 0.29)
-    const horizon = base - (far ? 58 : 20)
-    const gap = far ? 145 : 195
-    for (let i = Math.floor(offset / gap) - 2; i * gap - offset < width + gap; i++) {
-      const h = (far ? base * 0.24 : base * 0.14) + Math.sin(i * 23) * 43
-      mesa(ctx, i * gap - offset, horizon, gap, h, far ? '#eb9166' : '#ae5860', far ? '#d47965' : '#904766')
-    }
-    ctx.fillStyle = far ? '#eb9166' : '#ae5860'
-    ctx.fillRect(-16, horizon - 1, width + 32, height)
-  }
-  // Cacti in the near layer scroll more slowly than the track.
-  const shift = camera * 0.67
-  for (let i = Math.floor(shift / 222) - 1; i * 222 - shift < width + 30; i++) {
-    const x = i * 222 - shift + 35
-    const y = base - 76 - Math.sin(i * 3.7) * 24
-    ctx.lineCap = 'round'
-    ctx.lineWidth = 9
-    ctx.strokeStyle = '#67395a'
-    ctx.beginPath()
-    ctx.moveTo(x, base + 50)
-    ctx.lineTo(x, y)
-    ctx.moveTo(x - 14, y + 21)
-    ctx.lineTo(x - 14, y + 38)
-    ctx.lineTo(x, y + 38)
-    ctx.lineTo(x + 14, y + 30)
-    ctx.lineTo(x + 14, y + 13)
-    ctx.stroke()
+  if (!scenery) return
+  // Far buttes, then a dusky ridge of scrub, each drifting slower than the track.
+  const far = Math.min(base * 0.5, 230)
+  drawStrip(ctx, scenery.mesas, camera * 0.13, base - 30, far, width + 16)
+  ctx.fillStyle = '#b65e45'
+  ctx.fillRect(-16, base - 31, width + 32, height)
+  const near = Math.min(base * 0.3, 120)
+  drawStrip(ctx, scenery.scrub, camera * 0.29, base + 8, near, width + 16)
+  ctx.fillStyle = '#28172e'
+  ctx.fillRect(-16, base + 7, width + 32, height)
+  const shift = camera * 0.5
+  for (let i = Math.floor(shift / 260) - 1; i * 260 - shift < width + 40; i++) {
+    if (Math.sin(i * 7.3) < -0.2) continue
+    drawCactus(ctx, i * 260 - shift + 40 + Math.sin(i * 3.1) * 60, base - 6, 0.8 + Math.sin(i * 5.7) * 0.25, Math.sin(i * 2.3) > 0)
   }
 }
 
@@ -141,7 +99,7 @@ export function drawRamp(ctx: Ink) {
 }
 
 /** Leaves world coordinates active for the game's particles and score popups. */
-export function drawWorld(ctx: Ink, run: Run, view: View, reduce: boolean) {
+export function drawWorld(ctx: Ink, run: Run, view: View, reduce: boolean, squash = 0) {
   drawSky(ctx, view)
   ctx.translate(-view.camera, view.base)
   drawTrack(ctx, view)
@@ -155,7 +113,7 @@ export function drawWorld(ctx: Ink, run: Run, view: View, reduce: boolean) {
       ctx.translate(0, 3)
       ctx.scale(1.45, 1.6)
       drawRamp(ctx)
-    } else drawProp(ctx, prop.kind, 0, 0)
+    } else drawProp(ctx, prop.kind, 0, 0, Math.floor(prop.x))
     ctx.restore()
   }
   ctx.save()
@@ -167,6 +125,6 @@ export function drawWorld(ctx: Ink, run: Run, view: View, reduce: boolean) {
   ctx.fill()
   ctx.restore()
   if (run.safe && !reduce && Math.floor(run.safe * 8) % 2) ctx.globalAlpha = 0.55
-  drawTruck(ctx, run.x, -run.y, run.angle, run.x / TIRE, run.boost > 0)
+  drawTruck(ctx, run.x, -run.y, run.angle, run.x / TIRE, run.boost > 0, squash)
   ctx.globalAlpha = 1
 }

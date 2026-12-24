@@ -1,12 +1,21 @@
 import { Fx } from '../fx.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
+import { loadAtlas, loadImage } from '../sprites.ts'
+import { useArt } from './art.ts'
+import frames from './atlas.json'
+import atlasUrl from './atlas.webp'
+import mesasUrl from './mesas.webp'
+import scrubUrl from './scrub.webp'
 import { meters, road, startRun, step, type Event } from './game.ts'
-import { drawWorld, type View } from './render.ts'
+import { drawWorld, useScenery, type View } from './render.ts'
 import { loadRidge, saveRidge } from './storage.ts'
 import './play.css'
 
-export function mountRidge(root: HTMLElement) {
+export async function mountRidge(root: HTMLElement) {
+  const [atlas, mesas, scrub] = await Promise.all([loadAtlas(atlasUrl, frames), loadImage(mesasUrl), loadImage(scrubUrl)])
+  useArt(atlas)
+  useScenery(mesas, scrub)
   const loaded = loadRidge()
   let run = loaded.saved ?? startRun()
   let record = loaded.best
@@ -15,6 +24,8 @@ export function mountRidge(root: HTMLElement) {
   let ending = 0
   let jump = false
   let lift = 0
+  /** How far the body sinks onto its springs after a landing. */
+  let squash = 0
   /** A press only acts where it began: gas held into a ramp never turns into a surprise frontflip. */
   const held = new Map<string, { dir: number; air: boolean }>()
   const shell = mountShell(root, {
@@ -161,6 +172,7 @@ export function mountRidge(root: HTMLElement) {
       comboNote(event.count)
       fx.float(run.x, -run.y - 58, event.count > 1 ? `${event.count} flips!` : '1 flip', '#ffe779', 17)
     } else if (event.type === 'land') {
+      squash = 1
       sfx(event.flips ? 'perfect' : 'land')
       fx.burst(run.x, -run.y + 10, '#ffb861', { count: event.flips ? 22 : 10, speed: event.flips ? 150 : 86, life: 0.3 })
       if (event.flips) {
@@ -191,7 +203,7 @@ export function mountRidge(root: HTMLElement) {
     // Follow a high flight upwards so the truck never leaves the top of the picture.
     view.base = view.height * 0.76 + lift
     fx.begin(ctx)
-    drawWorld(ctx, run, view, shell.reduce)
+    drawWorld(ctx, run, view, shell.reduce, shell.reduce ? 0 : Math.sin(Math.min(1, squash) * Math.PI))
     fx.end(ctx)
   }
   function resize() {
@@ -210,6 +222,7 @@ export function mountRidge(root: HTMLElement) {
   shell.onDestroy(() => { observer.disconnect(); window.clearTimeout(ending) })
   shell.loop((dt, now) => {
     const move = fx.step(dt)
+    squash = Math.max(0, squash - dt * 4)
     const wanted = Math.max(0, run.y - road(run.x) - view.height * 0.76 + 130)
     lift = shell.reduce ? wanted : lift + (wanted - lift) * Math.min(1, dt * 7)
     if (!move) return
