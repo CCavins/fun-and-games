@@ -168,6 +168,10 @@ export const GAME_NAMES: Record<GameId, string> = {
   pantry: 'Pantry Panic',
   gems: 'Gem Drop',
   sweep: 'Burrow Sweep',
+  solitaire: 'Solitaire',
+  peaks: 'TriPeaks',
+  golf: 'Card Golf',
+  blackjack: 'Blackjack',
 }
 
 /** The day's featured game, never the same two days running. */

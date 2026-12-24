@@ -1,9 +1,13 @@
 # Fun & Games
 
-A portrait-first arcade with twenty-two games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
+A portrait-first arcade with twenty-six games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
 **New**
 
+- **Solitaire** (`#/play/solitaire`): classic Klondike. Build the four suits from ace to king.
+- **TriPeaks** (`#/play/peaks`): clear three peaks by playing cards one rank away from the waste.
+- **Card Golf** (`#/play/golf`): clear seven columns by playing one rank up or down.
+- **Blackjack** (`#/play/blackjack`): hit or stand to beat the dealer without going over 21.
 - **Burrow Sweep** (`#/play/sweep`): uncover a moonlit meadow, flag the buried bombs and clear every safe tile.
 - **Pantry Panic** (`#/play/pantry`): a maze chase. Gobble every crumb while four cats hunt you, and grab cheese to turn the tables.
 - **Gem Drop** (`#/play/gems`): falling-block puzzle with hold, a ghost piece, T-spins and combos in a crystal cave.

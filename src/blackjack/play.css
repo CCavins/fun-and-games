@@ -1,0 +1,4 @@
+.blackjack { --card-w: 64px; --card-h: 92px; }
+.bj-label { margin: 12px 0 8px; text-align: center; font-weight: 800; }
+.bj-hand { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; min-height: var(--card-h); }
+.blackjack .table-tools button:disabled { opacity: .45; }

@@ -23,6 +23,10 @@ import { clearRidge, loadRidge } from './ridge/storage.ts'
 import { clearPantry, loadPantry } from './pantry/storage.ts'
 import { clearGems, loadGems } from './gems/storage.ts'
 import { clearSweep, loadSweep } from './sweep/storage.ts'
+import { clearSolitaire, loadSolitaire } from './solitaire/storage.ts'
+import { clearPeaks, loadPeaks } from './peaks/storage.ts'
+import { clearGolf, loadGolf } from './golf/storage.ts'
+import { clearBlackjack, loadBlackjack } from './blackjack/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -47,7 +51,59 @@ export function library() {
   const pantry = loadPantry()
   const gems = loadGems()
   const sweep = loadSweep()
+  const solitaire = loadSolitaire()
+  const peaks = loadPeaks()
+  const golf = loadGolf()
+  const blackjack = loadBlackjack()
   return [
+    {
+      id: 'solitaire' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./solitaire/play.ts')).mountSolitaire(app),
+      name: 'Solitaire', category: 'Casual',
+      description: 'Build the four suits from ace to king on a green card table.',
+      best: solitaire.best, saved: Boolean(solitaire.saved), note: '',
+      reset: clearSolitaire,
+      rules: [
+        'Tap the deck to turn cards onto the waste. Tap a card, then tap where it should go.',
+        'On the table, build down in alternating colors. An empty pile only takes a king. Double-tap a card to send it to its suit pile.',
+        'Suit piles build up from ace to king. Clear all four to win. Undo takes back the last move, and Draw switches between one card and three.',
+      ],
+    },
+    {
+      id: 'peaks' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./peaks/play.ts')).mountPeaks(app),
+      name: 'TriPeaks', category: 'Casual',
+      description: 'Clear three peaks of cards by playing one rank higher or lower.',
+      best: peaks.best, saved: Boolean(peaks.saved), note: '',
+      reset: clearPeaks,
+      rules: [
+        'Tap a free card that is one rank above or below the waste card. Aces and kings touch.',
+        'A card is free when both cards overlapping it are gone. Playing in a row builds a streak and scores more.',
+        'Tap the deck when you cannot play. Clear every peak to win.',
+      ],
+    },
+    {
+      id: 'golf' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./golf/play.ts')).mountGolf(app),
+      name: 'Card Golf', category: 'Casual',
+      description: 'Clear seven columns by playing a card one rank away from the waste.',
+      best: golf.best, saved: Boolean(golf.saved), note: '',
+      reset: clearGolf,
+      rules: [
+        'Tap the bottom card of a column when it is one rank above or below the waste card. Aces and kings do not wrap.',
+        'Tap the deck to turn a new waste card when no column can play.',
+        'Clear every column to win. Cards left in the deck add a bonus.',
+      ],
+    },
+    {
+      id: 'blackjack' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./blackjack/play.ts')).mountBlackjack(app),
+      name: 'Blackjack', category: 'Casual',
+      description: 'Hit or stand to beat the dealer without going over 21.',
+      best: blackjack.best, saved: Boolean(blackjack.saved), note: '',
+      reset: clearBlackjack,
+      rules: [
+        'You start with 100 chips and bet 10 each hand. Face cards count as 10, and an ace counts as 11 or 1.',
+        'Hit to take another card, Stand to stop, or Double to double the bet and take exactly one more card.',
+        'The dealer draws until 17. Going over 21 loses. A two-card 21 pays extra. The run ends when you cannot cover the bet.',
+      ],
+    },
     {
       id: 'sweep' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./sweep/play.ts')).mountSweep(app),
       name: 'Burrow Sweep', category: 'Puzzle',

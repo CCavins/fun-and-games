@@ -1,0 +1,13 @@
+.golf { --card-w: min(44px, 12vw); --card-h: calc(var(--card-w) * 1.42); }
+.golf-table { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; justify-items: center; }
+.golf-col { position: relative; width: 100%; min-height: calc(var(--card-h) + 48px); }
+.golf-col .card { position: absolute; left: 50%; translate: -50% 0; box-shadow: 0 -1px 0 #0002, 0 2px 5px #0005; }
+.golf-col .card em, .golf-col .card i { display: none; }
+.golf-col .card:last-child em, .golf-col .card:last-child i { display: grid; }
+.golf-col .card:last-child i { display: block; }
+.golf-col .card:nth-child(1) { top: 0; }
+.golf-col .card:nth-child(2) { top: 14px; }
+.golf-col .card:nth-child(3) { top: 28px; }
+.golf-col .card:nth-child(4) { top: 42px; }
+.golf-col .card:nth-child(5) { top: 56px; }
+.golf-foot { display: flex; justify-content: center; gap: 16px; margin-top: 12px; }
