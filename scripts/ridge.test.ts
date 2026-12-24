@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { meters, startRun, step, type Event, type Run } from '../src/ridge/game.ts'
-import { clearRidge, loadRidge, saveRidge } from '../src/ridge/storage.ts'
+import { STOCK, activeGoals, buyPart, buyTruck, claimGoals, emptyGarage } from '../src/ridge/garage.ts'
+import { clearRidge, loadGarage, loadRidge, saveGarage, saveRidge } from '../src/ridge/storage.ts'
 import { enterDaily, leaveDaily, reseed, seeded } from '../src/slot.ts'
 
 const fresh = () => startRun(seeded(3))
@@ -120,7 +121,9 @@ test('flipping off ramps beats idle driving across seeded tracks with bounded sc
         if (run.grounded) turned = 0
         const lean = active && !run.grounded && run.ramped && turned < 5 && run.vy > -150 ? -1 : 0
         turned += Math.abs(lean) * 9 / 60
-        step(run, { jump: false, lean }, 1 / 60)
+        // Both drivers know to hop a boulder.
+        const jump = run.props.some(prop => prop.kind === 'rock' && prop.x - run.x > 40 && prop.x - run.x < 80)
+        step(run, { jump, lean }, 1 / 60)
         assert.ok(run.props.length < 50)
       }
       assert.ok(run.over)
@@ -163,4 +166,68 @@ test('resume a jump and its upcoming track, preserve records and isolate daily r
   slots.set('fag.ridge', JSON.stringify({ best: 310, saved: { ...run, props: [{ kind: 'bad' }] } }))
   assert.equal(loadRidge().saved, null)
   assert.equal(loadRidge().best, 310)
+})
+
+test('a boulder costs a heart unless it is jumped, and mud slows a truck down', () => {
+  const driving = fresh()
+  driving.props = [{ kind: 'rock', x: 200, height: 0 }]
+  assert.ok(play(driving, 120).some(event => event.type === 'crash'))
+  assert.equal(driving.lives, 2)
+  const jumping = fresh()
+  jumping.props = [{ kind: 'rock', x: 200, height: 0 }]
+  const events: Event[] = []
+  while (jumping.x < 300) {
+    const jump = jumping.grounded && 200 - jumping.x < 75 && 200 - jumping.x > 50
+    events.push(...step(jumping, { jump, lean: 0 }, 1 / 60))
+  }
+  assert.ok(events.some(event => event.type === 'cleared'))
+  assert.equal(jumping.lives, 3)
+  assert.equal(jumping.rocks, 1)
+  const muddy = fresh()
+  muddy.props = [{ kind: 'mud', x: 120, height: 0 }]
+  assert.equal(play(muddy, 60).filter(event => event.type === 'splash').length, 1)
+  assert.ok(muddy.speed < 140)
+})
+
+test('coins buy trucks and parts, goals pay out once and move up', () => {
+  const garage = emptyGarage()
+  assert.equal(buyTruck(garage, 'ember'), false)
+  garage.coins = 400
+  assert.ok(buyTruck(garage, 'ember'))
+  assert.ok(buyPart(garage, 'engine'))
+  assert.equal(garage.coins, 100)
+  assert.equal(garage.rig.engine, 1)
+  assert.ok(buyTruck(garage, 'bolt') && garage.coins === 100)
+  const goals = activeGoals(garage)
+  assert.equal(goals.length, 3)
+  const stats = { meters: 320, flips: 0, smashed: 0, stars: 0, doubles: 0, rocks: 0 }
+  assert.deepEqual(claimGoals(garage, stats).map(goal => goal.id), ['meters'])
+  assert.deepEqual(claimGoals(garage, stats), [])
+  assert.ok(!activeGoals(garage).some(goal => goal.id === 'meters' && goal.tier === 0))
+})
+
+test('the rig goes with the drive, and an older save without one still loads', () => {
+  const run = startRun(seeded(3), { ...STOCK, truck: 'bus', tank: 2 })
+  assert.equal(run.lives, 4)
+  const stock = fresh()
+  stock.props = run.props = []
+  play(run, 120)
+  play(stock, 120)
+  assert.ok(run.fuel > stock.fuel)
+  const slots = new Map<string, string>()
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => slots.get(key) ?? null,
+    setItem: (key: string, value: string) => slots.set(key, value),
+  } })
+  const old = fresh()
+  play(old, 200)
+  const { rig: _rig, coins: _coins, stars: _stars, doubles: _doubles, rocks: _rocks, ...legacy } = old
+  slots.set('fag.ridge', JSON.stringify({ best: 9, saved: legacy }))
+  assert.equal(loadRidge().saved?.rig.truck, 'bolt')
+  const garage = emptyGarage()
+  garage.coins = 77
+  saveGarage(garage)
+  saveRidge(old)
+  assert.equal(loadGarage().coins, 77)
+  assert.equal(loadRidge().best, Math.max(9, old.score))
 })

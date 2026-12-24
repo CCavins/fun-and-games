@@ -89,7 +89,7 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
 
   const main = root.querySelector<HTMLElement>('main')!
   const get = <T extends HTMLElement = HTMLElement>(selector: string) => main.querySelector<T>(selector)!
-  const menu = main.querySelector('dialog')!
+  const menu = main.querySelector<HTMLDialogElement>('dialog.game-menu')!
   const counter = get('.countdown')
   // Games are played with fast, repeated touches, so the browser's own zoom and menus stay out of the way.
   for (const type of ['contextmenu', 'gesturestart', 'dblclick']) main.addEventListener(type, event => event.preventDefault())

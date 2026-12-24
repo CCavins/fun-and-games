@@ -46,6 +46,13 @@ dialog.game-menu :is(a, [data-audio], [data-music], [data-help], .secondary) {
   box-shadow: none;
 }
 dialog.game-menu [hidden] { display: none; }
+/* Short screens, such as a small phone with its toolbars showing, fit the whole menu without scrolling. */
+@media (max-height: 640px) {
+  dialog.game-menu { padding: 16px 22px; }
+  dialog.game-menu p { margin: 6px 0 10px; }
+  dialog.game-menu .goal { margin: -2px 0 10px; padding: 7px 10px; }
+  dialog.game-menu :is(button, a):not([hidden]) { min-height: 40px; margin-top: 3px; }
+}
 /* A game's own settings sit side by side, each showing its name over its current value. */
 dialog.game-menu .menu-row { display: flex; gap: 6px; margin-top: 8px; }
 dialog.game-menu .menu-row button:not([hidden]) {
