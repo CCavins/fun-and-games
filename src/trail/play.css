@@ -1,0 +1,66 @@
+.trail {
+  height: 100dvh;
+  max-width: 1080px;
+  margin: auto;
+  padding: calc(var(--safe-t) + 8px) 10px calc(var(--safe-b) + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: #fff;
+  background: linear-gradient(#24503f, #17332c);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  font-variant-numeric: tabular-nums;
+}
+.trail > header, .trail-stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  font-weight: 800;
+}
+.trail > header { font-size: 21px; letter-spacing: -.03em; }
+.trail > header > :last-child, .trail-stats > :last-child { justify-self: end; }
+.trail .round { background: #ffffff22; color: #fff; border-color: #ffffff33; }
+.trail-stats { font-size: 15px; }
+.trail-stats strong { font-size: 27px; line-height: 1; }
+.trail-stats .hearts { display: flex; gap: 3px; color: #ff6d8a; }
+.trail-stats .hearts span { display: flex; }
+.trail-stats .hearts .lost { color: #56776b; }
+.trail-stats .low { color: #ffb0a0; }
+.trail .field { position: relative; flex: 1; min-height: 0; border-radius: 18px; overflow: hidden; background: #7fd0ff; }
+.trail .field canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.trail .banner-note {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 92%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 30px;
+  background: #16302ae6;
+  font-weight: 750;
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.trail [hidden] { display: none !important; }
+.trail-pad { display: flex; justify-content: space-between; gap: 12px; }
+.trail-pad .arrows { display: flex; gap: 8px; touch-action: none; flex: 1.25; max-width: 260px; }
+.trail-pad button {
+  height: clamp(62px, 11dvh, 92px);
+  border: 0;
+  border-radius: 20px;
+  background: #3b7a63;
+  box-shadow: inset 0 -5px 0 #0003, inset 0 0 0 1.5px #ffffff2e;
+  color: #fff;
+  font-size: 23px;
+  font-weight: 850;
+  touch-action: none;
+}
+.trail-pad .arrows button { flex: 1; display: grid; place-items: center; }
+.trail-pad .glyph { width: 34px; height: 34px; stroke-width: 3.5; }
+.trail-pad .jump { flex: 1; max-width: 210px; background: #e8701f; }
+.trail-pad button.held { filter: brightness(1.22); translate: 0 2px; box-shadow: inset 0 -2px 0 #0003; }

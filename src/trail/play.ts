@@ -1,0 +1,278 @@
+import { icon } from '../icons.ts'
+import { buzz, comboNote, sfx } from '../game/audio.ts'
+import { Fx, ease } from '../fx.ts'
+import { mountShell } from '../shell.ts'
+import { HEIGHT, TILE, levelOf, startRun, step, type Event } from './game.ts'
+import { drawSky, drawWorld, themeOf, type View } from './render.ts'
+import { loadTrail, saveTrail } from './storage.ts'
+import './play.css'
+
+const GIFTS = { coin: '+20', shield: 'Acorn cap!', star: 'Starlight!', heart: 'Heart!' }
+
+export async function mountTrail(root: HTMLElement) {
+  const loaded = loadTrail()
+  let run = loaded.saved ?? startRun()
+  let record = loaded.best
+  let previousBest = loaded.best
+  let savedAt = 0
+  let clock = 0
+  let ending = 0
+  let pressed = false
+  let camera = -1
+  let view: View = { camera: 0, width: 360, height: HEIGHT }
+  let ratio = 1
+  const bumps = new Map<number, number>()
+  /** Everything currently pushing each control, so two fingers never cancel each other. */
+  const holds = { left: new Set<string>(), right: new Set<string>(), jump: new Set<string>() }
+
+  const shell = mountShell(root, {
+    id: 'trail',
+    name: 'Fox Trail',
+    countdown: true,
+    body: `
+      <div class="trail-stats">
+        <span class="hearts"></span>
+        <strong data-score></strong>
+        <span data-course></span>
+      </div>
+      <div class="field">
+        <canvas aria-label="The course. Tap to jump."></canvas>
+        <p class="banner-note" data-banner hidden></p>
+      </div>
+      <div class="trail-pad" role="group" aria-label="Controls">
+        <div class="arrows">
+          <button data-way="left" aria-label="Run left">${icon('left')}</button>
+          <button data-way="right" aria-label="Run right">${icon('right')}</button>
+        </div>
+        <button class="jump">Jump</button>
+      </div>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · Course ${run.level} · ${run.acorns} acorns · Best ${record.toLocaleString()}`,
+    save: persist,
+    onPause() {
+      window.clearTimeout(ending)
+      release()
+    },
+    restart() {
+      previousBest = record
+      run = startRun()
+      camera = -1
+      bumps.clear()
+      fx.clear()
+      persist()
+    },
+    onKey(event) {
+      const control = keyControl(event)
+      if (!control) return
+      event.preventDefault()
+      if (!event.repeat) hold(control, `key:${event.code}`)
+    },
+  })
+  const fx = new Fx(shell.reduce)
+  const canvas = shell.get<HTMLCanvasElement>('canvas')
+  const ctx = canvas.getContext('2d')!
+
+  function keyControl(event: KeyboardEvent): keyof typeof holds | null {
+    const key = event.key.toLowerCase()
+    if (key === 'arrowleft' || key === 'a') return 'left'
+    if (key === 'arrowright' || key === 'd') return 'right'
+    return key === ' ' || key === 'arrowup' || key === 'w' || key === 'k' ? 'jump' : null
+  }
+
+  function hold(control: keyof typeof holds, source: string) {
+    if (!shell.playing()) return
+    if (control === 'jump' && !holds.jump.size) pressed = true
+    holds[control].add(source)
+    light()
+  }
+
+  function lift(source: string) {
+    for (const set of Object.values(holds)) set.delete(source)
+    light()
+  }
+
+  function release() {
+    for (const set of Object.values(holds)) set.clear()
+    pressed = false
+    light()
+  }
+
+  function light() {
+    shell.get('[data-way="left"]').classList.toggle('held', holds.left.size > 0)
+    shell.get('[data-way="right"]').classList.toggle('held', holds.right.size > 0)
+    shell.get('.jump').classList.toggle('held', holds.jump.size > 0)
+  }
+
+  shell.listen('keyup', event => lift(`key:${event.code}`))
+
+  for (const target of [shell.get('.jump'), canvas]) {
+    target.onpointerdown = event => {
+      event.preventDefault()
+      target.setPointerCapture(event.pointerId)
+      hold('jump', `pointer:${event.pointerId}`)
+    }
+  }
+  // One thumb can slide between the two arrows without lifting.
+  const arrows = shell.get('.arrows')
+  const steer = (event: PointerEvent) => {
+    const box = arrows.getBoundingClientRect()
+    const source = `pointer:${event.pointerId}`
+    const way = event.clientX < box.left + box.width / 2 ? 'left' : 'right'
+    if (holds[way].has(source)) return
+    lift(source)
+    hold(way, source)
+  }
+  arrows.onpointerdown = event => {
+    event.preventDefault()
+    arrows.setPointerCapture(event.pointerId)
+    steer(event)
+  }
+  arrows.onpointermove = event => { if (arrows.hasPointerCapture(event.pointerId)) steer(event) }
+  for (const target of [shell.get('.jump'), canvas, arrows]) {
+    target.onpointerup = target.onpointercancel = target.onlostpointercapture = event => lift(`pointer:${event.pointerId}`)
+    target.oncontextmenu = event => event.preventDefault()
+  }
+
+  function resize() {
+    const box = canvas.getBoundingClientRect()
+    if (!box.width || !box.height) return
+    ratio = Math.min(2, window.devicePixelRatio || 1)
+    const scale = Math.min(box.width / 340, box.height / 390)
+    view = { camera: view.camera, width: box.width / scale, height: box.height / scale }
+    canvas.width = box.width * ratio
+    canvas.height = box.height * ratio
+    draw()
+  }
+
+  function hud() {
+    const text = (selector: string, value: string) => {
+      const element = shell.get(selector)
+      if (element.textContent !== value) element.textContent = value
+    }
+    text('[data-score]', run.score.toLocaleString())
+    text('[data-course]', `Course ${run.level} · ${Math.max(0, Math.ceil(run.time))}s`)
+    shell.get('[data-course]').classList.toggle('low', run.time < 10)
+    shell.hearts(run.lives)
+  }
+
+  function persist() {
+    record = saveTrail(run).best
+    hud()
+  }
+
+  let bannerTimer = 0
+  function banner(message: string) {
+    const element = shell.get('[data-banner]')
+    element.textContent = message
+    element.hidden = false
+    shell.say(message)
+    window.clearTimeout(bannerTimer)
+    bannerTimer = window.setTimeout(() => { element.hidden = true }, 1800)
+  }
+
+  function react(events: Event[]) {
+    for (const event of events) {
+      if (event.type === 'jump') sfx('hop')
+      else if (event.type === 'spring') {
+        sfx('power')
+        fx.ring(run.x, run.y, '#ff9aa4', 40)
+      } else if (event.type === 'coin') {
+        sfx('coin')
+        fx.burst(event.x, event.y, ['#ffd23f', '#fff'], { count: 5, speed: 90 })
+      } else if (event.type === 'stomp') {
+        comboNote(event.combo)
+        buzz(20)
+        fx.burst(event.x, event.y, ['#fff', '#ffd23f', '#c99bd6'], { count: 14, speed: 180 })
+        fx.float(event.x, event.y - 20, event.combo > 1 ? `+${event.gained} x${event.combo}` : `+${event.gained}`, '#fff', 17)
+        fx.hitStop(0.05)
+      } else if (event.type === 'bump') {
+        bumps.set(levelOf(run).blocks.findIndex(block => block.col === Math.floor(event.x / TILE) && block.row === event.y / TILE), clock)
+        sfx(event.gift && event.gift !== 'coin' ? 'power' : event.gift ? 'coin' : 'brick')
+        if (event.gift) fx.float(event.x, event.y - 8, GIFTS[event.gift], '#ffe36a', event.gift === 'coin' ? 15 : 20)
+      } else if (event.type === 'block') {
+        sfx('boom')
+        fx.shake(0.35)
+        fx.float(run.x, run.y - 50, 'Cap lost!', '#ffd9a0', 18)
+      } else if (event.type === 'hurt') {
+        sfx('hurt')
+        buzz(60)
+        fx.shake(0.6)
+        fx.hitStop(0.08)
+        fx.burst(run.x, run.y - 16, ['#ff8a2b', '#fff'], { count: 16, speed: 200 })
+      } else if (event.type === 'fall') {
+        sfx('leak')
+        buzz(60)
+        camera = -1
+        banner('Down the pit!')
+      } else if (event.type === 'late') {
+        sfx('deny')
+        banner('Out of time! 30 more seconds')
+      } else if (event.type === 'check') {
+        sfx('perfect')
+        fx.float(run.x, run.y - 66, 'Checkpoint', '#ffe36a', 20)
+      } else if (event.type === 'clear') {
+        sfx('fanfare')
+        fx.burst(run.x, run.y - 60, ['#ffd23f', '#ff5a68', '#21cdb9', '#fff'], { count: 60, speed: 300 })
+        banner(`Course ${event.level} clear! +${event.bonus}`)
+        persist()
+      } else if (event.type === 'level') {
+        camera = -1
+        bumps.clear()
+        fx.clear()
+        banner(`Course ${event.level}: ${themeOf(event.level).name}`)
+        persist()
+      } else if (event.type === 'over') {
+        sfx('boom')
+        fx.shake(0.9)
+        persist()
+        ending = window.setTimeout(shell.showMenu, shell.reduce ? 200 : 900)
+      }
+    }
+  }
+
+  function draw() {
+    const level = levelOf(run)
+    const wanted = Math.max(0, Math.min(level.cols * TILE - view.width, run.x - view.width * 0.36))
+    if (camera < 0) camera = wanted
+    view.camera = camera
+    const scale = canvas.width / view.width
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    fx.begin(ctx)
+    // The course sits at the foot of the canvas, with any spare room as sky.
+    ctx.translate(0, view.height - HEIGHT)
+    drawSky(ctx, view, run.level, shell.reduce ? 0 : clock)
+    ctx.translate(-camera, 0)
+    drawWorld(ctx, run, view, clock, shell.reduce, bumps)
+    fx.end(ctx)
+  }
+
+  const watcher = new ResizeObserver(resize)
+  watcher.observe(canvas)
+  shell.onDestroy(() => {
+    watcher.disconnect()
+    window.clearTimeout(ending)
+    window.clearTimeout(bannerTimer)
+  })
+
+  shell.loop((dt, now) => {
+    clock += dt
+    const move = fx.step(dt)
+    const wanted = Math.max(0, Math.min(levelOf(run).cols * TILE - view.width, run.x - view.width * 0.36 + run.facing * 14))
+    camera = camera < 0 || shell.reduce ? wanted : ease(camera, wanted, dt, 8)
+    if (!move || run.over) return
+    const events = step(run, { left: holds.left.size > 0, right: holds.right.size > 0, jump: holds.jump.size > 0, press: pressed }, move)
+    pressed = false
+    react(events)
+    hud()
+    if (!run.over && now - savedAt > 800) {
+      savedAt = now
+      saveTrail(run)
+    }
+  }, draw)
+  resize()
+  hud()
+  shell.start()
+  return shell
+}

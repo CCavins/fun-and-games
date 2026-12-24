@@ -1,0 +1,244 @@
+import { icon } from '../icons.ts'
+import { buzz, comboNote, sfx } from '../game/audio.ts'
+import { Fx } from '../fx.ts'
+import { mountShell, sharpCanvas } from '../shell.ts'
+import { H, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
+import { CAPSULES, drawSpace, drawWorld, skyOf } from './render.ts'
+import { loadNova, saveNova } from './storage.ts'
+import './play.css'
+
+const KEYS: Record<string, [number, number]> = {
+  arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0],
+  arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1],
+}
+
+export async function mountNova(root: HTMLElement) {
+  const loaded = loadNova()
+  let run = loaded.saved ?? startRun()
+  let record = loaded.best
+  let previousBest = loaded.best
+  let savedAt = 0
+  let clock = 0
+  let ending = 0
+  let lean = 0
+  let flash = 0
+  const held = new Set<string>()
+  /** How far the finger has asked the ship to travel and it hasn't yet. */
+  let pending = { dx: 0, dy: 0 }
+
+  const shell = mountShell(root, {
+    id: 'nova',
+    name: 'Nova Wing',
+    countdown: true,
+    body: `
+      <div class="nova-stats">
+        <span class="hearts"></span>
+        <strong data-score></strong>
+        <span>${icon('trophy')} <b data-best></b></span>
+      </div>
+      <div class="field">
+        <canvas aria-label="Open space. Drag to fly, or use the arrow keys. The ship fires by itself."></canvas>
+        <div class="boss-bar" data-boss hidden><i></i></div>
+        <p class="banner-note" data-banner hidden></p>
+      </div>
+      <div class="nova-foot">
+        <span><b data-stage></b><small data-chain></small></span>
+        <p class="hint">Drag anywhere to fly</p>
+        <button data-bomb><b>Bomb</b><small data-bombs></small></button>
+      </div>`,
+    isOver: () => run.over,
+    score: () => run.score,
+    previousBest: () => previousBest,
+    summary: () => `${run.score.toLocaleString()} points · Stage ${run.stage} · Best ${record.toLocaleString()}`,
+    save: persist,
+    onPause() {
+      window.clearTimeout(ending)
+      held.clear()
+      pending = { dx: 0, dy: 0 }
+    },
+    restart() {
+      previousBest = record
+      run = startRun()
+      fx.clear()
+      persist()
+    },
+    onKey(event) {
+      const key = event.key.toLowerCase()
+      if (KEYS[key]) held.add(key)
+      else if (key === ' ' || key === 'b') {
+        if (!event.repeat) blast()
+      } else return
+      event.preventDefault()
+    },
+  })
+  const fx = new Fx(shell.reduce)
+  const canvas = shell.get<HTMLCanvasElement>('canvas')
+  const ctx = sharpCanvas(canvas, W, H)
+  shell.listen('keyup', event => held.delete(event.key.toLowerCase()))
+
+  // Relative dragging: the ship moves as the finger does, so it is never hidden underneath.
+  let from: { id: number; x: number; y: number } | null = null
+  const field = shell.get('.field')
+  field.onpointerdown = event => {
+    if (from) return
+    field.setPointerCapture(event.pointerId)
+    from = { id: event.pointerId, x: event.clientX, y: event.clientY }
+  }
+  field.onpointermove = event => {
+    if (!from || event.pointerId !== from.id) return
+    const unit = W / canvas.getBoundingClientRect().width * 1.25
+    if (shell.playing()) {
+      pending.dx += (event.clientX - from.x) * unit
+      pending.dy += (event.clientY - from.y) * unit
+    }
+    from = { id: from.id, x: event.clientX, y: event.clientY }
+  }
+  field.onpointerup = field.onpointercancel = field.onlostpointercapture = event => {
+    if (from?.id !== event.pointerId) return
+    from = null
+    pending = { dx: 0, dy: 0 }
+  }
+  // Fires on touch down, so a second finger can bomb while the first one flies.
+  shell.get('[data-bomb]').onpointerdown = event => {
+    event.preventDefault()
+    blast()
+  }
+  shell.get('[data-bomb]').onclick = event => { if (!event.detail) blast() }
+
+  function blast() {
+    if (!shell.playing()) return
+    const events = bomb(run)
+    if (!events.length) return sfx('deny')
+    react(events)
+    hud()
+  }
+
+  function hud() {
+    const text = (selector: string, value: string) => {
+      const element = shell.get(selector)
+      if (element.textContent !== value) element.textContent = value
+    }
+    text('[data-score]', run.score.toLocaleString())
+    text('[data-best]', Math.max(record, run.score).toLocaleString())
+    text('[data-stage]', `Stage ${run.stage}`)
+    text('[data-chain]', multiplier(run) > 1 ? `Chain x${multiplier(run)}` : skyOf(run.stage).name)
+    text('[data-bombs]', '●'.repeat(run.bombs) || 'none')
+    shell.get('[data-bomb]').ariaDisabled = String(!run.bombs)
+    shell.get('[data-bomb]').ariaLabel = `Bomb, ${run.bombs} left`
+    const boss = bossOf(run)
+    const bar = shell.get('[data-boss]')
+    bar.hidden = !boss
+    if (boss) bar.querySelector('i')!.style.scale = `${Math.max(0, boss.hp / boss.max)} 1`
+    shell.hearts(run.lives)
+  }
+
+  function persist() {
+    record = saveNova(run).best
+    hud()
+  }
+
+  let bannerTimer = 0
+  function banner(message: string) {
+    const element = shell.get('[data-banner]')
+    element.textContent = message
+    element.hidden = false
+    shell.say(message)
+    window.clearTimeout(bannerTimer)
+    bannerTimer = window.setTimeout(() => { element.hidden = true }, 1800)
+  }
+
+  function react(events: Event[]) {
+    for (const event of events) {
+      if (event.type === 'spark') fx.burst(event.x, event.y, '#fff6a8', { count: 3, speed: 90, size: 2.5, life: 0.25, gravity: 0 })
+      else if (event.type === 'boom') {
+        const big = event.size > 28
+        fx.burst(event.x, event.y, ['#ffd23f', '#ff8a3d', '#fff'], { count: big ? 46 : 12, speed: big ? 300 : 160, gravity: 0 })
+        fx.ring(event.x, event.y, '#ffdf8a', event.size * 2)
+        if (event.points >= 100) fx.float(event.x, event.y - 10, `+${event.points}`, '#ffd23f', 18)
+        if (big) {
+          fx.shake(0.7)
+          fx.hitStop(0.1)
+          sfx('boom')
+        } else sfx('kill')
+      } else if (event.type === 'pickup') {
+        sfx('power')
+        const { label, color } = CAPSULES[event.kind]
+        fx.float(run.x + 20, run.y - 30, event.bonus ? `+${event.bonus}` : label, color, 19)
+        fx.ring(run.x, run.y, color, 48)
+      } else if (event.type === 'hurt') {
+        sfx('hurt')
+        buzz(60)
+        fx.shake(0.7)
+        fx.hitStop(0.1)
+        fx.burst(run.x, run.y, ['#f4f7ff', '#ff8a3d', '#5ad7ff'], { count: 24, speed: 230, gravity: 0 })
+        shell.say(`${run.lives} lives left.`)
+      } else if (event.type === 'block') {
+        sfx('boom')
+        fx.shake(0.4)
+        fx.ring(run.x, run.y, '#a8ffc4', 80)
+      } else if (event.type === 'bomb') {
+        flash = 1
+        sfx('boom')
+        buzz([30, 40, 60])
+        fx.shake(0.8)
+        fx.ring(run.x, run.y, '#fff', 420)
+      } else if (event.type === 'boss') {
+        sfx('leak')
+        banner('Mothership incoming!')
+      } else if (event.type === 'stage') {
+        sfx('fanfare')
+        comboNote(6)
+        banner(`Stage ${event.stage}: ${skyOf(event.stage).name} +${event.bonus}`)
+        persist()
+      } else {
+        persist()
+        ending = window.setTimeout(shell.showMenu, shell.reduce ? 200 : 1000)
+      }
+    }
+  }
+
+  function draw() {
+    fx.begin(ctx)
+    drawSpace(ctx, run.stage, shell.reduce ? 0 : clock)
+    drawWorld(ctx, run, clock, shell.reduce, lean)
+    if (flash > 0 && !shell.reduce) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${flash * 0.6})`
+      ctx.fillRect(-20, -20, W + 40, H + 40)
+    }
+    fx.end(ctx)
+  }
+
+  shell.onDestroy(() => {
+    window.clearTimeout(ending)
+    window.clearTimeout(bannerTimer)
+  })
+
+  shell.loop((dt, now) => {
+    clock += dt
+    flash = Math.max(0, flash - dt * 3)
+    const move = fx.step(dt)
+    if (!move || run.over) return
+    let dx = pending.dx
+    let dy = pending.dy
+    for (const key of held) {
+      dx += KEYS[key]![0] * 270 * move
+      dy += KEYS[key]![1] * 270 * move
+    }
+    const before = { x: run.x, y: run.y }
+    const events = step(run, { dx, dy }, move)
+    // Carry over what top speed couldn't cover, but not so much that the ship trails far behind the finger.
+    // A ship that didn't budge is against an edge, and owes nothing on that axis.
+    const owed = (asked: number, moved: number) => from && moved ? Math.max(-60, Math.min(60, asked - moved)) : 0
+    pending = { dx: owed(pending.dx, run.x - before.x), dy: owed(pending.dy, run.y - before.y) }
+    lean += (Math.max(-0.22, Math.min(0.22, (run.y - before.y) * 0.05)) - lean) * Math.min(1, move * 12)
+    react(events)
+    hud()
+    if (!run.over && now - savedAt > 800) {
+      savedAt = now
+      saveNova(run)
+    }
+  }, draw)
+  hud()
+  shell.start()
+  return shell
+}

@@ -1,9 +1,12 @@
 # Fun & Games
 
-A portrait-first arcade with sixteen games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
+A portrait-first arcade with nineteen games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
 **New**
 
+- **Rumble Ridge** (`#/play/ridge`): an endless monster truck drive. Crush cars, jump mines, collect fuel and land flips for a burst of nitro.
+- **Fox Trail** (`#/play/trail`): a run-and-jump platformer. Stomp critters, open golden blocks and reach the flag on course after course.
+- **Nova Wing** (`#/play/nova`): a side-scrolling space shooter with wingmen, bombs and a mothership at the end of each stage.
 - **Rampart Rush** (`#/play/rampart`): a side-scrolling castle defense. Lead a hero, send troops, hold outposts and choose upgrades between waves.
 - **Firefly Swarm** (`#/play/swarm`): walk while your powers fire on their own. Collect light, combine powers and outlast the bugs.
 - **Comet Golf** (`#/play/comet`): sling a comet around planets and into the cup. Every run is a new nine-hole course.
@@ -80,4 +83,4 @@ Then add the game to `library()` in `src/games.ts`, its medal scores to `src/med
 
 ## Credits
 
-Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. The covers, most of the game art and the two music loops were generated with Higgsfield.
+Word Vine's list has about 248,000 words of 3 to 15 letters. It combines ENABLE, which is in the public domain, SCOWL (see `src/words/SCOWL-license.txt`) and some newer everyday words, with slurs and vulgar words removed. Most covers and game art and the two music loops were generated with Higgsfield. Rumble Ridge, Fox Trail and Nova Wing use original canvas drawings for both gameplay and covers.
