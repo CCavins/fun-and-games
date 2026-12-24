@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { MAX_LEVEL, NO_LEVELS, UPGRADES, earnings, metres, price, startFlight, step as fly, tap, type Levels } from '../src/fling/game.ts'
+import { clearCamp, loadCamp, saveCamp } from '../src/fling/storage.ts'
+import { BRANCH, WATER, score, startSwing, step as swing, target } from '../src/swing/game.ts'
+import { loadSwinging, saveSwinging } from '../src/swing/storage.ts'
+
+const storage = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: (key: string) => storage.get(key) ?? null,
+  setItem: (key: string, value: string) => storage.set(key, value),
+} })
+
+const dt = 1 / 60
+
+function flight(levels: Levels, seed: number) {
+  const run = startFlight(levels, seed)
+  run.swing = 0.65
+  tap(run)
+  run.swing = 0.8
+  tap(run)
+  let time = 0
+  while (run.phase === 'flight' && time < 600) {
+    time += dt
+    fly(run, run.vy < -40 && run.y < 200, dt)
+  }
+  return run
+}
+
+test('two taps fire the cannon, and every flight comes to rest', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const run = flight(NO_LEVELS, seed)
+    assert.equal(run.phase, 'done', `seed ${seed}`)
+    assert.ok(metres(run) >= 25, `seed ${seed} flew ${metres(run)} m`)
+  }
+})
+
+test('upgrades carry the penguin much farther', () => {
+  const full = Object.fromEntries(UPGRADES.map(item => [item.id, MAX_LEVEL])) as Levels
+  const average = (levels: Levels) => Array.from({ length: 20 }, (_, i) => metres(flight(levels, i + 1))).reduce((a, b) => a + b, 0) / 20
+  const bare = average(NO_LEVELS)
+  const kitted = average(full)
+  assert.ok(bare < 200, `bare ${bare}`)
+  assert.ok(kitted > bare * 5, `kitted ${kitted} against ${bare}`)
+})
+
+test('the first flight earns enough for an upgrade, and milestones pay once', () => {
+  const run = flight(NO_LEVELS, 3)
+  run.x = 65 * 12
+  const first = earnings(run, 0)
+  assert.ok(first.picked + first.distance + first.bonus >= price(0)!)
+  assert.equal(earnings(run, 70).bonus, 0)
+  assert.equal(price(MAX_LEVEL), null)
+})
+
+test('workshop progress is saved, and a reset keeps only the record', () => {
+  storage.clear()
+  saveCamp({ best: 420, coins: 90, levels: { ...NO_LEVELS, cannon: 3, magnet: 99 }, flights: 7 })
+  assert.equal(loadCamp().levels.magnet, MAX_LEVEL)
+  assert.equal(loadCamp().levels.cannon, 3)
+  clearCamp()
+  assert.deepEqual(loadCamp(), { best: 420, coins: 0, levels: NO_LEVELS, flights: 0 })
+})
+
+test('the monkey waits on its branch, then grabs the circled vine', () => {
+  const run = startSwing(5)
+  for (let i = 0; i < 60; i++) swing(run, false, dt)
+  assert.deepEqual([run.x, run.y, run.started], [BRANCH.x, BRANCH.y, false])
+  assert.equal(target(run), 0)
+  const events = swing(run, true, dt)
+  assert.ok(events.some(event => event.type === 'grab'))
+  assert.equal(run.held, 0)
+  for (let i = 0; i < 600; i++) swing(run, true, dt)
+  assert.equal(run.over, false, 'a held vine never drops the monkey in the river')
+  assert.ok(run.y < WATER - 40)
+})
+
+test('good timing swings a long way, and letting go for good ends in the river', () => {
+  let longest = 0
+  for (let seed = 1; seed <= 8; seed++) {
+    const run = startSwing(seed)
+    let holding = true
+    let wait = 0
+    for (let t = 0; t < 120 && !run.over; t += dt) {
+      if (run.held >= 0) {
+        const anchor = run.anchors[run.held]!
+        if (Math.atan2(run.x - anchor.x, run.y - anchor.y) > 0.5 && run.vx > 0) {
+          holding = false
+          wait = 0.14
+        }
+      } else if (!holding) {
+        wait -= dt
+        if (wait <= 0 && run.vy > -120) holding = true
+      }
+      swing(run, holding, dt)
+    }
+    longest = Math.max(longest, score(run))
+    for (let t = 0; t < 10 && !run.over; t += dt) swing(run, false, dt)
+    assert.equal(run.over, true)
+  }
+  assert.ok(longest > 500, `best ${longest}`)
+})
+
+test('the swinging record only goes up', () => {
+  storage.clear()
+  saveSwinging(300, 250)
+  saveSwinging(120, 100)
+  assert.deepEqual(loadSwinging(), { best: 300, distance: 250 })
+})

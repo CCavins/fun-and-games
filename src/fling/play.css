@@ -1,0 +1,61 @@
+.fling {
+  color: #fff;
+  background: linear-gradient(#2a62b8, #123266);
+  touch-action: none;
+  --ratio: 360 / 520;
+}
+.fling .round { background: #ffffff26; color: #fff; border-color: #ffffff3d; }
+.fling .field { touch-action: none; }
+.fling .field canvas { border-radius: 20px; }
+.fling-coin { display: inline-block; flex: none; width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd23f 45%, #c98a00); }
+.fling-foot { flex: none; display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; }
+.fling-foot .fuel { display: grid; gap: 3px; font-weight: 800; font-size: 12px; color: #bcd6ff; }
+.fling-foot .fuel span { height: 11px; border-radius: 8px; background: #0b214a; overflow: hidden; }
+.fling-foot .fuel i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a3d, #ffd23f); transform-origin: left; }
+.fling-foot .hint { margin: 0; font-weight: 750; font-size: 14px; text-align: center; line-height: 1.25; }
+.fling-foot button { min-width: 100px; height: 46px; border: 0; border-radius: 16px; background: #ffb02e; box-shadow: inset 0 -4px 0 #0002; color: #3a2400; font-weight: 850; font-size: 16px; }
+.fling-foot button[hidden] { display: block !important; visibility: hidden; }
+
+.fling .sheet.fling-shop {
+  position: absolute;
+  inset: calc(var(--safe-t) + 60px) 10px calc(var(--safe-b) + 8px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  max-width: 480px;
+  margin: auto;
+  padding: 14px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+.fling [hidden] { display: none !important; }
+.fling-shop h2 { text-align: center; }
+.fling-shop p { margin: 0 !important; text-align: center; }
+.fling-shop .far { font-size: clamp(34px, 7dvh, 56px); font-weight: 900; line-height: 1; color: var(--menu-ink); }
+.fling-shop .earned { font-size: 13px; }
+.fling-shop .rewards { margin: 0; }
+.fling-shop .bank { font-weight: 750; }
+.fling-shop .bank b { color: var(--menu-ink); }
+.fling-shop ul:not(.rewards) { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-height: 0; overflow: auto; touch-action: pan-y; }
+.fling-shop li:not(.rewards li) { display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 12px; border-radius: 14px; background: color-mix(in srgb, var(--menu-link) 10%, transparent); text-align: left; }
+.fling-shop li span { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
+.fling-shop li b { color: var(--menu-ink); font-size: 15px; }
+.fling-shop li small { color: var(--menu-muted); font-size: 12px; }
+.fling-shop li em { display: flex; gap: 3px; width: 100%; margin-top: 3px; }
+.fling-shop li em i { width: 14px; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--menu-muted) 30%, transparent); }
+.fling-shop li em i.on { background: #ffb02e; }
+.fling-shop li button { flex: none; min-width: 74px; min-height: 42px; border: 0; border-radius: 12px; background: #ffd23f; color: #3a2800; font-weight: 850; font-size: 15px; }
+.fling-shop li button:disabled { background: color-mix(in srgb, var(--menu-muted) 18%, transparent); color: var(--menu-muted); }
+.fling-shop .primary { flex: none; margin: 0; }
+/* Small phones drop the descriptions so all five upgrades fit without scrolling. */
+@media (max-height: 640px) {
+  .fling-shop li small, .fling-shop .earned { display: none; }
+  .fling .sheet.fling-shop { padding: 8px 10px; gap: 5px; }
+  .fling-shop li:not(.rewards li) { padding-block: 2px; }
+  .fling-shop li button { min-height: 36px; }
+  .fling-shop li em { margin-top: 0; }
+  .fling-shop h2 { font-size: 19px; }
+  .fling-shop .rewards li { padding-block: 4px; font-size: 13px; }
+}

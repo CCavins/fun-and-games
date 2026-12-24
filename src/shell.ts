@@ -41,6 +41,10 @@ export interface Shell {
   playing(): boolean
   showMenu(): void
   start(): void
+  /** Record a finished run, for games that offer a quick retry of their own. Returns any new rewards as list items. */
+  conclude(): string
+  /** Get ready for that retry. */
+  renew(): void
   say(message: string): void
   hearts(lives: number, max?: number): void
   loop(step: (dt: number, now: number) => void, draw: () => void): void
@@ -228,6 +232,16 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
     playing,
     showMenu,
     start: begin,
+    conclude() {
+      const rewards = settled ? [] : settle(id, options.score(), options.previousBest(), true)
+      settled = true
+      if (rewards.length) sfx('fanfare')
+      return rewardList(rewards)
+    },
+    renew() {
+      settled = false
+      reseed()
+    },
     say(message) { get('[role=status]').textContent = message },
     hearts(lives, max = 3) {
       const box = get('.hearts')

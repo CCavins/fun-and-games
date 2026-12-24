@@ -109,6 +109,8 @@ export const GAME_NAMES: Record<GameId, string> = {
   golf: 'Card Golf',
   blackjack: 'Blackjack',
   pinball: 'Pinball',
+  fling: 'Penguin Fling',
+  swing: 'Vine Swing',
 }
 
 /** The day's featured game, never the same two days running. */

@@ -28,6 +28,8 @@ import { clearPeaks, loadPeaks } from './peaks/storage.ts'
 import { clearGolf, loadGolf } from './golf/storage.ts'
 import { clearBlackjack, loadBlackjack } from './blackjack/storage.ts'
 import { clearPinball, loadPinball } from './pinball/storage.ts'
+import { clearCamp, loadCamp } from './fling/storage.ts'
+import { clearSwinging, loadSwinging } from './swing/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -57,7 +59,38 @@ export function library() {
   const golf = loadGolf()
   const blackjack = loadBlackjack()
   const pinball = loadPinball()
+  const fling = loadCamp()
+  const swing = loadSwinging()
   return [
+    {
+      id: 'fling' as const, daily: true, mount: async (app: HTMLElement) => (await import('./fling/play.ts')).mountFling(app),
+      name: 'Penguin Fling', category: 'Action',
+      description: 'Fire a penguin from a cannon and see how far it goes.',
+      best: fling.best, saved: false,
+      note: fling.flights ? `Best ${fling.best.toLocaleString()} m` : '',
+      reset: clearCamp,
+      rules: [
+        'Tap once to set the angle and again to set the power. More power shows red.',
+        'Hold anywhere to fire the jetpack. When the boost runs out, holding spreads the scarf and slows your fall.',
+        'Trampolines and balloons send you on, snowmen slow you down, and coins are worth grabbing.',
+        'Spend coins on a bigger cannon, more boost, a better glider, a bouncier belly or a coin magnet. Passing new distances pays a bonus.',
+        'Your score is your longest flight in metres.',
+      ],
+    },
+    {
+      id: 'swing' as const, daily: true, mount: async (app: HTMLElement) => (await import('./swing/play.ts')).mountSwing(app),
+      name: 'Vine Swing', category: 'Action',
+      description: 'Hold to grab a vine, let go to fly. How far can you get?',
+      best: swing.best, saved: false,
+      note: swing.distance ? `Farthest ${swing.distance.toLocaleString()} m` : '',
+      reset: clearSwinging,
+      rules: [
+        'Hold anywhere to leap and grab the circled vine. Let go to fly, and hold again to catch the next one.',
+        'Let go as you swing upward to fly furthest.',
+        'Grab bananas for 5 points each, and bump a toucan for a free boost.',
+        'Your score is the metres you travel plus your bananas. Falling in the river ends the run, and one tap starts another.',
+      ],
+    },
     {
       id: 'pinball' as const, daily: true, mount: async (app: HTMLElement) => (await import('./pinball/play.ts')).mountPinball(app),
       name: 'Pinball', category: 'Action',

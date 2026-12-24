@@ -1,5 +1,7 @@
 /** Words people might type that aren't in a game's name or description. */
 const ALSO: Record<string, string> = {
+  fling: 'launch cannon penguin flying distance upgrades coins flash toss learn to fly',
+  swing: 'rope swing monkey jungle one touch tap hold stickman hook',
   pinball: 'pin ball flippers bumpers arcade table space haunted jungle ghost multiball',
   solitaire: 'klondike cards patience card game',
   peaks: 'tripeaks cards pyramid card game',
