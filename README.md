@@ -8,6 +8,9 @@ A portrait-first arcade with twenty-seven games. Search, pick a group, or choose
 - **TriPeaks** (`#/play/peaks`): clear three peaks by playing cards one rank away from the waste.
 - **Card Golf** (`#/play/golf`): clear seven columns by playing one rank up or down.
 - **Blackjack** (`#/play/blackjack`): hit or stand to beat the dealer without going over 21.
+- **Spider** (`#/play/spider`): build one-suit runs from king to ace, with one, two or four suits.
+- **FreeCell** (`#/play/freecell`): sort an open deal using four free cells, with a solver behind the hints.
+- **Video Poker** (`#/play/poker`): Jacks or Better, holding and drawing for the best hand.
 - **Burrow Sweep** (`#/play/sweep`): uncover a moonlit meadow, flag the buried bombs and clear every safe tile.
 - **Pantry Panic** (`#/play/pantry`): a maze chase. Gobble every crumb while four cats hunt you, and grab cheese to turn the tables.
 - **Gem Drop** (`#/play/gems`): falling-block puzzle with hold, a ghost piece, T-spins and combos in a crystal cave.
