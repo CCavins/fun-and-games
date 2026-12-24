@@ -28,15 +28,19 @@
 }
 .trail .acorns { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 20px; background: #16302acc; font-size: 14px; font-weight: 800; pointer-events: none; }
 .trail .acorns i { width: 13px; height: 15px; border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%; background: linear-gradient(#7a4a22 38%, #e0a04a 38%); }
+.trail .golds { position: absolute; top: 10px; right: 10px; display: flex; gap: 4px; padding: 6px 9px; border-radius: 20px; background: #16302acc; pointer-events: none; }
+.trail .golds i { width: 13px; height: 15px; border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%; background: #ffffff38; }
+.trail .golds i.found { background: linear-gradient(#b9741c 38%, #ffd23f 38%); box-shadow: 0 0 8px #ffd23f; }
 .trail .coach { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; width: max-content; max-width: 92%; margin: 0; padding: 8px 16px; border-radius: 30px; background: #16302ae6; color: #ffe9a0; font-weight: 750; font-size: 15px; text-align: center; pointer-events: none; }
 .trail-stats .low { animation: trail-low .45s infinite alternate; }
 @keyframes trail-low { to { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .trail-stats .low { animation: none; } }
 .trail [hidden] { display: none !important; }
-.trail-pad { display: flex; justify-content: space-between; gap: 12px; }
-.trail-pad .arrows { display: flex; gap: 8px; touch-action: none; flex: 1.25; max-width: 260px; }
+.trail-pad { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+/* The arrows also answer just above themselves, so a thumb that drifts upward still steers. */
+.trail-pad .arrows { display: flex; gap: 6px; touch-action: none; flex: 1.5; max-width: 320px; margin-top: -16px; padding-top: 16px; position: relative; }
 .trail-pad button {
-  height: clamp(62px, 11dvh, 92px);
+  height: clamp(70px, 12.5dvh, 108px);
   border: 0;
   border-radius: 20px;
   background: #3b7a63;
@@ -66,7 +70,7 @@
   .trail-stats { grid-area: stats; grid-template-columns: 1fr; justify-items: end; align-content: start; row-gap: 6px; text-align: right; }
   .trail .field { grid-area: field; }
   .trail-pad { display: contents; }
-  .trail-pad .arrows { grid-area: arrows; align-self: end; max-width: none; }
+  .trail-pad .arrows { grid-area: arrows; align-self: end; max-width: none; margin: 0; padding: 0; }
   .trail-pad .jump { grid-area: jump; align-self: end; max-width: none; }
   .trail-pad button { height: clamp(64px, 34dvh, 120px); }
 }

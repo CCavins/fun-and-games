@@ -15,12 +15,22 @@ const BUFFER = 0.13
 export const CLEAR_TIME = 1.7
 /** Every this many acorns earns a treat: a heart back, or points when hearts are full. */
 export const TREAT = 25
+/** Every fourth course ends with the Badger King. */
+export const BOSS_EVERY = 4
+/** Half the Badger King's width, and his height. */
+export const BOSS_HALF = 28
+export const BOSS_TALL = 42
+/** Saved runs from older course layouts restart their course. */
+const COURSES = 2
 
-export type Gift = 'coin' | 'shield' | 'star' | 'heart'
+export type Gift = 'coin' | 'shield' | 'star' | 'heart' | 'gold'
 export interface Block { col: number; row: number; gift?: Gift }
 export interface Ledge { col: number; row: number; width: number }
 export interface Lift { from: number; to: number; y: number; width: number; rate: number; phase: number }
-export interface Critter { kind: 'hog' | 'bee'; x: number; y: number }
+export interface Critter { kind: 'hog' | 'bee' | 'frog' | 'crow'; x: number; y: number }
+/** A golden acorn: out in the open, or tucked inside a block. */
+export interface Gold { x: number; y: number; block?: number }
+export interface Arena { from: number; to: number; y: number }
 
 export interface Level {
   cols: number
@@ -33,13 +43,16 @@ export interface Level {
   springs: Set<number>
   coins: { x: number; y: number }[]
   critters: Critter[]
+  golds: Gold[]
+  arena?: Arena
   checkpoint: number
   goal: number
   /** Seconds allowed. */
   time: number
 }
 
-export interface Foe { x: number; y: number; dir: -1 | 1; gone: boolean }
+export interface Foe { x: number; y: number; dir: -1 | 1; gone: boolean; vy?: number; wait?: number }
+export interface Boss { x: number; dir: -1 | 1; hp: number; state: 'walk' | 'rear' | 'charge' | 'dizzy' | 'hurt' | 'gone'; t: number; armed?: boolean }
 
 export interface Run {
   seed: number
@@ -61,6 +74,10 @@ export interface Run {
   taken: number[]
   used: number[]
   foes: Foe[]
+  /** Golden acorns found on this course. */
+  golds: number[]
+  boss: Boss | null
+  version: number
   shield: boolean
   star: number
   safe: number
@@ -88,6 +105,11 @@ export type Event =
   | { type: 'bump'; x: number; y: number; gift?: Gift }
   | { type: 'clear'; level: number; bonus: number }
   | { type: 'level'; level: number }
+  | { type: 'gold'; x: number; y: number; found: number }
+  | { type: 'secrets' }
+  | { type: 'charge' }
+  | { type: 'bossHit'; x: number; y: number; hp: number }
+  | { type: 'bossDown'; x: number; y: number; bonus: number }
 
 const cache = new Map<string, Level>()
 
@@ -98,17 +120,22 @@ export function buildLevel(seed: number, level: number): Level {
   if (known) return known
   const random = seeded(seed + level * 7919)
   const pick = (low: number, high: number) => low + Math.floor(random() * (high - low + 1))
-  const made: Level = { cols: 0, ground: [], blocks: [], ledges: [], lifts: [], spikes: new Set(), springs: new Set(), coins: [], critters: [], checkpoint: 0, goal: 0, time: 0 }
+  const made: Level = { cols: 0, ground: [], blocks: [], ledges: [], lifts: [], spikes: new Set(), springs: new Set(), coins: [], critters: [], golds: [], checkpoint: 0, goal: 0, time: 0 }
   let height = 10
   const col = () => made.ground.length
   const lay = (count: number, row = height) => { for (let i = 0; i < count; i++) made.ground.push(row) }
   const coin = (c: number, y: number) => made.coins.push({ x: (c + 0.5) * TILE, y })
+  // Places a golden acorn could go. Higher ranks are trickier, so they are chosen first.
+  const spots: (Gold & { rank: number })[] = []
+  const spot = (c: number, y: number, rank: number, block?: number) => spots.push({ x: (c + 0.5) * TILE, y: Math.max(24, y), rank, block })
 
   const chunks: Record<string, () => void> = {
     run() {
       const start = col()
       const width = pick(4, 6)
       lay(width)
+      // Only a full jump reaches this high.
+      spot(start + width / 2 - 0.5, height * TILE - 122, 0)
       if (random() < 0.8) for (let i = 1; i < width - 1; i++) coin(start + i, height * TILE - 20)
     },
     step() {
@@ -116,6 +143,7 @@ export function buildLevel(seed: number, level: number): Level {
       height = Math.max(7, Math.min(10, height + rise))
       const start = col()
       lay(4)
+      spot(start + 2, height * TILE - 122, 0)
       if (random() < 0.5) coin(start + 2, height * TILE - 48)
     },
     pit() {
@@ -123,12 +151,14 @@ export function buildLevel(seed: number, level: number): Level {
       const start = col()
       lay(width, ROWS)
       for (let i = 0; i < width; i++) coin(start + i, height * TILE - 58 - Math.sin((i + 0.5) / width * Math.PI) * 26)
+      spot(start + (width - 1) / 2, height * TILE - 126, 1)
       if (random() < 0.4) height = Math.min(10, height + 1)
       lay(4)
     },
     hogs() {
       const start = col()
       lay(8)
+      spot(start + 3, height * TILE - 122, 0)
       const count = level >= 4 && random() < 0.6 ? 2 : 1
       for (let i = 0; i < count; i++) made.critters.push({ kind: 'hog', x: (start + 5 + i * 2) * TILE, y: height * TILE })
     },
@@ -138,12 +168,29 @@ export function buildLevel(seed: number, level: number): Level {
       // High enough that running underneath is always safe. Jumping at it is the gamble.
       made.critters.push({ kind: 'bee', x: (start + 4) * TILE, y: height * TILE - 78 })
       coin(start + 4, height * TILE - 128)
+      // Bounce off the bee to get up there.
+      spot(start + 4, height * TILE - 164, 3)
+    },
+    frogs() {
+      const start = col()
+      lay(9)
+      made.critters.push({ kind: 'frog', x: (start + 6) * TILE, y: height * TILE })
+      coin(start + 3, height * TILE - 40)
+      spot(start + 5, height * TILE - 124, 0)
+    },
+    crow() {
+      const start = col()
+      lay(9)
+      made.critters.push({ kind: 'crow', x: (start + 5) * TILE, y: height * TILE - 100 })
+      for (let i = 3; i < 7; i += 3) coin(start + i, height * TILE - 24)
+      spot(start + 5, height * TILE - 130, 2)
     },
     spikes() {
       lay(2)
       const width = level >= 4 && random() < 0.5 ? 2 : 1
       for (let i = 0; i < width; i++) made.spikes.add(col() + i)
       for (let i = 0; i < width; i++) coin(col() + i, height * TILE - 72)
+      spot(col() + (width - 1) / 2, height * TILE - 124, 1)
       lay(width + 3)
     },
     blocks() {
@@ -157,6 +204,9 @@ export function buildLevel(seed: number, level: number): Level {
         made.blocks.push({ col: start + 2 + i, row: height - 3, gift: i === special ? gift : random() < 0.25 ? 'coin' : undefined })
         if (random() < 0.5) coin(start + 2 + i, (height - 3) * TILE - 22)
       }
+      // A golden acorn may hide inside an ordinary-looking block.
+      const hide = made.blocks.length - width + pick(0, width - 1)
+      if (hide !== made.blocks.length - width + special) spot(made.blocks[hide]!.col, (height - 3) * TILE, 2, hide)
     },
     ledges() {
       const gap = level >= 4 && random() < 0.5 ? 2 : 1
@@ -169,6 +219,7 @@ export function buildLevel(seed: number, level: number): Level {
         made.ledges.push({ col: c, row, width: 2 })
         coin(c, row * TILE - 20)
         coin(c + 1, row * TILE - 20)
+        if (i) spot(c + 0.5, row * TILE - 104, 2)
       }
       lay(4)
     },
@@ -178,6 +229,7 @@ export function buildLevel(seed: number, level: number): Level {
       made.springs.add(start + 2)
       made.ledges.push({ col: start + 4, row: height - 5, width: 4 })
       for (let i = 0; i < 4; i++) coin(start + 4 + i, (height - 5) * TILE - 20)
+      spot(start + 6, (height - 5) * TILE - 92, 4)
     },
     lift() {
       lay(3)
@@ -186,20 +238,26 @@ export function buildLevel(seed: number, level: number): Level {
       lay(width, ROWS)
       made.lifts.push({ from: start * TILE, to: (start + width - 2) * TILE, y: height * TILE, width: TILE * 2, rate: 1.2 + Math.min(0.6, level * 0.06), phase: random() * Math.PI * 2 })
       coin(start + 3, height * TILE - 56)
+      spot(start + 3, height * TILE - 120, 1)
       lay(4)
     },
   }
 
+  const boss = level % BOSS_EVERY === 0
   const menu: [string, number][] = [
+    ['frogs', level >= 2 ? 2 : 0], ['crow', level >= 3 ? 1.5 : 0],
     ['run', 2], ['step', 2], ['pit', 3], ['hogs', 3], ['blocks', 2], ['spikes', level >= 2 ? 2 : 1],
     ['spring', 1], ['bee', level >= 2 ? 2 : 0], ['ledges', level >= 2 ? 2 : 0], ['lift', level >= 3 ? 1.5 : 0],
   ]
   const total = menu.reduce((sum, [, weight]) => sum + weight, 0)
-  const length = 66 + Math.min(level, 8) * 8
+  const length = boss ? 44 : 66 + Math.min(level, 8) * 8
   lay(7)
   let last = ''
   // The very first course opens on safe ground, so there is time to find the controls.
   if (level === 1) { chunks.run!(); last = 'run' }
+  // New critters introduce themselves early in their first course.
+  if (level === 2) { chunks.frogs!(); last = 'frogs' }
+  if (level === 3) { chunks.crow!(); last = 'crow' }
   while (col() < length) {
     let spin = random() * total
     const name = menu.find(([, weight]) => (spin -= weight) < 0)?.[0] ?? 'run'
@@ -209,16 +267,38 @@ export function buildLevel(seed: number, level: number): Level {
     if (last === 'spring' && ['pit', 'spikes', 'ledges', 'lift'].includes(name)) continue
     last = name
     chunks[name]!()
-    if (!made.checkpoint && col() > length / 2) {
+    if (!boss && !made.checkpoint && col() > length / 2) {
       made.checkpoint = (col() + 1) * TILE
       lay(3)
     }
+  }
+  if (boss) {
+    lay(3)
+    made.checkpoint = (col() - 1.5) * TILE
+    const start = col()
+    lay(16)
+    made.arena = { from: start * TILE, to: col() * TILE, y: height * TILE }
+    coin(start + 4, height * TILE - 90)
+    coin(start + 11, height * TILE - 90)
   }
   lay(4)
   made.goal = (col() + 1) * TILE
   lay(9)
   made.cols = col()
-  made.time = Math.round(made.goal / RUN * Math.max(1.7, 3.4 - level * 0.18)) + made.lifts.length * 4
+  made.time = Math.round(made.goal / RUN * Math.max(1.7, 3.4 - level * 0.18)) + made.lifts.length * 4 + (boss ? 30 : 0)
+  // One golden acorn from each third of the course, preferring the trickier spots.
+  const free = spots.filter(item => !made.arena || item.x < made.arena.from)
+  const chosen: typeof spots = []
+  const best = (list: typeof spots) => list.filter(item => !chosen.some(other => Math.abs(other.x - item.x) < TILE * 6))
+    .sort((a, b) => b.rank - a.rank)[0]
+  for (let third = 0; third < 3; third++) {
+    const found = best(free.filter(item => Math.floor(item.x / (made.goal / 3)) === third)) ?? best(free)
+    if (found) chosen.push(found)
+  }
+  for (const item of chosen.sort((a, b) => a.x - b.x)) {
+    if (item.block !== undefined) made.blocks[item.block]!.gift = 'gold'
+    made.golds.push({ x: item.x, y: item.y, ...(item.block !== undefined && { block: item.block }) })
+  }
   if (cache.size > 8) cache.clear()
   cache.set(key, made)
   return made
@@ -234,9 +314,17 @@ function arrive(run: Run): void {
   const level = levelOf(run)
   Object.assign(run, {
     x: TILE * 2.5, y: level.ground[2]! * TILE, vx: 0, vy: 0, facing: 1, grounded: true, jumping: false, coyote: 0, buffer: 0,
-    taken: [], used: [], foes: level.critters.map(critter => ({ x: critter.x, y: critter.y, dir: -1 as const, gone: false })),
+    taken: [], used: [], golds: [], version: COURSES,
+    foes: level.critters.map(critter => ({ x: critter.x, y: critter.y, dir: -1 as const, gone: false, vy: 0, wait: 0.8 })),
+    boss: level.arena ? { x: level.arena.to - 90, dir: -1, hp: 3 + Math.min(2, Math.floor(run.level / 12)), state: 'walk', t: 1.8 } : null,
     backX: TILE * 2.5, backY: level.ground[2]! * TILE, far: 2, check: false, time: level.time, clock: 0, clear: 0, combo: 0,
   })
+}
+
+/** A run saved on an older course layout keeps its score and hearts and restarts its course. */
+export function refresh(run: Run): Run {
+  if (run.version !== COURSES) arrive(run)
+  return run
 }
 
 export function startRun(random: () => number = roll): Run {
@@ -288,8 +376,84 @@ function give(run: Run, gift: Gift, events: Event[]): void {
   if (gift === 'coin') gather(run, 20, events)
   else if (gift === 'shield') run.shield = true
   else if (gift === 'star') run.star = 8
+  else if (gift === 'gold') return
   else if (run.lives < 3) run.lives++
   else run.score += 200
+}
+
+function find(run: Run, index: number, x: number, y: number, events: Event[]): void {
+  if (index < 0 || run.golds.includes(index)) return
+  run.golds.push(index)
+  run.score += 300
+  events.push({ type: 'gold', x, y, found: run.golds.length })
+  if (run.golds.length < 3) return
+  run.score += 1000
+  run.lives = Math.min(3, run.lives + 1)
+  events.push({ type: 'secrets' })
+}
+
+/** The Badger King stalks, rears up, charges and ends up dizzy against the wall. */
+function reign(run: Run, level: Level, dt: number, events: Event[]): void {
+  const boss = run.boss
+  const arena = level.arena
+  if (!boss || !arena || boss.state === 'gone' || run.x < arena.from - 40) return
+  const low = arena.from + BOSS_HALF + 20
+  const high = arena.to - BOSS_HALF - 4
+  const toward = run.x > boss.x ? 1 : -1
+  boss.t -= dt
+  if (boss.state === 'walk') {
+    boss.dir = toward
+    boss.x += toward * 34 * dt
+  } else if (boss.state === 'charge') {
+    boss.x += boss.dir * Math.min(250, 185 + run.level * 5) * dt
+  } else if (boss.state === 'hurt' && boss.t > 0.5) {
+    boss.x += boss.dir * 170 * dt
+  }
+  if (boss.x < low || boss.x > high) {
+    boss.x = Math.max(low, Math.min(high, boss.x))
+    if (boss.state === 'charge') boss.t = 0
+  }
+  if (boss.t > 0) return
+  if (boss.state === 'walk') Object.assign(boss, { state: 'rear', t: Math.max(0.45, 0.8 - run.level * 0.02) })
+  else if (boss.state === 'rear') {
+    Object.assign(boss, { state: 'charge', t: 1.6, dir: toward })
+    events.push({ type: 'charge' })
+  } else if (boss.state === 'charge') Object.assign(boss, { state: 'dizzy', t: 1.7 })
+  else Object.assign(boss, { state: 'walk', t: 1.5 })
+}
+
+function duel(run: Run, events: Event[]): void {
+  const boss = run.boss
+  const arena = levelOf(run).arena
+  if (!boss || !arena || boss.state === 'gone') return
+  const top = arena.y - BOSS_TALL
+  // Each hit needs a fresh jump from the ground, so bouncing in place never counts twice.
+  if (run.grounded && run.safe <= 0) boss.armed = true
+  if (Math.abs(run.x - boss.x) > HALF + BOSS_HALF || run.y < top) return
+  if (run.vy > 0 && run.y < top + 18) {
+    // A fox knocked flying by a charge falls past him rather than stomping.
+    if (run.safe > 0 && run.star <= 0) return
+    run.vy = -440
+    run.jumping = false
+    run.y = top
+    if (boss.state === 'hurt' || boss.armed === false) return
+    boss.armed = false
+    boss.hp--
+    run.score += 200
+    events.push({ type: 'bossHit', x: boss.x, y: top, hp: boss.hp })
+    // He skids out from under the fox, turning the other way if a wall is in reach.
+    const away = run.x < boss.x ? 1 : -1
+    const room = away > 0 ? arena.to - BOSS_HALF - boss.x : boss.x - arena.from - BOSS_HALF
+    if (boss.hp > 0) return void Object.assign(boss, { state: 'hurt', t: 1, dir: room > 90 ? away : -away })
+    const bonus = 1000 + run.level * 100
+    boss.state = 'gone'
+    run.score += bonus
+    run.lives = Math.min(3, run.lives + 1)
+    events.push({ type: 'bossDown', x: boss.x, y: top, bonus })
+  } else if (boss.state !== 'dizzy' && boss.state !== 'hurt' && run.safe <= 0) {
+    boss.armed = false
+    hurt(run, events)
+  }
 }
 
 function walk(run: Run, level: Level, dt: number): void {
@@ -298,6 +462,31 @@ function walk(run: Run, level: Level, dt: number): void {
     const foe = run.foes[i]!
     // Critters wait until the fox is close enough to see them.
     if (foe.gone || Math.abs(foe.x - run.x) > 420) return
+    if (critter.kind === 'crow') {
+      // Circles overhead, then dips to where a standing fox would be.
+      foe.x = critter.x + Math.sin(run.clock * 0.9 + i) * 70
+      foe.y = critter.y + Math.max(0, Math.sin(run.clock * 1.8 + i)) ** 3 * 76
+      foe.dir = Math.cos(run.clock * 0.9 + i) > 0 ? 1 : -1
+      return
+    }
+    if (critter.kind === 'frog') {
+      const ground = critter.y
+      if (foe.y < ground || foe.vy! < 0) {
+        foe.vy! += GRAVITY * dt
+        foe.y = Math.min(ground, foe.y + foe.vy! * dt)
+        foe.x += foe.dir * 100 * dt
+        if (foe.y === ground) Object.assign(foe, { vy: 0, wait: 1.1 })
+        return
+      }
+      foe.wait! -= dt
+      if (foe.wait! > 0) return
+      // Only hop when there is solid ground to land on.
+      const landing = Math.floor((foe.x + foe.dir * 56) / TILE)
+      const clear = [landing - 1, landing].every(col => col > 0 && level.ground[col] === ground / TILE && !level.spikes.has(col) && !level.springs.has(col))
+      if (clear) foe.vy = -390
+      else Object.assign(foe, { dir: -foe.dir, wait: 0.4 })
+      return
+    }
     if (critter.kind === 'bee') {
       foe.x = critter.x + Math.sin(run.clock * 1.3 + i) * 34
       foe.y = critter.y + Math.sin(run.clock * 2.6 + i) * 26
@@ -341,6 +530,8 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
   }
 
   run.x = Math.max(HALF, run.x + run.vx * dt)
+  // The way out stays shut while the Badger King is standing.
+  if (level.arena && run.boss && run.boss.state !== 'gone') run.x = Math.min(run.x, level.arena.to - HALF)
   const side = run.vx > 0 ? Math.floor((run.x + HALF) / TILE) : Math.floor((run.x - HALF) / TILE)
   for (let row = Math.floor((run.y - TALL) / TILE); row <= Math.floor((run.y - 0.5) / TILE); row++) {
     if (!solid(level, side, row)) continue
@@ -388,6 +579,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
         if (gift) {
           run.used.push(index)
           give(run, gift, events)
+          if (gift === 'gold') find(run, level.golds.findIndex(gold => gold.block === index), (hit + 0.5) * TILE, row * TILE - 20, events)
         }
         events.push({ type: 'bump', x: (hit + 0.5) * TILE, y: row * TILE, gift })
       }
@@ -428,10 +620,16 @@ function meet(run: Run, events: Event[]): void {
       gather(run, 10, events)
     }
   })
+  level.golds.forEach((gold, i) => {
+    if (gold.block === undefined && Math.abs(gold.x - run.x) < 22 && gold.y > run.y - TALL - 16 && gold.y < run.y + 12) find(run, i, gold.x, gold.y, events)
+  })
+  duel(run, events)
   level.critters.forEach((critter, i) => {
     const foe = run.foes[i]!
-    const tall = critter.kind === 'hog' ? 20 : 18
-    const middle = critter.kind === 'hog' ? foe.y - 10 : foe.y
+    // Walkers stand on their feet; fliers are measured from their middle.
+    const grounded = critter.kind === 'hog' || critter.kind === 'frog'
+    const tall = critter.kind === 'frog' ? 24 : grounded ? 20 : 18
+    const middle = grounded ? foe.y - tall / 2 : foe.y
     if (foe.gone || Math.abs(foe.x - run.x) > HALF + 11) return
     if (run.y < middle - tall / 2 || run.y - TALL > middle + tall / 2) return
     // Coming down on a critter's head beats it.
@@ -467,6 +665,7 @@ function tick(run: Run, input: Input, dt: number, events: Event[]): void {
   move(run, input, dt, events)
   if (run.over) return
   walk(run, level, dt)
+  reign(run, level, dt, events)
   meet(run, events)
   if (run.over) return
 
