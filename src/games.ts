@@ -68,7 +68,7 @@ export function library() {
       rules: [
         'Hold the arrows to run and tap Jump, or tap the course itself. Hold the jump longer to go higher. On a keyboard, use the arrow keys or A and D, and Space to jump.',
         'Land on a critter to beat it. Stomp several before touching the ground for bigger points. Touching one from the side costs a heart, and so do thorns and pits.',
-        'Jump into golden blocks from below. They hold acorns, an acorn cap that takes one knock, a heart or starlight that makes you unbeatable for a while.',
+        'Jump into golden blocks from below. They hold acorns, an acorn cap that takes one knock, a heart or starlight that makes you unbeatable for a while. Every 25 acorns wins a heart back, or 250 points if your hearts are full.',
         'Red mushrooms launch you high and some platforms move. The lantern halfway along saves your place after a fall.',
         'Reach the flag before time runs out to win a heart back and move to the next course. Courses grow longer and trickier. The run ends when your hearts are gone.',
       ],

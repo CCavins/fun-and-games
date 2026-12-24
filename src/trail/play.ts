@@ -2,7 +2,7 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx, ease } from '../fx.ts'
 import { mountShell } from '../shell.ts'
-import { HEIGHT, TILE, levelOf, startRun, step, type Event } from './game.ts'
+import { HEIGHT, TILE, TREAT, levelOf, startRun, step, type Event } from './game.ts'
 import { drawSky, drawWorld, themeOf, type View } from './render.ts'
 import { loadTrail, saveTrail } from './storage.ts'
 import './play.css'
@@ -18,6 +18,8 @@ export async function mountTrail(root: HTMLElement) {
   let clock = 0
   let ending = 0
   let pressed = false
+  // First-time players are coached through the first course, one move at a time.
+  const lesson = { on: !loaded.saved && loaded.best < 600, from: run.x, moved: false, jumped: false, stomped: false, bumped: false }
   let camera = -1
   let view: View = { camera: 0, width: 360, height: HEIGHT }
   let ratio = 1
@@ -37,7 +39,9 @@ export async function mountTrail(root: HTMLElement) {
       </div>
       <div class="field">
         <canvas aria-label="The course. Tap to jump."></canvas>
+        <span class="acorns" aria-label="Acorns toward the next treat"><i></i><b data-acorns></b></span>
         <p class="banner-note" data-banner hidden></p>
+        <p class="coach" data-coach hidden></p>
       </div>
       <div class="trail-pad" role="group" aria-label="Controls">
         <div class="arrows">
@@ -154,7 +158,27 @@ export async function mountTrail(root: HTMLElement) {
     text('[data-score]', run.score.toLocaleString())
     text('[data-course]', `Course ${run.level} · ${Math.max(0, Math.ceil(run.time))}s`)
     shell.get('[data-course]').classList.toggle('low', run.time < 10)
+    text('[data-acorns]', `${run.acorns % TREAT}/${TREAT}`)
+    coach()
     shell.hearts(run.lives)
+  }
+
+  function coach() {
+    const element = shell.get('[data-coach]')
+    let message = ''
+    if (lesson.on && run.level === 1 && !run.over) {
+      const near = (x: number, reach: number) => x > run.x - 20 && x < run.x + reach
+      if (Math.abs(run.x - lesson.from) > 30) lesson.moved = true
+      if (!lesson.moved) message = 'Hold ▶ to run'
+      else if (!lesson.jumped) message = 'Tap Jump. Hold it to jump higher'
+      else if (!lesson.stomped && run.foes.some(foe => !foe.gone && near(foe.x, 190))) message = 'Land on critters to stomp them'
+      else if (!lesson.bumped && levelOf(run).blocks.some((block, i) => block.gift && !run.used.includes(i) && near((block.col + 0.5) * TILE, 130))) message = 'Jump up into golden blocks'
+    }
+    if (element.textContent !== message) {
+      element.textContent = message
+      if (message) shell.say(message)
+    }
+    element.hidden = !message
   }
 
   function persist() {
@@ -174,20 +198,29 @@ export async function mountTrail(root: HTMLElement) {
 
   function react(events: Event[]) {
     for (const event of events) {
-      if (event.type === 'jump') sfx('hop')
+      if (event.type === 'jump') {
+        lesson.jumped = true
+        sfx('hop')
+      }
       else if (event.type === 'spring') {
         sfx('power')
         fx.ring(run.x, run.y, '#ff9aa4', 40)
       } else if (event.type === 'coin') {
         sfx('coin')
         fx.burst(event.x, event.y, ['#ffd23f', '#fff'], { count: 5, speed: 90 })
+      } else if (event.type === 'treat') {
+        sfx('perfect')
+        fx.ring(run.x, run.y - 14, '#ffd23f', 60)
+        banner(event.heart ? `${TREAT} acorns! A heart back` : `${TREAT} acorns! +250`)
       } else if (event.type === 'stomp') {
+        lesson.stomped = true
         comboNote(event.combo)
         buzz(20)
         fx.burst(event.x, event.y, ['#fff', '#ffd23f', '#c99bd6'], { count: 14, speed: 180 })
         fx.float(event.x, event.y - 20, event.combo > 1 ? `+${event.gained} x${event.combo}` : `+${event.gained}`, '#fff', 17)
         fx.hitStop(0.05)
       } else if (event.type === 'bump') {
+        if (event.gift) lesson.bumped = true
         bumps.set(levelOf(run).blocks.findIndex(block => block.col === Math.floor(event.x / TILE) && block.row === event.y / TILE), clock)
         sfx(event.gift && event.gift !== 'coin' ? 'power' : event.gift ? 'coin' : 'brick')
         if (event.gift) fx.float(event.x, event.y - 8, GIFTS[event.gift], '#ffe36a', event.gift === 'coin' ? 15 : 20)
@@ -207,6 +240,7 @@ export async function mountTrail(root: HTMLElement) {
         camera = -1
         banner('Down the pit!')
       } else if (event.type === 'late') {
+        buzz(60)
         sfx('deny')
         banner('Out of time! 30 more seconds')
       } else if (event.type === 'check') {

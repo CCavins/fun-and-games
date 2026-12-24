@@ -32,7 +32,7 @@
 .trail .field canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .trail .banner-note {
   position: absolute;
-  top: 14px;
+  top: 46px;
   left: 50%;
   translate: -50% 0;
   width: max-content;
@@ -46,6 +46,12 @@
   text-align: center;
   pointer-events: none;
 }
+.trail .acorns { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; padding: 5px 11px 5px 8px; border-radius: 20px; background: #16302acc; font-size: 14px; font-weight: 800; pointer-events: none; }
+.trail .acorns i { width: 13px; height: 15px; border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%; background: linear-gradient(#7a4a22 38%, #e0a04a 38%); }
+.trail .coach { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; width: max-content; max-width: 92%; margin: 0; padding: 8px 16px; border-radius: 30px; background: #16302ae6; color: #ffe9a0; font-weight: 750; font-size: 15px; text-align: center; pointer-events: none; }
+.trail-stats .low { animation: trail-low .45s infinite alternate; }
+@keyframes trail-low { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .trail-stats .low { animation: none; } }
 .trail [hidden] { display: none !important; }
 .trail-pad { display: flex; justify-content: space-between; gap: 12px; }
 .trail-pad .arrows { display: flex; gap: 8px; touch-action: none; flex: 1.25; max-width: 260px; }

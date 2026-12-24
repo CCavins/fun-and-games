@@ -13,6 +13,8 @@ const MAX_FALL = 620
 const COYOTE = 0.1
 const BUFFER = 0.13
 export const CLEAR_TIME = 1.7
+/** Every this many acorns earns a treat: a heart back, or points when hearts are full. */
+export const TREAT = 25
 
 export type Gift = 'coin' | 'shield' | 'star' | 'heart'
 export interface Block { col: number; row: number; gift?: Gift }
@@ -81,6 +83,7 @@ export interface Input { left: boolean; right: boolean; jump: boolean; press: bo
 export type Event =
   | { type: 'jump' | 'spring' | 'hurt' | 'block' | 'fall' | 'check' | 'late' | 'over' }
   | { type: 'coin'; x: number; y: number }
+  | { type: 'treat'; heart: boolean }
   | { type: 'stomp'; x: number; y: number; gained: number; combo: number }
   | { type: 'bump'; x: number; y: number; gift?: Gift }
   | { type: 'clear'; level: number; bonus: number }
@@ -268,8 +271,18 @@ function end(run: Run, events: Event[]): void {
   events.push({ type: 'over' })
 }
 
-function give(run: Run, gift: Gift): void {
-  if (gift === 'coin') { run.acorns++; run.score += 20 }
+function gather(run: Run, points: number, events: Event[]): void {
+  run.acorns++
+  run.score += points
+  if (run.acorns % TREAT) return
+  const heart = run.lives < 3
+  if (heart) run.lives++
+  else run.score += 250
+  events.push({ type: 'treat', heart })
+}
+
+function give(run: Run, gift: Gift, events: Event[]): void {
+  if (gift === 'coin') gather(run, 20, events)
   else if (gift === 'shield') run.shield = true
   else if (gift === 'star') run.star = 8
   else if (run.lives < 3) run.lives++
@@ -371,7 +384,7 @@ function move(run: Run, input: Input, dt: number, events: Event[]): void {
         const gift = run.used.includes(index) ? undefined : level.blocks[index]!.gift
         if (gift) {
           run.used.push(index)
-          give(run, gift)
+          give(run, gift, events)
         }
         events.push({ type: 'bump', x: (hit + 0.5) * TILE, y: row * TILE, gift })
       }
@@ -408,9 +421,8 @@ function meet(run: Run, events: Event[]): void {
   level.coins.forEach((coin, i) => {
     if (Math.abs(coin.x - run.x) < 18 && coin.y > run.y - TALL - 12 && coin.y < run.y + 10 && !run.taken.includes(i)) {
       run.taken.push(i)
-      run.acorns++
-      run.score += 10
       events.push({ type: 'coin', x: coin.x, y: coin.y })
+      gather(run, 10, events)
     }
   })
   level.critters.forEach((critter, i) => {

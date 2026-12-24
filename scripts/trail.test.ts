@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { CLEAR_TIME, ROWS, TILE, buildLevel, levelOf, startRun, step, type Input, type Run } from '../src/trail/game.ts'
+import { CLEAR_TIME, ROWS, TILE, TREAT, buildLevel, levelOf, startRun, step, type Input, type Run } from '../src/trail/game.ts'
 import { loadTrail, saveTrail } from '../src/trail/storage.ts'
 import { seeded } from '../src/slot.ts'
 
@@ -70,6 +70,27 @@ test('a stomp beats a critter, a bump hurts and an acorn cap takes the hit', () 
   const capped = meet(0, { shield: true }).run
   assert.deepEqual([capped.lives, capped.shield], [3, false])
   assert.equal(meet(0, { star: 4 }).run.foes[0]!.gone, true)
+})
+
+test('every 25th acorn wins a heart back, or points when hearts are full', () => {
+  const collect = (lives: number) => {
+    const run = fresh()
+    const coin = levelOf(run).coins[0]!
+    Object.assign(run, { x: coin.x, y: coin.y + 10, vy: 0, lives, acorns: TREAT - 1 })
+    const score = run.score
+    const events = step(run, still, 1 / 120)
+    return { run, events, gained: run.score - score }
+  }
+  const hurt = collect(2)
+  assert.deepEqual([hurt.run.lives, hurt.run.acorns], [3, TREAT])
+  assert.ok(hurt.events.some(event => event.type === 'treat' && event.heart))
+  const healthy = collect(3)
+  assert.deepEqual([healthy.run.lives, healthy.gained - hurt.gained], [3, 250])
+  const early = fresh()
+  const coin = levelOf(early).coins[0]!
+  Object.assign(early, { x: coin.x, y: coin.y + 10, vy: 0 })
+  assert.ok(!step(early, still, 1 / 120).some(event => event.type === 'treat'))
+  assert.equal(early.acorns, 1)
 })
 
 test('the flag banks a bonus and starts the next course', () => {
