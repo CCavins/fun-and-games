@@ -1,27 +1,57 @@
 .card {
+  --w: var(--card-w, 46px);
   position: relative;
-  width: var(--card-w, 46px);
-  height: calc(var(--card-w, 46px) * 1.42);
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 1.42);
   border: 0;
-  border-radius: max(6px, calc(var(--card-w, 46px) * .12));
-  background: #fffdf8;
+  border-radius: max(5px, calc(var(--w) * .11));
+  background: linear-gradient(160deg, #fffefb, #fbf5e8);
   color: #1c1a22;
-  box-shadow: 0 1px 0 #0003, 0 2px 6px #0004;
+  box-shadow: 0 0 0 .5px #0005, 0 2px 6px #0004;
   padding: 0;
   font: 800 13px/1 system-ui, sans-serif;
   touch-action: manipulation;
 }
-.card b { position: absolute; top: calc(var(--card-w, 46px) * .08); left: calc(var(--card-w, 46px) * .1); font-size: max(12px, calc(var(--card-w, 46px) * .3)); letter-spacing: -.04em; }
-.card em { position: absolute; inset: 0; display: grid; place-items: center; font-style: normal; font-size: calc(var(--card-w, 46px) * .48); }
-.card i { position: absolute; right: calc(var(--card-w, 46px) * .08); bottom: calc(var(--card-w, 46px) * .06); font-style: normal; font-size: max(11px, calc(var(--card-w, 46px) * .28)); }
+.card b {
+  position: absolute;
+  top: calc(var(--w) * .07);
+  left: calc(var(--w) * .08);
+  font-size: max(12px, calc(var(--w) * .31));
+  letter-spacing: -.06em;
+}
+.card > .suit {
+  position: absolute;
+  top: calc(var(--w) * .07);
+  right: calc(var(--w) * .08);
+  width: max(10px, calc(var(--w) * .28));
+  height: max(10px, calc(var(--w) * .28));
+  fill: currentColor;
+}
+.card .pips, .card .court, .card .wild-face {
+  position: absolute;
+  left: calc(var(--w) * .1);
+  top: calc(var(--w) * .39);
+  width: calc(var(--w) * .8);
+  height: calc(var(--w) * .96);
+}
+.card .pips { fill: currentColor; }
+.card .court {
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: calc(var(--w) * .05);
+  background: url(./courts.webp) calc(var(--c) * 33.333%) calc(var(--r) * 50%) / 400% 300%, linear-gradient(#f6e3ac, #fdf4d8);
+}
 .card.red { color: #c4333a; }
 .card.black { color: #1c1a22; }
+.card.wild { color: #fff; background: linear-gradient(140deg, #6a3fd0, #c9408f 55%, #f0a030); }
+.card .wild-face { display: grid; place-items: center; font-size: calc(var(--w) * .24); letter-spacing: .04em; text-shadow: 0 1px 3px #0008; }
 .card.back {
   background: var(--card-back, #1d6b45) center / cover, #1d6b45;
   box-shadow: inset 0 0 0 2px #f0d48a, 0 2px 6px #0004;
 }
 .card.picked {
-  background: #fff8d6;
+  background: #fff3b8;
   transform: translateY(-6px);
   box-shadow: 0 0 0 3px #ffb703, 0 0 14px 2px #ffd166dd, 0 8px 16px #0007;
   z-index: 2;
@@ -30,4 +60,16 @@
   background: #ffffff14;
   box-shadow: inset 0 0 0 1.5px #ffffff55;
 }
+.card.target { box-shadow: 0 0 0 3px #7ee08a, 0 0 14px #7ee08aaa, 0 2px 6px #0004; }
+.card.slot.target { background: #7ee08a33; }
+.card.hinted { animation: card-hint 1s ease-in-out 3; }
+@keyframes card-hint {
+  50% { box-shadow: 0 0 0 4px #4fd6ff, 0 0 18px 3px #4fd6ffcc; transform: translateY(-5px); }
+}
 .card:disabled { opacity: 1; }
+/* Cards being dragged ride in their own layer above everything else. */
+.card-ghost { position: fixed; z-index: 40; pointer-events: none; left: 0; top: 0; }
+.card-ghost .card { position: absolute; margin: 0; translate: none; box-shadow: 0 10px 22px #0008; }
+.card.lifted { opacity: 0; }
+.card-shower { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+.card-shower .card { position: absolute; top: 0; left: 0; }

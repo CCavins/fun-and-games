@@ -94,7 +94,7 @@
 .bj-tools { display: grid; gap: 8px; }
 .bj-tools button:disabled { opacity: .4; }
 .bj-row, .bj-acts { display: grid; gap: 8px; }
-.bj-row { grid-template-columns: 1fr 2fr; }
+.bj-row { grid-template-columns: 1fr 1fr 1fr 2fr; }
 .bj-tools[data-phase="insurance"] .bj-row { grid-template-columns: 1fr 1fr; }
 .bj-acts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .bj-acts button, .bj-row button { min-height: 48px; padding: 6px 2px; font-size: 15px; }
@@ -123,8 +123,10 @@
 .blackjack .bj-tools .c25 { background: #23854a; }
 .blackjack .bj-tools .c100 { background: #26232b; }
 
-.card.deal-in { animation: bj-deal .28s ease-out both; }
-@keyframes bj-deal {
-  from { opacity: 0; transform: translate(30px, -40px) rotate(8deg); }
-  to { opacity: 1; transform: none; }
-}
+.bj-felt { position: relative; }
+.bj-shoe { position: absolute; top: 6px; right: 12px; --card-w: 30px; pointer-events: none; rotate: 8deg; }
+.bj-shoe::before, .bj-shoe::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: inherit; box-shadow: inherit; translate: 2px -2px; z-index: -1; }
+.bj-shoe::after { translate: 4px -4px; }
+.bj-banner .bj-tip { min-height: 36px; padding: 4px 14px; border: 1px solid #f7e9b866; border-radius: 999px; background: #0005; color: #f7e9b8; font: 800 13px system-ui, sans-serif; }
+.bj-tools button.advised { box-shadow: 0 0 0 3px #4fd6ff, 0 0 14px #4fd6ffaa; }
+.bj-flying { position: fixed !important; z-index: 20; margin: 0; pointer-events: none; }
