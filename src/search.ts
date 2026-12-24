@@ -1,5 +1,6 @@
 /** Words people might type that aren't in a game's name or description. */
 const ALSO: Record<string, string> = {
+  sweep: 'minesweeper mines mine flag bomb puzzle meadow burrow',
   gems: 'tetris tetromino blocks falling puzzle lines rows gems jewels stack',
   pantry: 'pacman pac-man pac man maze chase ghosts dots pellets arcade mouse cats cheese',
   ridge: 'racing driving endless truck jumps stunts flips backflip gas speed demolition demolisher ramp side scroller scrolling',
