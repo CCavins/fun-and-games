@@ -111,6 +111,7 @@
   color: #2a1c5c;
   box-shadow: 0 7px 0 #d9b98a, 0 22px 44px #0008;
   animation: card .4s cubic-bezier(.3, 1.5, .5, 1);
+  pointer-events: none;
 }
 .song-card[hidden] { display: none; }
 .song-card small { font-size: 14px; font-weight: 750; color: #8a5a10; }

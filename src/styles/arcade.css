@@ -109,7 +109,7 @@ html[data-theme="dark"] .brand span { color: #a792ff; }
 html[data-theme="dark"] .streak.lit { color: #ffb55c; }
 .goals ul { display: grid; gap: 14px; margin: 16px 0 0; flex: 1; align-content: space-evenly; }
 .goals li { display: grid; grid-template-columns: 26px 1fr auto; gap: 7px 10px; align-items: center; font-weight: 600; font-size: 15px; line-height: 1.25; }
-.goals li a { text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.goals li a { padding-block: 12px; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
 .goals small { color: var(--soft); font-size: 13px; }
 .goals .tick { width: 26px; height: 26px; border: 2px solid var(--edge); border-radius: 50%; display: grid; place-items: center; grid-row: span 2; }
 .goals .done .tick { background: #1d9a5b; border-color: #1d9a5b; color: #fff; }

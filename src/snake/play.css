@@ -26,9 +26,8 @@
 .snake-stats span { display: flex; align-items: center; gap: 6px; }
 .snake-stats .glyph { color: #9d6100; fill: #ffcf3c; }
 .snake canvas {
-  width: min(100%, 360px);
+  width: min(100%, 360px, calc((100dvh - 250px - var(--safe-t) - var(--safe-b)) * 11 / 16));
   height: auto;
-  max-height: calc(100dvh - 250px);
   margin: 0 auto;
   border-radius: 22px;
   touch-action: none;
@@ -80,3 +79,8 @@
 }
 .steer [data-dir="up"] { grid-column: 2; }
 .steer [data-dir="left"] { grid-column: 1; }
+
+@media (min-width: 700px) {
+  .snake { max-width: 780px; }
+  .snake canvas { width: min(100%, calc((100dvh - 250px - var(--safe-t) - var(--safe-b)) * 11 / 16)); }
+}

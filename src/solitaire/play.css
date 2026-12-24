@@ -1,7 +1,6 @@
 .solitaire {
   --gap: clamp(4px, 1.2vw, 10px);
-  --card-w: min(calc((min(100vw, 720px) - 16px - 6 * var(--gap)) / 7), 96px, calc((100dvh - 230px) / 1.42 / 2.4));
-  --card-h: calc(var(--card-w) * 1.42);
+  --card-w: min(calc((min(100vw, 720px) - 16px - 6 * var(--gap)) / 7), 96px, calc((100dvh - 230px - var(--safe-t) - var(--safe-b)) / 1.42 / 2.4));
 }
 .solitaire .sol-top, .solitaire .sol-table { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--gap); justify-items: center; }
 .solitaire .sol-top { margin: 4px 0 calc(var(--gap) + 6px); }
@@ -9,7 +8,7 @@
 .solitaire .waste .card + .card { margin-left: calc(var(--card-w) * -0.62); }
 .solitaire .waste .card:not(:last-child) { pointer-events: none; }
 .solitaire .foundations { grid-column: 4 / 8; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); width: 100%; justify-items: center; }
-.solitaire .sol-pile { position: relative; width: 100%; min-height: var(--card-h); }
+.solitaire .sol-pile { position: relative; width: 100%; min-height: calc(var(--card-w) * 1.42); }
 .solitaire .sol-pile .card { position: absolute; left: 50%; translate: -50% 0; }
 .solitaire .sol-pile .card:nth-child(1) { top: 0; }
 .solitaire .card.slot.recycle::after { content: '↻'; position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--card-w) * .5); color: #ffffff88; }

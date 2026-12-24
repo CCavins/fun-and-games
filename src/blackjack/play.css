@@ -8,7 +8,6 @@
   padding: 4px 0;
   --bj-w: clamp(38px, min(26cqw, calc((100cqh - 172px) / 2.55)), 132px);
   --card-w: var(--bj-w);
-  --card-h: calc(var(--card-w) * 1.42);
 }
 .bj-dealer { --card-w: calc(var(--bj-w) * .78); }
 .bj-banner .up { color: #9ef07a; }
@@ -25,7 +24,7 @@
   font-size: 16px;
   text-align: center;
 }
-.bj-hand { display: flex; justify-content: center; min-height: var(--card-h); padding: 0 4px; }
+.bj-hand { display: flex; justify-content: center; min-height: calc(var(--card-w) * 1.42); padding: 0 4px; }
 .bj-hand .card + .card { margin-left: calc(var(--card-w) * -0.5); }
 .bj-hand .card { box-shadow: -2px 0 6px #0003, 0 3px 10px #0005; }
 
@@ -73,7 +72,7 @@
 .bj-seat.blackjack .bj-tag { background: #e0a800; color: #241a00; }
 .bj-seat.lose .bj-tag, .bj-seat.bust .bj-tag { background: #a8323a; }
 .bj-seat.lose .bj-hand, .bj-seat.bust .bj-hand, .bj-seat.surrender .bj-hand { opacity: .6; }
-.bj-wager { min-height: var(--card-h); display: grid; place-content: center; justify-items: center; gap: 10px; color: #e7f6d4aa; font-weight: 800; }
+.bj-wager { min-height: calc(var(--card-w) * 1.42); display: grid; place-content: center; justify-items: center; gap: 10px; color: #e7f6d4aa; font-weight: 800; }
 .bj-wager .bj-stake { min-width: 68px; height: 68px; border-width: 5px; font-size: 21px; box-shadow: inset 0 0 0 6px #0003, 0 4px 10px #0006; }
 
 .bj-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: end; }

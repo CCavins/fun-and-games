@@ -1,7 +1,7 @@
 .card {
   position: relative;
   width: var(--card-w, 46px);
-  height: var(--card-h, 66px);
+  height: calc(var(--card-w, 46px) * 1.42);
   border: 0;
   border-radius: max(6px, calc(var(--card-w, 46px) * .12));
   background: #fffdf8;
