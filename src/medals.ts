@@ -1,5 +1,6 @@
 /** Bronze, silver and gold score targets for each game. */
 export const MEDALS = {
+  ridge: [2000, 5000, 10000],
   trail: [800, 3000, 7000],
   nova: [2000, 8000, 20000],
   rampart: [900, 3000, 6500],

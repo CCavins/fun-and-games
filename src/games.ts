@@ -19,6 +19,7 @@ import { clearWords, loadWords } from './words/storage.ts'
 import { clearDash, loadDash } from './dash/storage.ts'
 import { clearTrail, loadTrail } from './trail/storage.ts'
 import { clearNova, loadNova } from './nova/storage.ts'
+import { clearRidge, loadRidge } from './ridge/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -39,7 +40,23 @@ export function library() {
   const words = loadWords()
   const trail = loadTrail()
   const nova = loadNova()
+  const ridge = loadRidge()
   return [
+    {
+      id: 'ridge' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./ridge/play.ts')).mountRidge(app),
+      name: 'Rumble Ridge', category: 'Arcade',
+      description: 'Crush cars and land monster truck flips for nitro.',
+      best: ridge.best, saved: Boolean(ridge.saved),
+      note: ridge.distance ? `Farthest drive ${ridge.distance.toLocaleString()} m` : '',
+      reset: clearRidge,
+      rules: [
+        'Your truck drives itself and picks up speed. Run straight through junk cars and crates to smash them for points.',
+        'Tap Jump or the track to leap over spiked mines. Striped ramps launch you automatically.',
+        'In the air, hold Backflip or Frontflip. Release as your wheels come back underneath you. A full flip earns 250 points and a burst of nitro. A smooth landing adds 25.',
+        'Follow the stars and grab red fuel cans. Each mine or bad landing costs a heart. The drive ends when you run out of fuel or lose all three hearts.',
+        'On a keyboard, jump with Space or Up. Hold Left or A for a backflip and Right or D for a frontflip.',
+      ],
+    },
     {
       id: 'trail' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./trail/play.ts')).mountTrail(app),
       name: 'Fox Trail', category: 'Adventure',
