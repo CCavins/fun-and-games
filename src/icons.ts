@@ -16,8 +16,6 @@ const paths = {
   supply: '<path fill="currentColor" d="M12 2.5 21 7v10l-9 4.5L3 17V7Z"/><path stroke="#7a4d00" d="m4 7.5 8 4 8-4M12 11.5V21"/>',
   left: '<path d="m15 5-7 7 7 7"/>',
   right: '<path d="m9 5 7 7-7 7"/>',
-  flame: '<path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9Z"/>',
-  check: '<path d="m4 13 5 5L20 6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   device: '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="m9 12 2 2 4-4"/>',
 }

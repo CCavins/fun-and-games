@@ -19,7 +19,7 @@ const ALSO: Record<string, string> = {
   merge: '2048 fruit numbers',
   bounce: 'breakout ball paddle arkanoid',
   stack: 'tower blocks building timing',
-  match: 'memory pairs cards',
+  match: 'memory pairs',
   snake: 'worm classic',
   pop: 'bubble shooter frog colors',
   echo: 'music simon memory singing song animals rhythm',
