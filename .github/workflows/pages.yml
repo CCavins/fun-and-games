@@ -23,7 +23,9 @@ jobs:
       - run: npm run pages
       - name: Check the committed release matches the sources
         run: |
-          if [ -n "$(git status --porcelain -- index.html site-assets sw.js)" ]; then
+          # The release also carries the previously published files, which a fresh
+          # checkout cannot rebuild. Only new or changed files mean it is stale.
+          if [ -n "$(git status --porcelain -- index.html site-assets sw.js | grep -v '^ D site-assets/')" ]; then
             echo "::error::Run npm run pages and commit index.html, site-assets and sw.js."
             exit 1
           fi
