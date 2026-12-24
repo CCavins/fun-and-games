@@ -1,5 +1,7 @@
 /** Words people might type that aren't in a game's name or description. */
 const ALSO: Record<string, string> = {
+  trail: 'platformer side scroller scrolling jumping run fox mario adventure',
+  nova: 'shooter shmup side scroller scrolling space ship spaceship gradius lasers boss',
   rampart: 'castle defense side scroller scrolling army knight war battle troops',
   siege: 'tower defense td castle turret cannon',
   swarm: 'survivor bugs shooter forest',

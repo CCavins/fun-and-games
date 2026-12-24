@@ -1,9 +1,11 @@
 # Fun & Games
 
-A portrait-first arcade with sixteen games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
+A portrait-first arcade with eighteen games. Pick one, use the info button for instructions, or choose **Surprise me**. The arcade also has a daily challenge that deals everyone the same setup, three daily goals, a streak and medals. **My scores** tracks your bests and achievements. Everything is saved on this device, and most games pick up where you left off.
 
 **New**
 
+- **Fox Trail** (`#/play/trail`): a run-and-jump platformer. Stomp critters, open golden blocks and reach the flag on course after course.
+- **Nova Wing** (`#/play/nova`): a side-scrolling space shooter with wingmen, bombs and a mothership at the end of each stage.
 - **Rampart Rush** (`#/play/rampart`): a side-scrolling castle defense. Lead a hero, send troops, hold outposts and choose upgrades between waves.
 - **Firefly Swarm** (`#/play/swarm`): walk while your powers fire on their own. Collect light, combine powers and outlast the bugs.
 - **Comet Golf** (`#/play/comet`): sling a comet around planets and into the cup. Every run is a new nine-hole course.

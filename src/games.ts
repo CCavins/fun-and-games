@@ -17,6 +17,8 @@ import { clearSwarm, loadSwarm } from './swarm/storage.ts'
 import { clearComet, loadComet } from './comet/storage.ts'
 import { clearWords, loadWords } from './words/storage.ts'
 import { clearDash, loadDash } from './dash/storage.ts'
+import { clearTrail, loadTrail } from './trail/storage.ts'
+import { clearNova, loadNova } from './nova/storage.ts'
 
 export function library() {
   const hop = loadClimb()
@@ -35,7 +37,39 @@ export function library() {
   const swarm = loadSwarm()
   const comet = loadComet()
   const words = loadWords()
+  const trail = loadTrail()
+  const nova = loadNova()
   return [
+    {
+      id: 'trail' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./trail/play.ts')).mountTrail(app),
+      name: 'Fox Trail', category: 'Adventure',
+      description: 'Run, jump and stomp your way to the flag.',
+      best: trail.best, saved: Boolean(trail.saved),
+      note: trail.level ? `Farthest course ${trail.level}` : '',
+      reset: clearTrail,
+      rules: [
+        'Hold the arrows to run and tap Jump, or tap the course itself. Hold the jump longer to go higher. On a keyboard, use the arrow keys or A and D, and Space to jump.',
+        'Land on a critter to beat it. Stomp several before touching the ground for bigger points. Touching one from the side costs a heart, and so do thorns and pits.',
+        'Jump into golden blocks from below. They hold acorns, an acorn cap that takes one knock, a heart or starlight that makes you unbeatable for a while.',
+        'Red mushrooms launch you high and some platforms move. The lantern halfway along saves your place after a fall.',
+        'Reach the flag before time runs out to win a heart back and move to the next course. Courses grow longer and trickier. The run ends when your hearts are gone.',
+      ],
+    },
+    {
+      id: 'nova' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./nova/play.ts')).mountNova(app),
+      name: 'Nova Wing', category: 'Arcade',
+      description: 'Fly sideways into space and down the motherships.',
+      best: nova.best, saved: Boolean(nova.saved),
+      note: nova.stage ? `Farthest stage ${nova.stage}` : '',
+      reset: clearNova,
+      rules: [
+        'Drag anywhere to fly. Your ship moves with your finger and fires by itself. On a keyboard, use the arrow keys or WASD.',
+        'Only the pink dot at the middle of your ship can be hit by enemy fire, so you can slip through tight gaps.',
+        'Wipe out a whole line of purple darts, or shoot a red carrier, to drop a capsule. P adds firepower, W adds a wingman, S is a shield, B is a bomb and the heart restores a life.',
+        'A bomb clears all enemy fire and hurts everything on screen. Tap Bomb, or press Space or B.',
+        'A mothership closes each stage. Beat it for a bonus and an extra bomb. Quick kills build a chain worth up to four times the points. A hit costs a life and some firepower.',
+      ],
+    },
     {
       id: 'rampart' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./rampart/play.ts')).mountRampart(app),
       name: 'Rampart Rush', category: 'Strategy',

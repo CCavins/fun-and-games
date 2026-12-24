@@ -12,10 +12,12 @@ import stack from './covers/stack.webp'
 import swarm from './covers/swarm.webp'
 import words from './covers/words.webp'
 import keep from './styles/keep.svg'
+import trail from './covers/trail.webp'
+import nova from './covers/nova.webp'
 import hop from './covers/hop.webp'
 
 /** Illustrated covers. Berry Merge and Siege Run draw theirs in CSS. */
-export const covers: Partial<Record<string, string>> = { bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+export const covers: Partial<Record<string, string>> = { trail, nova, bounce, catch: caught, dash, echo, hop, match, pop, rampart, slide, snake, stack, swarm, comet, words }
 
 /** What fills the space beside each board on wide screens. */
 export const backdrops: Partial<Record<string, string>> = {
