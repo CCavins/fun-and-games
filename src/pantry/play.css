@@ -50,9 +50,10 @@
 }
 .pantry [hidden] { display: none !important; }
 .pantry-pad {
+  --pad: clamp(68px, 18vw, 80px);
   display: grid;
-  grid-template-columns: repeat(3, clamp(68px, 21vw, 88px));
-  grid-template-rows: repeat(2, clamp(56px, 8dvh, 72px));
+  grid-template-columns: var(--pad) clamp(104px, 30vw, 128px) var(--pad);
+  grid-template-rows: var(--pad) var(--pad);
   grid-template-areas: ". up ." "left down right";
   gap: 8px;
   justify-content: center;
@@ -95,5 +96,11 @@
   .pantry > header { grid-template-columns: auto auto; justify-content: space-between; }
   .pantry-stats { grid-template-columns: 1fr; justify-items: start; row-gap: 6px; }
   .pantry .field { grid-area: 1 / 2 / -1 / 3; width: calc((100dvh - var(--safe-t) - var(--safe-b) - 16px) * 342 / 378); height: 100%; }
-  .pantry-pad { grid-area: 1 / 3 / -1 / 4; align-self: end; justify-content: end; grid-template-columns: repeat(3, minmax(0, 74px)); width: 100%; max-width: 236px; justify-self: end; }
+  .pantry-pad {
+    --pad: 60px;
+    grid-area: 1 / 3 / -1 / 4;
+    align-self: end;
+    justify-self: end;
+    grid-template-columns: var(--pad) 90px var(--pad);
+  }
 }
