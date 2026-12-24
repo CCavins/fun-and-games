@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { blackjack, double, handValue, hit, stand, startRun as startBlack } from '../src/blackjack/game.ts'
+import {
+  blackjack, canDouble, canSplit, canSurrender, deal, double, handValue, hit, insure, setBet, split, stand, startRun as startBlack, surrender,
+} from '../src/blackjack/game.ts'
 import { draw as drawGolf, play as playGolf, startRun as startGolf } from '../src/golf/game.ts'
 import { covers, draw as drawPeak, free, play as playPeak, startRun as startPeak } from '../src/peaks/game.ts'
 import { canFound, canStack, drawStock, move, startRun as startSolitaire, toFoundation } from '../src/solitaire/game.ts'
@@ -87,25 +89,138 @@ test('card golf deals seven columns and plays one rank away without wrapping', (
   assert.ok(drawGolf(run))
 })
 
-test('blackjack counts aces as 11 or 1 and pays a natural 3 to 2', () => {
+/** A run whose shoe deals the given ranks in order: player, dealer up, player, dealer hole, then hits. */
+function rigged(ranks: number[], chips = 100) {
+  const run = startBlack(random, chips)
+  run.shoe = [...ranks].reverse().map((rank, i) => ({ ...card(rank, 'spades', false), id: 1000 + i }))
+  // Pad the bottom so the shoe never runs short or hits the cut card.
+  run.shoe.unshift(...Array.from({ length: 100 }, (_, i) => ({ ...card(2), id: 2000 + i })))
+  return run
+}
+
+test('blackjack counts aces as 11 or 1', () => {
   assert.deepEqual(handValue([card(1), card(13)]), { total: 21, soft: true })
   assert.deepEqual(handValue([card(1), card(1), card(9)]), { total: 21, soft: true })
+  assert.deepEqual(handValue([card(1), card(9), card(5)]), { total: 15, soft: false })
   assert.equal(blackjack([card(1), card(12)]), true)
-  const run = startBlack(random, 100)
-  assert.equal(run.player.length, 2)
-  if (!run.done) {
-    hit(run, random)
-    if (!run.done) stand(run, random)
-  }
-  assert.ok(run.done)
-  assert.ok(['win', 'lose', 'push', 'blackjack'].includes(run.result))
 })
 
-test('doubling takes one card and settles the hand', () => {
-  const run = startBlack(() => 0.2, 100)
-  if (run.done) return
-  const before = run.player.length
-  assert.ok(double(run, () => 0.2))
-  assert.equal(run.player.length, before + 1)
-  assert.ok(run.done)
+test('a natural pays 3 to 2 and a played hand settles', () => {
+  const run = rigged([1, 9, 13, 8])
+  assert.ok(deal(run))
+  assert.equal(run.phase, 'bet')
+  assert.equal(run.hands[0]!.result, 'blackjack')
+  assert.equal(run.chips, 115)
+
+  const played = startBlack(random, 100)
+  assert.ok(deal(played, random))
+  while (played.phase === 'insurance') insure(played, false, random)
+  if (played.phase === 'play') stand(played, random)
+  assert.equal(played.phase, 'bet')
+  assert.ok(played.hands[0]!.result)
+})
+
+test('the dealer peeks for blackjack under a ten and stands on soft 17', () => {
+  const peeked = rigged([9, 10, 8, 1])
+  deal(peeked)
+  assert.equal(peeked.phase, 'bet')
+  assert.equal(peeked.hands[0]!.result, 'lose')
+  assert.equal(peeked.chips, 90)
+
+  const soft = rigged([10, 6, 8, 1])
+  deal(soft)
+  stand(soft)
+  assert.equal(soft.dealer.length, 2)
+  assert.equal(soft.hands[0]!.result, 'win')
+})
+
+test('insurance pays 2 to 1 when the dealer has blackjack', () => {
+  const run = rigged([10, 1, 9, 13])
+  deal(run)
+  assert.equal(run.phase, 'insurance')
+  assert.ok(insure(run, true))
+  assert.equal(run.hands[0]!.result, 'lose')
+  assert.equal(run.chips, 100)
+})
+
+test('doubling doubles the bet, takes one card and ends the hand', () => {
+  const run = rigged([6, 9, 5, 7, 10, 10])
+  deal(run)
+  assert.ok(canDouble(run))
+  assert.ok(double(run))
+  assert.equal(run.hands[0]!.cards.length, 3)
+  assert.equal(run.hands[0]!.bet, 20)
+  assert.equal(run.hands[0]!.result, 'win')
+  assert.equal(run.chips, 120)
+})
+
+test('a short stack can double for less', () => {
+  const run = rigged([1, 6, 7, 10, 3, 10], 30)
+  setBet(run, 25)
+  deal(run)
+  assert.equal(run.chips, 0)
+  assert.equal(canDouble(run), false)
+
+  const short = rigged([1, 6, 7, 10, 3, 10], 30)
+  setBet(short, 15)
+  deal(short)
+  assert.equal(short.chips, 5)
+  assert.ok(double(short))
+  assert.equal(short.hands[0]!.bet, 30)
+  assert.equal(short.hands[0]!.result, 'win')
+  assert.equal(short.chips, 60)
+})
+
+test('splitting a pair plays two hands, each with its own bet', () => {
+  const run = rigged([8, 10, 8, 7, 3, 13])
+  deal(run)
+  assert.ok(canSplit(run))
+  assert.ok(split(run))
+  assert.equal(run.hands.length, 2)
+  assert.deepEqual(run.hands[0]!.cards.map(c => c.rank), [8, 3])
+  assert.ok(canDouble(run))
+  stand(run)
+  assert.equal(run.active, 1)
+  assert.deepEqual(run.hands[1]!.cards.map(c => c.rank), [8, 13])
+  stand(run)
+  assert.equal(run.phase, 'bet')
+  assert.equal(run.hands[0]!.result, 'lose')
+  assert.equal(run.hands[1]!.result, 'win')
+  assert.equal(run.chips, 100)
+})
+
+test('split aces take one card each and 21 is not a natural', () => {
+  const run = rigged([1, 9, 1, 8, 13, 13])
+  deal(run)
+  assert.ok(split(run))
+  assert.equal(run.phase, 'bet')
+  assert.ok(run.hands.every(hand => hand.cards.length === 2))
+  assert.ok(run.hands.every(hand => hand.result === 'win'))
+  assert.equal(run.chips, 120)
+})
+
+test('surrender gives back half the bet on the first two cards only', () => {
+  const run = rigged([10, 10, 6, 9])
+  deal(run)
+  assert.ok(canSurrender(run))
+  assert.ok(surrender(run))
+  assert.equal(run.hands[0]!.result, 'surrender')
+  assert.equal(run.chips, 95)
+
+  const late = rigged([5, 10, 4, 7, 2])
+  deal(late)
+  hit(late)
+  assert.equal(canSurrender(late), false)
+})
+
+test('bets carry over and the run ends below the table minimum', () => {
+  const run = rigged([10, 10, 6, 9], 10)
+  setBet(run, 0)
+  assert.equal(deal(run), false)
+  setBet(run, 25)
+  assert.equal(run.bet, 10)
+  deal(run)
+  stand(run)
+  assert.equal(run.chips, 0)
+  assert.ok(run.over)
 })

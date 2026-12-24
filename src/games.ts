@@ -65,7 +65,7 @@ export function library() {
       rules: [
         'Tap the deck to turn cards onto the waste. Tap a card, then tap where it should go.',
         'On the table, build down in alternating colors. An empty pile only takes a king. Double-tap a card to send it to its suit pile.',
-        'Suit piles build up from ace to king. Clear all four to win. Undo takes back the last move, and Draw switches between one card and three.',
+        'Suit piles build up from ace to king. Clear all four to win. Undo takes back the last move, and Draw switches between one card and three. Once every card is face up, Finish plays the rest for you.',
       ],
     },
     {
@@ -95,13 +95,13 @@ export function library() {
     {
       id: 'blackjack' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./blackjack/play.ts')).mountBlackjack(app),
       name: 'Blackjack', category: 'Casual',
-      description: 'Hit or stand to beat the dealer without going over 21.',
+      description: 'Bet, split and double down to beat the dealer at a casino-rules table.',
       best: blackjack.best, saved: Boolean(blackjack.saved), note: '',
       reset: clearBlackjack,
       rules: [
-        'You start with 100 chips and bet 10 each hand. Face cards count as 10, and an ace counts as 11 or 1.',
-        'Hit to take another card, Stand to stop, or Double to double the bet and take exactly one more card.',
-        'The dealer draws until 17. Going over 21 loses. A two-card 21 pays extra. The run ends when you cannot cover the bet.',
+        'You start with 100 chips. Tap chips to set your bet (5 minimum), then Deal. Face cards count as 10, and an ace counts as 11 or 1.',
+        'Hit takes a card, Stand stops, Double doubles the bet for exactly one more card, and Split turns a pair into two hands. Surrender on your first two cards to get half your bet back.',
+        'Six-deck shoe. Blackjack pays 3 to 2, the dealer stands on all 17s and checks for blackjack, and insurance pays 2 to 1 when the dealer shows an ace. Split aces get one card each. The run ends when you drop below 5 chips.',
       ],
     },
     {
