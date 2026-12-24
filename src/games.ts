@@ -45,16 +45,17 @@ export function library() {
     {
       id: 'ridge' as const, daily: true, isNew: true, mount: async (app: HTMLElement) => (await import('./ridge/play.ts')).mountRidge(app),
       name: 'Rumble Ridge', category: 'Arcade',
-      description: 'Crush cars and land monster truck flips for nitro.',
+      description: 'Hit the gas, fly off ramps and land monster truck flips.',
       best: ridge.best, saved: Boolean(ridge.saved),
       note: ridge.distance ? `Farthest drive ${ridge.distance.toLocaleString()} m` : '',
       reset: clearRidge,
       rules: [
-        'Your truck drives itself and picks up speed. Run straight through junk cars and crates to smash them for points.',
-        'Tap Jump or the track to leap over spiked mines. Striped ramps launch you automatically.',
-        'In the air, hold Backflip or Frontflip. Release as your wheels come back underneath you. A full flip earns 250 points and a burst of nitro. A smooth landing adds 25.',
-        'Follow the stars and grab red fuel cans. Each mine or bad landing costs a heart. The drive ends when you run out of fuel or lose all three hearts.',
-        'On a keyboard, jump with Space or Up. Hold Left or A for a backflip and Right or D for a frontflip.',
+        'Your truck drives itself. Hold Gas to go faster or Brake to slow down. The faster you hit a striped ramp, the higher you fly. Big ramps throw you highest.',
+        'In the air the same two buttons become Backflip and Frontflip. Hold one to spin and let go as your wheels come back underneath you. Landing on your roof costs a heart.',
+        'One flip earns 250 points, two in one flight earn 1,000 and three earn 2,250, plus a burst of nitro. Flips off ramps also refill some fuel and build a flip streak that multiplies flip points up to x5. A bad landing resets the streak.',
+        'Tap Jump or the track to hop anywhere. A flip off a hop still scores, but it does not build the streak or add fuel.',
+        'Drive through junk cars and crates to smash them, follow the stars and pick up red fuel cans. Gas burns fuel faster. The drive ends when you run out of fuel or lose all three hearts.',
+        'On a keyboard, hold Right or D for gas and frontflips, Left or A for brake and backflips, and jump with Space or Up.',
       ],
     },
     {

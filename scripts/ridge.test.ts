@@ -5,58 +5,104 @@ import { clearRidge, loadRidge, saveRidge } from '../src/ridge/storage.ts'
 import { enterDaily, leaveDaily, reseed, seeded } from '../src/slot.ts'
 
 const fresh = () => startRun(seeded(3))
-const play = (run: Run, frames: number, tilt = 0, jump = false) => {
+const play = (run: Run, frames: number, lean = 0, jump = false) => {
   const events: Event[] = []
-  for (let i = 0; i < frames; i++) events.push(...step(run, { jump: jump && !i, tilt }, 1 / 60))
+  for (let i = 0; i < frames; i++) events.push(...step(run, { jump: jump && !i, lean }, 1 / 60))
+  return events
+}
+/** Drives to the next ramp, then holds a flip for the given time and coasts to the landing. */
+const stunt = (run: Run, lean: number, hold: number, ground = 0) => {
+  const events: Event[] = []
+  while (run.grounded) events.push(...play(run, 1, ground))
+  events.push(...play(run, Math.round(hold * 60), lean))
+  while (!run.grounded && !run.over) events.push(...play(run, 1))
   return events
 }
 
-test('the truck smashes the first pile, launches off a ramp and refuels', () => {
+test('the truck smashes the first crates, launches off a ramp and refuels', () => {
   const run = fresh()
-  const events = play(run, 350)
-  assert.equal(run.smashed, 2)
+  const events = play(run, 700)
+  assert.ok(run.smashed >= 2)
   assert.equal(run.lives, 3)
+  assert.equal(run.flips, 0)
   assert.ok(events.some(event => event.type === 'launch'))
   assert.ok(events.some(event => event.type === 'pickup' && event.prop.kind === 'fuel'))
-  assert.ok(run.fuel > 90 && run.fuel <= 100)
-  assert.ok(run.score >= meters(run) + 210)
+  assert.ok(events.some(event => event.type === 'pickup' && event.prop.kind === 'star'))
+  assert.ok(run.score >= meters(run) + 150)
 })
 
-test('front and back flips pay only on landing and trigger nitro', () => {
-  for (const tilt of [-1, 1]) {
+test('gas and brake change speed on the ground and only there', () => {
+  const speeds = [-1, 0, 1].map(lean => {
     const run = fresh()
-    play(run, 46, tilt, true)
-    assert.equal(run.grounded, false)
-    assert.equal(run.flips, 0)
-    assert.ok(!play(run, 1, 0, true).some(event => event.type === 'jump'))
-    const events = play(run, 20)
-    assert.ok(events.some(event => event.type === 'land' && event.flips === 1 && event.points >= 250))
-    assert.ok(run.boost > 0 && run.speed > 165)
+    run.props = []
+    play(run, 90, lean)
+    return run
+  })
+  assert.ok(speeds[0]!.speed < 100 && speeds[1]!.speed < 160 && speeds[2]!.speed > 210)
+  assert.ok(speeds[2]!.fuel < speeds[1]!.fuel)
+  const run = speeds[2]!
+  const before = run.speed
+  play(run, 20, -1, true)
+  assert.equal(run.speed, before)
+})
+
+test('a faster truck flies longer off the same ramp', () => {
+  const air = [-1, 0, 1].map(lean => {
+    const run = fresh()
+    while (run.grounded) play(run, 1, lean)
+    let frames = 0
+    while (!run.grounded) frames += play(run, 1).length + 1
     assert.equal(run.lives, 3)
-  }
+    return frames
+  })
+  assert.ok(air[0]! < air[1]! && air[1]! < air[2]!, air.join())
 })
 
-test('roof landings cost a heart and mines can be jumped', () => {
+test('flips pay on landing, count as they turn, and two in one flight pay four times as much', () => {
+  for (const lean of [-1, 1]) {
+    const run = fresh()
+    const coasting = fresh()
+    stunt(coasting, 0, 0.66)
+    const events = stunt(run, lean, 0.66)
+    assert.ok(events.some(event => event.type === 'spin' && event.count === 1))
+    const landing = events.find(event => event.type === 'land')
+    assert.ok(landing?.type === 'land' && landing.flips === 1 && landing.points >= 250 && landing.streak === 1)
+    assert.ok(run.boost > 0 && run.streak === 1 && run.lives === 3)
+    assert.ok(Math.abs(run.fuel - coasting.fuel - 3) < 1e-6)
+  }
   const run = fresh()
-  play(run, 24, 1, true)
-  play(run, 42)
-  assert.equal(run.lives, 2)
-  assert.equal(run.flips, 0)
-  for (const jump of [true, false]) {
-    const truck = fresh()
-    truck.props = [{ kind: 'mine', x: 72, height: 0 }]
-    play(truck, 65, 0, jump)
-    assert.equal(truck.lives, jump ? 3 : 2)
-  }
+  run.props = [{ kind: 'kicker', x: 200, height: 0 }]
+  const landing = stunt(run, -1, 1.38, 1).find(event => event.type === 'land')
+  assert.ok(landing?.type === 'land' && landing.flips === 2 && landing.points >= 1000, JSON.stringify(landing))
 })
 
-test('empty fuel and the last hit both end a run exactly once', () => {
+test('a streak multiplies ramp flips, a hop flip stays flat, and a roof landing resets it', () => {
+  const run = fresh()
+  const first = stunt(run, -1, 0.66).find(event => event.type === 'land')
+  const second = stunt(run, -1, 0.66).find(event => event.type === 'land')
+  assert.ok(first?.type === 'land' && second?.type === 'land')
+  assert.equal(second.streak, 2)
+  assert.ok(second.points >= 500 && second.points > first.points)
+  run.props = []
+  const fuel = run.fuel
+  const hop = [...play(run, 40, 1, true), ...play(run, 30)].find(event => event.type === 'land')
+  assert.ok(hop?.type === 'land' && hop.flips === 1 && hop.points < 300 && hop.streak === 0)
+  assert.equal(run.streak, 2)
+  assert.ok(run.fuel < fuel)
+  play(run, 90)
+  const crash = [...play(run, 24, 1, true), ...play(run, 42)]
+  assert.ok(crash.some(event => event.type === 'crash'))
+  assert.equal(run.lives, 2)
+  assert.equal(run.streak, 0)
+})
+
+test('empty fuel and the last bad landing both end a run exactly once', () => {
   for (const fuel of [0.01, 100]) {
     const run = fresh()
     run.fuel = fuel
     run.lives = 1
-    run.props = [{ kind: 'mine', x: 60, height: 0 }]
-    const events = play(run, 100)
+    run.props = []
+    const events = [...play(run, 24, 1, true), ...play(run, 60)]
     assert.equal(events.filter(event => event.type === 'over').length, 1)
     assert.equal(run.lives, fuel === 100 ? 0 : 1)
     const ended = structuredClone(run)
@@ -65,13 +111,16 @@ test('empty fuel and the last hit both end a run exactly once', () => {
   }
 })
 
-test('timed jumps beat idle driving across seeded tracks with bounded scenery', () => {
+test('flipping off ramps beats idle driving across seeded tracks with bounded scenery', () => {
   for (let seed = 1; seed <= 20; seed++) {
     const race = (active: boolean) => {
       const run = startRun(seeded(seed))
-      for (let frame = 0; frame < 60 * 240 && !run.over; frame++) {
-        const jump = active && run.props.some(p => p.kind === 'mine' && p.x > run.x && p.x - run.x < run.speed * 0.42)
-        step(run, { jump, tilt: 0 }, 1 / 60)
+      let turned = 0
+      for (let frame = 0; frame < 60 * 400 && !run.over; frame++) {
+        if (run.grounded) turned = 0
+        const lean = active && !run.grounded && run.ramped && turned < 5 && run.vy > -150 ? -1 : 0
+        turned += Math.abs(lean) * 9 / 60
+        step(run, { jump: false, lean }, 1 / 60)
         assert.ok(run.props.length < 50)
       }
       assert.ok(run.over)
@@ -79,8 +128,9 @@ test('timed jumps beat idle driving across seeded tracks with bounded scenery', 
     }
     const idle = race(false)
     const active = race(true)
-    assert.ok(meters(active) >= 450)
-    assert.ok(active.score > idle.score, `seed ${seed}: ${active.score} vs ${idle.score}`)
+    assert.equal(idle.lives, 3)
+    assert.ok(meters(idle) >= 450 && idle.score < 5000)
+    assert.ok(meters(active) > meters(idle) && active.score > idle.score * 4, `seed ${seed}: ${active.score} vs ${idle.score}`)
   }
 })
 
@@ -92,7 +142,9 @@ test('resume a jump and its upcoming track, preserve records and isolate daily r
     removeItem: (key: string) => slots.delete(key),
   } })
   const run = fresh()
-  play(run, 30, -1, true)
+  play(run, 400)
+  play(run, 10, -1)
+  assert.ok(!run.grounded && run.ramped)
   saveRidge(run)
   const restored = loadRidge().saved!
   assert.deepEqual(restored, run)

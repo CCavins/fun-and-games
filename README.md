@@ -4,7 +4,7 @@ A portrait-first arcade with nineteen games. Pick one, use the info button for i
 
 **New**
 
-- **Rumble Ridge** (`#/play/ridge`): an endless monster truck drive. Crush cars, jump mines, collect fuel and land flips for a burst of nitro.
+- **Rumble Ridge** (`#/play/ridge`): an endless monster truck stunt drive. Control your speed, fly off ramps and chain flips for points, fuel and nitro.
 - **Fox Trail** (`#/play/trail`): a run-and-jump platformer. Stomp critters, open golden blocks and reach the flag on course after course.
 - **Nova Wing** (`#/play/nova`): a side-scrolling space shooter with wingmen, bombs and a mothership at the end of each stage.
 - **Rampart Rush** (`#/play/rampart`): a side-scrolling castle defense. Lead a hero, send troops, hold outposts and choose upgrades between waves.

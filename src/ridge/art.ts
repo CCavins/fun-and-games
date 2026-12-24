@@ -163,21 +163,6 @@ function crate(ctx: Canvas, x: number, y: number, flip: number): void {
   ctx.restore()
 }
 
-function mine(ctx: Canvas): void {
-  ctx.translate(0, -17)
-  for (let i = 0; i < 8; i++) {
-    paint(ctx, 'M-4 -10 L0 -16 L4 -10 Z', '#ff4938', 2)
-    ctx.rotate(Math.PI / 4)
-  }
-  disc(ctx, 0, 0, 13, INK)
-  disc(ctx, 0, 0, 11.4, '#ef2b3a')
-  disc(ctx, 0, 0, 9.5, '#141327')
-  paint(ctx, 'M-8 -4 Q-5 -10 2 -8 L-4 -6 L-8 0 Z', '#50435e')
-  paint(ctx, 'M-4 6 V3 C-10 0 -6 -7 0 -7 C6 -7 10 0 4 3 V6 Z', '#fff7de')
-  paint(ctx, 'M-5 -2 L-1 0 Q-5 3 -5 -2 M5 -2 L1 0 Q5 3 5 -2', INK)
-  paint(ctx, 'M-1.4 4 V6 M1.4 4 V6', '', 1.2)
-}
-
 function fuel(ctx: Canvas): void {
   paint(ctx, 'M-5 -6 V-11 Q-5 -13 -3 -13 H6 Q9 -13 9 -10 V-5 H5 V-9 H-1 V-6 Z', '#ff5241', 2)
   paint(ctx, 'M-12 -10 L-7 -13 L-4 -8 L-9 -5 Z', '#78819b', 2)
@@ -195,7 +180,7 @@ function star(ctx: Canvas): void {
 }
 
 /** Obstacles sit on the baseline; floating pickups are centered on (x, y). */
-export function drawProp(ctx: Canvas, kind: 'car' | 'crate' | 'fuel' | 'star' | 'mine', x: number, y: number): void {
+export function drawProp(ctx: Canvas, kind: 'car' | 'crate' | 'fuel' | 'star', x: number, y: number): void {
   ctx.save()
   ctx.translate(x, y)
   ctx.lineJoin = ctx.lineCap = 'round'
@@ -206,7 +191,6 @@ export function drawProp(ctx: Canvas, kind: 'car' | 'crate' | 'fuel' | 'star' | 
       crate(ctx, 9, -10, -1)
       crate(ctx, 0, -30, 1)
       break
-    case 'mine': mine(ctx); break
     case 'fuel': fuel(ctx); break
     case 'star': star(ctx); break
   }

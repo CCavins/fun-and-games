@@ -151,7 +151,11 @@ export function drawWorld(ctx: Ink, run: Run, view: View, reduce: boolean) {
     ctx.translate(prop.x, -road(prop.x) - prop.height)
     if (!prop.height) ctx.rotate(slope(prop.x))
     if (prop.kind === 'ramp') drawRamp(ctx)
-    else drawProp(ctx, prop.kind, 0, 0)
+    else if (prop.kind === 'kicker') {
+      ctx.translate(0, 3)
+      ctx.scale(1.45, 1.6)
+      drawRamp(ctx)
+    } else drawProp(ctx, prop.kind, 0, 0)
     ctx.restore()
   }
   ctx.save()

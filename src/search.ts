@@ -1,6 +1,6 @@
 /** Words people might type that aren't in a game's name or description. */
 const ALSO: Record<string, string> = {
-  ridge: 'racing driving endless truck jumps stunts demolition demolisher ramp side scroller scrolling',
+  ridge: 'racing driving endless truck jumps stunts flips backflip gas speed demolition demolisher ramp side scroller scrolling',
   trail: 'platformer side scroller scrolling jumping run fox mario adventure',
   nova: 'shooter shmup side scroller scrolling space ship spaceship gradius lasers boss',
   rampart: 'castle defense side scroller scrolling army knight war battle troops',
