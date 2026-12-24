@@ -37,6 +37,14 @@ export function releaseGroups(manifest, published) {
   return { entry: entry.file.split('/').pop(), shell, menu, games }
 }
 
+/** Every hashed file a generated worker lists, to keep a published release alive a little longer. */
+export function releaseFiles(source) {
+  const json = source.match(/const RELEASE = (\{[\s\S]*?\n\})\n/)?.[1]
+  if (!json) return []
+  const { shell, menu, games } = JSON.parse(json)
+  return [...new Set([...shell, ...menu, ...Object.values(games).flat()])].filter(file => file.startsWith('site-assets/'))
+}
+
 export function serviceWorkerSource(cache, release) {
   return readFileSync(TEMPLATE, 'utf8')
     .replace('__CACHE__', () => cache)

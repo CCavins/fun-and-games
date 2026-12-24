@@ -9,6 +9,7 @@ import { dailyGame, openGame } from './profile.ts'
 import { enterDaily, leaveDaily } from './slot.ts'
 import { currentRoute } from './router.ts'
 import { focusOffline, registerOffline, reloadLatest } from './offline.ts'
+import { loadedFine, shouldReload } from './recover.ts'
 
 applyTheme()
 watchTheme(() => {
@@ -57,6 +58,7 @@ async function render(): Promise<void> {
     if (current === visit) {
       play = mounted
       loading = 0
+      loadedFine()
     } else {
       mounted.destroy()
       // The late game drew over the page. A newer one still on its way will replace it.
@@ -66,6 +68,11 @@ async function render(): Promise<void> {
     console.error(error)
     if (current !== visit) return
     loading = 0
+    if (shouldReload(game.id, navigator.onLine)) {
+      app.innerHTML = '<p class="loading" role="status">Updating…</p>'
+      void reloadLatest(() => current === visit)
+      return
+    }
     app.innerHTML = `<div class="loading" role="alert"><p>${game.name} couldn’t load. Connect once so it can be saved on this device, then try again.</p><button class="primary">Try again</button> <a href="#/">Back to games</a></div>`
     const again = app.querySelector('button')!
     again.onclick = () => {
