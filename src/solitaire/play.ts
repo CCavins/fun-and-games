@@ -70,9 +70,21 @@ export function mountSolitaire(root: HTMLElement) {
     shell.get('[data-draw]').textContent = `Draw ${run.draw}`
     for (const pile of board.querySelectorAll<HTMLElement>('.sol-pile')) {
       const cards = [...pile.querySelectorAll<HTMLElement>('.card')]
-      cards.forEach((card, index) => { card.style.top = `${index * 16}px` })
-      pile.style.height = `${66 + Math.max(0, cards.length - 1) * 16}px`
+      let top = 0
+      cards.forEach((card, index) => {
+        card.style.top = `${top}px`
+        if (index < cards.length - 1) top += card.classList.contains('back') ? 10 : 22
+      })
+      pile.style.height = `${66 + top}px`
     }
+  }
+
+  function sameSpot(a: Spot, b: Spot): boolean {
+    if (a.zone !== b.zone) return false
+    if (a.zone === 'waste' && b.zone === 'waste') return true
+    if (a.zone === 'foundation' && b.zone === 'foundation') return a.pile === b.pile
+    if (a.zone === 'tableau' && b.zone === 'tableau') return a.pile === b.pile && a.index === b.index
+    return false
   }
 
   function chosen(button: HTMLElement): Spot | null {
@@ -83,7 +95,7 @@ export function mountSolitaire(root: HTMLElement) {
     if (foundation >= 0) return { zone: 'foundation', pile: foundation }
     for (let pile = 0; pile < 7; pile++) {
       const index = run.tableau[pile]!.findIndex(card => card.id === id)
-      if (index >= 0) return { zone: 'tableau', pile, index }
+      if (index >= 0) return run.tableau[pile]![index]!.up ? { zone: 'tableau', pile, index } : null
     }
     return null
   }
@@ -96,7 +108,7 @@ export function mountSolitaire(root: HTMLElement) {
     return null
   }
 
-  function act(from: Spot, to: Spot | null) {
+  function act(from: Spot, to: Spot | null): boolean {
     remember()
     const ok = to ? move(run, from, to) : toFoundation(run, from)
     if (!ok) history.pop()
@@ -105,6 +117,7 @@ export function mountSolitaire(root: HTMLElement) {
     persist()
     paint()
     if (run.over) window.setTimeout(shell.showMenu, 500)
+    return ok
   }
 
   shell.get('[data-board]').onclick = event => {
@@ -121,16 +134,29 @@ export function mountSolitaire(root: HTMLElement) {
     }
     const card = target.closest<HTMLElement>('[data-card]')
     const spot = card ? chosen(card) : destination(target)
-    if (pick && spot && !(spot.zone === pick.zone && ('pile' in spot && 'pile' in pick && spot.pile === pick.pile && spot.zone !== 'tableau'))) {
-      act(pick, spot)
-      return
-    }
-    if (spot && spot.zone !== 'foundation') {
-      pick = spot
+    if (pick) {
+      if (spot && sameSpot(pick, spot)) {
+        act(pick, null)
+        return
+      }
+      if (spot) {
+        if (act(pick, spot)) return
+        if (card && spot.zone !== 'foundation') {
+          pick = spot
+          paint()
+          return
+        }
+        sfx('deny')
+        return
+      }
+      pick = null
       paint()
       return
     }
-    if (spot?.zone === 'foundation' && pick) act(pick, spot)
+    if (spot && (spot.zone === 'waste' || spot.zone === 'tableau' && card)) {
+      pick = spot
+      paint()
+    }
   }
 
   shell.get('[data-board]').ondblclick = event => {
