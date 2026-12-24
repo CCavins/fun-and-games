@@ -167,8 +167,9 @@ function hit(run: Run, events: Event[]): boolean {
     return true
   }
   run.lives--
-  run.power = Math.max(1, run.power - 1)
-  run.drones = Math.max(0, run.drones - 1)
+  // A wingman takes the blow if there is one, so a single hit never strips both upgrades.
+  if (run.drones) run.drones--
+  else run.power = Math.max(1, run.power - 1)
   run.safe = 2.2
   run.chain = 0
   run.shots = run.shots.filter(shot => Math.hypot(shot.x - run.x, shot.y - run.y) > 110)
@@ -261,7 +262,10 @@ function steerFoe(run: Run, foe: Foe, dt: number, random: () => number): void {
       aim(run, foe, (random() - 0.5) * 0.2)
       foe.wait = 0.42
     } else {
-      for (const way of [-1, 1]) add(run, 'dart', foe.x, Math.max(60, Math.min(H - 60, foe.y + way * 90)))
+      // Shooting down both escorts leaves a capsule, so a weakened ship can rebuild mid-fight.
+      const group = run.nextId
+      run.groups[group] = 2
+      for (const way of [-1, 1]) add(run, 'dart', foe.x, Math.max(60, Math.min(H - 60, foe.y + way * 90)), { group })
       foe.wait = 3
     }
   }

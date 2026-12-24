@@ -33,7 +33,8 @@ test('a hit costs a heart and some firepower, and a shield takes it instead', ()
     step(run, still, 1 / 120)
     return run
   }
-  assert.deepEqual([struck({}).lives, struck({}).power, struck({}).drones], [2, 2, 0])
+  assert.deepEqual([struck({}).lives, struck({}).power, struck({}).drones], [2, 3, 0])
+  assert.deepEqual([struck({ drones: 0 }).lives, struck({ drones: 0 }).power], [2, 2])
   const shielded = struck({ shield: true })
   assert.deepEqual([shielded.lives, shielded.power, shielded.shield], [3, 3, false])
   assert.equal(struck({ safe: 1 }).lives, 3)

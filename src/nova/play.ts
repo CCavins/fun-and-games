@@ -2,7 +2,7 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { Fx } from '../fx.ts'
 import { mountShell, sharpCanvas } from '../shell.ts'
-import { H, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
+import { H, MAX_DRONES, MAX_POWER, W, bomb, bossOf, multiplier, startRun, step, type Event } from './game.ts'
 import { CAPSULES, drawSpace, drawWorld, skyOf } from './render.ts'
 import { loadNova, saveNova } from './storage.ts'
 import './play.css'
@@ -43,7 +43,7 @@ export async function mountNova(root: HTMLElement) {
       </div>
       <div class="nova-foot">
         <span><b data-stage></b><small data-chain></small></span>
-        <p class="hint">Drag anywhere to fly</p>
+        <p class="hint" data-load></p>
         <button data-bomb><b>Bomb</b><small data-bombs></small></button>
       </div>`,
     isOver: () => run.over,
@@ -123,6 +123,19 @@ export async function mountNova(root: HTMLElement) {
     text('[data-stage]', `Stage ${run.stage}`)
     text('[data-chain]', multiplier(run) > 1 ? `Chain x${multiplier(run)}` : skyOf(run.stage).name)
     text('[data-bombs]', '●'.repeat(run.bombs) || 'none')
+    // New pilots get the one instruction they need. After that the slot shows what the ship is carrying.
+    const intro = run.stage === 1 && run.time < 7 && !run.score
+    const load = shell.get('[data-load]')
+    const wanted = intro ? 'intro' : `${run.power}${run.drones}${run.shield}`
+    if (load.dataset.shown !== wanted) {
+      load.dataset.shown = wanted
+      load.classList.toggle('intro', intro)
+      load.ariaLabel = intro ? null : `Firepower ${run.power} of ${MAX_POWER}, ${run.drones} of ${MAX_DRONES} wingmen, shield ${run.shield ? 'on' : 'off'}`
+      load.innerHTML = intro ? 'Drag anywhere to fly' : Object.entries({ power: `${run.power}/${MAX_POWER}`, drone: `${run.drones}/${MAX_DRONES}`, shield: run.shield ? 'on' : '–' })
+        .map(([kind, value]) => `<span><b style="background:${CAPSULES[kind as 'power'].color}">${CAPSULES[kind as 'power'].letter}</b>${value}</span>`).join('')
+    }
+    const crowded = run.bombs > 0 && run.shots.filter(shot => Math.hypot(shot.x - run.x, shot.y - run.y) < 120).length >= 6
+    shell.get('[data-bomb]').classList.toggle('urge', crowded)
     shell.get('[data-bomb]').ariaDisabled = String(!run.bombs)
     shell.get('[data-bomb]').ariaLabel = `Bomb, ${run.bombs} left`
     const boss = bossOf(run)

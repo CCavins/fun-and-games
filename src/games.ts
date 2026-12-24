@@ -85,7 +85,7 @@ export function library() {
         'Only the pink dot at the middle of your ship can be hit by enemy fire, so you can slip through tight gaps.',
         'Wipe out a whole line of purple darts, or shoot a red carrier, to drop a capsule. P adds firepower, W adds a wingman, S is a shield, B is a bomb and the heart restores a life.',
         'A bomb clears all enemy fire and hurts everything on screen. Tap Bomb, or press Space or B.',
-        'A mothership closes each stage. Beat it for a bonus and an extra bomb. Quick kills build a chain worth up to four times the points. A hit costs a life and some firepower.',
+        'A mothership closes each stage. Beat it for a bonus and an extra bomb, and shoot down both of its escorts for a capsule. Quick kills build a chain worth up to four times the points. A hit costs a life and a wingman, or one level of firepower if you have no wingman. Your firepower, wingmen and shield are shown under the field.',
       ],
     },
     {
