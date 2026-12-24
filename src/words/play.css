@@ -48,3 +48,7 @@
 .words-foot button { display: flex; align-items: center; gap: 8px; min-height: 46px; border: 0; border-radius: 15px; padding: 6px 16px; background: #fff; color: #1d4a26; font-weight: 800; font-size: 16px; box-shadow: 0 4px 0 #0f3519; }
 .words-foot button b { min-width: 24px; padding: 1px 6px; border-radius: 9px; background: #1d7a3a; color: #fff; }
 .words-foot button:disabled { opacity: .55; }
+
+@media (min-width: 700px) {
+  .words { max-width: 780px; }
+}

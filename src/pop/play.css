@@ -94,9 +94,10 @@
 .pop-goal i { height: 12px; border-radius: 9px; background: #ffffff8c; overflow: hidden; }
 .pop-goal i b { display: block; height: 100%; border-radius: 9px; background: #ff9d3c; transition: width .3s ease; }
 .pop-stats.low > :last-child { color: #a8102f; }
+.pond { container-type: size; }
 .pop-board {
-  width: min(100%, 420px, calc((100dvh - 245px) * 7 / 9));
-  max-height: calc(100dvh - 245px);
+  width: min(100%, 420px, calc((100cqh - 60px) * 7 / 9));
+  max-height: none;
   background: radial-gradient(circle at 30% 20%, #58abc6, #347f9b);
 }
 /* A notch turns each circle into a lily pad, and each color has its own flower. */
@@ -123,3 +124,9 @@
 .lily[data-mark="color"]::before { content: '★'; color: #fff; }
 .pop-float { z-index: 2; white-space: nowrap; }
 .pop-float.big { font-size: 34px; animation-duration: 1.3s; }
+
+@media (min-width: 700px) {
+  .pop { max-width: 780px; }
+  .pop-board { width: min(100%, 640px, calc((100cqh - 60px) * 7 / 9)); }
+  .lily { font-size: clamp(21px, 3.6vw, 32px); }
+}

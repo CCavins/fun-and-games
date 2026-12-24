@@ -79,3 +79,8 @@
 .slide-board.done .piece { border-radius: 0; box-shadow: none; }
 .slide-board.done .piece.last { opacity: 1; }
 .slide-board.done .piece span { opacity: 0; }
+
+@media (min-width: 700px) {
+  .slide { max-width: 780px; }
+  .slide-board { width: min(100%, calc(100dvh - 280px - var(--safe-t) - var(--safe-b))); }
+}
