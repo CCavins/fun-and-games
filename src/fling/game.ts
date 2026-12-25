@@ -118,7 +118,10 @@ export function tap(flight: Flight): Event[] {
   return []
 }
 
-export function step(flight: Flight, holding: boolean, dt: number): Event[] {
+/** What the player is holding: boost spends fuel whenever they like, glide is free. */
+export interface Hold { boost: boolean; glide: boolean }
+
+export function step(flight: Flight, hold: Hold, dt: number): Event[] {
   const events: Event[] = []
   if (flight.phase === 'aim' || flight.phase === 'power') {
     flight.swing += dt
@@ -127,8 +130,10 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
   if (flight.phase !== 'flight') return events
   const { levels } = flight
   flight.time += dt
-  flight.boosting = holding && flight.fuel > 0 && !flight.sliding
+  flight.boosting = hold.boost && flight.fuel > 0
   if (flight.boosting) {
+    // A saved boost can lift a slide back off the snow.
+    flight.sliding = false
     flight.fuel = Math.max(0, flight.fuel - dt)
     flight.vy += 1060 * dt
     flight.vx += 225 * dt
@@ -136,7 +141,7 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
   if (!flight.sliding) {
     flight.vy -= GRAVITY * dt
     // Holding spreads the scarf and slows the fall.
-    if (holding && !flight.boosting && flight.vy < -60) flight.vy += GRAVITY * (0.44 + levels.glider * 0.055) * dt
+    if ((hold.glide || hold.boost) && !flight.boosting && flight.vy < -60) flight.vy += GRAVITY * (0.44 + levels.glider * 0.055) * dt
     const drag = Math.max(0.03, 0.095 - levels.glider * 0.007) * dt
     flight.vx -= flight.vx * drag
     flight.vy -= flight.vy * drag
@@ -190,7 +195,7 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
     }
   } else if (flight.y > RADIUS + 1) flight.sliding = false
   if (flight.sliding) flight.vx -= (180 - levels.belly * 14) * dt
-  if (flight.vx < 24 && flight.y <= RADIUS + 1) {
+  if (flight.vx < 24 && flight.y <= RADIUS + 1 && !flight.boosting) {
     flight.vx = 0
     flight.phase = 'done'
     events.push({ type: 'done', x: flight.x, y: flight.y })

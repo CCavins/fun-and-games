@@ -81,7 +81,8 @@ export function library() {
       reset: clearCamp,
       rules: [
         'Tap once to set the angle and again to set the power. More power shows red.',
-        'Hold anywhere to fire the jetpack. When the boost runs out, holding spreads the scarf and slows your fall.',
+        'Hold anywhere to glide: the scarf spreads and slows your fall. Gliding is free.',
+        'Hold Boost to fire the jetpack. It only has so much, so use it early or save it, even to lift off again from a slide. On a keyboard, glide with Space and boost with Shift.',
         'Trampolines and balloons send you on, snowmen slow you down, and coins are worth grabbing.',
         'Spend coins on a bigger cannon, more boost, a better glider, a bouncier belly or a coin magnet. Passing new distances pays a bonus.',
         'Your score is your longest flight in metres.',

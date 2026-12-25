@@ -22,7 +22,8 @@ function flight(levels: Levels, seed: number) {
   let time = 0
   while (run.phase === 'flight' && time < 600) {
     time += dt
-    fly(run, run.vy < -40 && run.y < 200, dt)
+    const hold = run.vy < -40 && run.y < 200
+    fly(run, { boost: hold, glide: hold }, dt)
   }
   return run
 }
@@ -42,10 +43,25 @@ test('even a badly timed launch with no boost goes a good way', () => {
     tap(run)
     run.swing = 0.02
     tap(run)
-    for (let time = 0; run.phase === 'flight' && time < 600; time += dt) fly(run, false, dt)
+    for (let time = 0; run.phase === 'flight' && time < 600; time += dt) fly(run, { boost: false, glide: false }, dt)
     assert.equal(run.phase, 'done', `seed ${seed}`)
     assert.ok(metres(run) >= 100, `seed ${seed} flew ${metres(run)} m`)
   }
+})
+
+test('gliding never spends boost, and saved boost lifts a slide back into the air', () => {
+  const run = startFlight(NO_LEVELS, 4)
+  tap(run)
+  tap(run)
+  for (let time = 0; !run.sliding && time < 600; time += dt) fly(run, { boost: false, glide: true }, dt)
+  assert.equal(run.phase, 'flight')
+  assert.equal(run.fuel, run.tank)
+  for (let i = 0; i < 40; i++) fly(run, { boost: true, glide: false }, dt)
+  assert.ok(run.y > 60, `only reached ${run.y}`)
+  assert.ok(run.fuel < run.tank && run.fuel > 0)
+  const left = run.fuel
+  for (let i = 0; i < 20; i++) fly(run, { boost: false, glide: true }, dt)
+  assert.equal(run.fuel, left)
 })
 
 test('upgrades carry the penguin much farther', () => {

@@ -8,13 +8,20 @@
 .fling .field { touch-action: none; }
 .fling .field canvas { border-radius: 20px; }
 .fling-coin { display: inline-block; flex: none; width: 15px; height: 15px; margin-right: 4px; vertical-align: -2px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3b0, #ffd23f 45%, #c98a00); }
-.fling-foot { flex: none; display: grid; grid-template-columns: 74px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; }
-.fling-foot .fuel { display: grid; gap: 3px; font-weight: 800; font-size: 12px; color: #bcd6ff; }
-.fling-foot .fuel span { height: 11px; border-radius: 8px; background: #0b214a; overflow: hidden; }
-.fling-foot .fuel i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a3d, #ffd23f); transform-origin: left; }
+.fling-foot { flex: none; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 10px; height: 66px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.fling-foot .glide-pad, .fling-foot .boost { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 64px; border-radius: 18px; line-height: 1; touch-action: none; }
+.fling-foot .glide-pad { border: 2px solid #ffffff4d; background: #ffffff1f; }
+.fling-foot .glide-pad b, .fling-foot .boost b { font-weight: 850; font-size: 18px; }
+.fling-foot .glide-pad small { font-weight: 700; font-size: 12px; color: #d3e4ff; }
+.fling-foot .glide-pad.on { background: #ffffff52; }
+.fling-foot .boost { padding: 0 14px; }
+.fling-foot .boost span { position: relative; width: 100%; height: 13px; border-radius: 8px; background: #0b214a; overflow: hidden; }
+.fling-foot .boost i { display: block; height: 100%; background: linear-gradient(90deg, #ff5a2c, #ffe14d); transform-origin: left; }
+.fling-foot .boost span::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--notch) - 2px), #0b214a 0 var(--notch)); }
+.fling-foot .boost.on { background: #ffd257; transform: translateY(2px); box-shadow: none; }
+.fling-foot .boost.empty { background: #6f7f9f; color: #dfe7f7; }
 .fling-foot .hint { margin: 0; font-weight: 750; font-size: 14px; text-align: center; line-height: 1.25; }
 .fling-foot button { min-width: 100px; height: 46px; border: 0; border-radius: 16px; background: #ffb02e; box-shadow: inset 0 -4px 0 #0002; color: #3a2400; font-weight: 850; font-size: 16px; }
-.fling-foot button[hidden] { display: block !important; visibility: hidden; }
 
 .fling .sheet.fling-shop {
   position: absolute;
