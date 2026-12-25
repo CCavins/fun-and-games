@@ -31,7 +31,7 @@ export interface Run {
 }
 
 export const solved = (run: Pick<Run, 'cards'>) => run.cards.every((card, cell) => card === cell)
-export const parFor = (size: number) => Math.round(size * size * 1.05)
+export const parFor = (size: number) => Math.round(size * size * 1.35)
 export const starsFor = (moves: number, size: number) => moves <= parFor(size) ? 3 : moves <= parFor(size) * 1.6 ? 2 : 1
 
 function shuffle<T>(list: T[], random: () => number): T[] {
