@@ -12,6 +12,11 @@ const KEYS: Record<string, Dir> = {
   a: 'left', d: 'right', w: 'up', s: 'down',
 }
 
+/** The splash each new fruit makes. */
+const JUICE: Record<number, string> = {
+  4: '#e8374a', 8: '#4a63d8', 16: '#ff8a5c', 32: '#d92f3a', 64: '#8cc63a', 128: '#ff9320', 256: '#f7cf1d', 512: '#3fae55', 1024: '#f2b21b',
+}
+
 export function mountMerge(root: HTMLElement) {
   const loaded = loadMerge()
   let board = loaded.saved ?? startBoard()
@@ -19,6 +24,7 @@ export function mountMerge(root: HTMLElement) {
   let previousBest = loaded.best
   let previous: Board | null = null
   let settling = 0
+  let ending = 0
   let armed: Power | null = null
   let picked = -1
   let cursor = -1
@@ -51,11 +57,17 @@ export function mountMerge(root: HTMLElement) {
     previousBest: () => previousBest,
     summary: () => `${board.score.toLocaleString()} points · ${fruitName(highest(board))} · Best ${record.toLocaleString()}`,
     overTitle: () => 'Board full',
-    onPause: settle,
+    onPause() {
+      window.clearTimeout(ending)
+      from = null
+      settle()
+    },
     onResume: () => stage.focus({ preventScroll: true }),
     save: () => { record = saveMerge(board).best },
     restart() {
       previousBest = record
+      // A new board counts its fruit from one again, so none of the old tiles may stay.
+      stage.querySelectorAll('.tile, .merge-float').forEach(item => item.remove())
       previous = null
       disarm()
       board = startBoard()
@@ -64,7 +76,7 @@ export function mountMerge(root: HTMLElement) {
       paint([], -1, true)
     },
     onKey(event) {
-      const dir = KEYS[event.key]
+      const dir = KEYS[event.key] ?? KEYS[event.key.toLowerCase()]
       if (armed && (dir || event.key === 'Enter' || event.key === ' ' || event.key === 'Escape')) {
         event.preventDefault()
         if (event.key === 'Escape') disarm()
@@ -125,7 +137,7 @@ export function mountMerge(root: HTMLElement) {
     record = saveMerge(board).best
     shell.get('.hint').textContent = HINT
     paint(changed, -1, true)
-    if (board.over) window.setTimeout(shell.showMenu, 500)
+    if (board.over) ending = window.setTimeout(shell.showMenu, 500)
   }
 
   /** Reuse fruit tiles by id so their pictures stay painted between slides. */
@@ -155,12 +167,19 @@ export function mountMerge(root: HTMLElement) {
       if (!tile) return
       keep.add(tile.id)
       let el = stage.querySelector<HTMLElement>(`.tile[data-id="${tile.id}"]`)
+      // An undone move hands its numbers out again, so check the fruit too.
+      if (el && el.dataset.value !== String(tile.value)) {
+        el.remove()
+        el = null
+      }
       if (!el) {
         el = document.createElement('div')
         el.className = 'tile'
         el.dataset.id = String(tile.id)
+        el.dataset.value = String(tile.value)
         el.innerHTML = `${fruitArt(tile.value)}<span>${tile.value}</span>`
         el.style.background = fruitTones[tile.value] ?? '#fff1a6'
+        el.style.setProperty('--juice', JUICE[tile.value] ?? '#ffc21a')
         stage.append(el)
       }
       el.dataset.cell = String(i)
@@ -173,7 +192,11 @@ export function mountMerge(root: HTMLElement) {
     stage.querySelectorAll<HTMLElement>('.tile').forEach(tile => {
       if (!keep.has(Number(tile.dataset.id))) tile.remove()
     })
-    if (jump) requestAnimationFrame(() => stage.classList.remove('jump'))
+    if (jump) {
+      // Place everything now, so a swipe in this same frame still glides from the right spot.
+      void stage.offsetWidth
+      stage.classList.remove('jump')
+    }
   }
 
   let landing: (() => void) | null = null
@@ -234,17 +257,19 @@ export function mountMerge(root: HTMLElement) {
       }
       settling = window.setTimeout(settle, 110)
     }
-    if (board.over) window.setTimeout(shell.showMenu, 500)
+    if (board.over) ending = window.setTimeout(shell.showMenu, 500)
   }
 
-  let from: { x: number; y: number } | null = null
-  stage.onpointerdown = event => {
-    if (!event.isPrimary || event.button !== 0) return
-    from = { x: event.clientX, y: event.clientY }
-    stage.setPointerCapture(event.pointerId)
+  // Swipes count anywhere below the header, so one that starts beside the board is not lost.
+  let from: { id: number; x: number; y: number } | null = null
+  const surface = shell.main
+  surface.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest('button, a, dialog, header')) return
+    from = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    try { surface.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
   }
-  stage.onpointermove = event => {
-    if (!from) return
+  surface.onpointermove = event => {
+    if (event.pointerId !== from?.id) return
     const dx = event.clientX - from.x
     const dy = event.clientY - from.y
     if (Math.hypot(dx, dy) < 26) return
@@ -252,16 +277,17 @@ export function mountMerge(root: HTMLElement) {
     from = null
     tryMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'))
   }
-  stage.onpointerup = event => {
-    // Still held means it was a tap, which only matters while a power is ready.
-    if (from && armed && shell.playing()) {
-      const box = stage.getBoundingClientRect()
-      const cell = (value: number, size: number) => Math.max(0, Math.min(3, Math.floor(value / size * 4)))
-      usePower(cell(event.clientY - box.top, box.height) * 4 + cell(event.clientX - box.left, box.width))
-    }
+  surface.onpointerup = event => {
+    if (event.pointerId !== from?.id) return
     from = null
+    // Still held means it was a tap, which only matters while a power is ready.
+    if (!armed || !shell.playing()) return
+    const box = stage.getBoundingClientRect()
+    const col = Math.floor((event.clientX - box.left) / box.width * 4)
+    const row = Math.floor((event.clientY - box.top) / box.height * 4)
+    if (col >= 0 && col < 4 && row >= 0 && row < 4) usePower(row * 4 + col)
   }
-  stage.onpointercancel = () => { from = null }
+  surface.onpointercancel = event => { if (event.pointerId === from?.id) from = null }
   for (const button of shell.main.querySelectorAll<HTMLButtonElement>('[data-power]')) {
     button.onclick = () => {
       settle()
@@ -290,7 +316,10 @@ export function mountMerge(root: HTMLElement) {
     paint([], -1, true)
     shell.get('.hint').textContent = 'Undid the last move.'
   }
-  shell.onDestroy(() => window.clearTimeout(settling))
+  shell.onDestroy(() => {
+    window.clearTimeout(settling)
+    window.clearTimeout(ending)
+  })
   paint([], -1, true)
   record = saveMerge(board).best
   shell.start()

@@ -57,6 +57,8 @@ export function saveMerge(board: Board | null): { best: number; tile: number } {
     remove: board.remove,
     swap: board.swap,
   } : null
-  writeSlot(KEY, JSON.stringify({ best, tile, saved }))
+  try {
+    writeSlot(KEY, JSON.stringify({ best, tile, saved }))
+  } catch { /* Storage is full or blocked: keep playing, and try again after the next move. */ }
   return { best, tile }
 }
