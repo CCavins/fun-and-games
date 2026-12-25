@@ -39,6 +39,7 @@ export function mountBlackjack(root: HTMLElement) {
           <div class="bj-hand" data-dealer></div>
         </section>
         <p class="bj-banner" data-banner></p>
+        <div class="bj-pop" data-pop aria-hidden="true" hidden></div>
         <section class="bj-side bj-you">
           <div class="bj-hands" data-hands></div>
         </section>
@@ -186,7 +187,36 @@ export function mountBlackjack(root: HTMLElement) {
     }
   }
 
+  function hidePop() {
+    const pop = shell.get('[data-pop]')
+    pop.hidden = true
+    pop.className = 'bj-pop'
+  }
+
+  function showPop() {
+    const pop = shell.get('[data-pop]')
+    const hasBj = run.hands.some(hand => hand.result === 'blackjack')
+    const allBust = run.hands.length > 0 && run.hands.every(hand => hand.result === 'bust')
+    if (run.net > 0) {
+      pop.innerHTML = `<strong>${hasBj ? 'Blackjack!' : 'You win!'}</strong><b>+${run.net.toLocaleString()} chips</b>`
+      pop.className = `bj-pop win${hasBj ? ' big' : ''}`
+    } else if (run.net < 0) {
+      pop.innerHTML = `<strong>${allBust ? 'Bust' : 'Dealer wins'}</strong><b>−${(-run.net).toLocaleString()} chips</b>`
+      pop.className = 'bj-pop lose'
+    } else {
+      pop.innerHTML = `<strong>Push</strong><b>Bet returned</b>`
+      pop.className = 'bj-pop push'
+    }
+    pop.hidden = false
+    if (!shell.reduce) {
+      pop.animate([{ opacity: 0, transform: 'translate(-50%, -50%) scale(.75)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.04)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], { duration: 300, easing: 'cubic-bezier(.2, 1.4, .4, 1)' })
+      if (run.net > 0) shell.get('[data-score]').animate([{ color: '#ffd257', transform: 'scale(1.25)' }, { color: '', transform: 'scale(1)' }], { duration: 480 })
+    }
+    timers.push(window.setTimeout(hidePop, 2400))
+  }
+
   function announce() {
+    showPop()
     if (run.net > 0) sfx('fanfare')
     else if (run.net < 0) sfx('deny')
     else sfx('place')
