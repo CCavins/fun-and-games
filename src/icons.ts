@@ -17,6 +17,8 @@ const paths = {
   left: '<path d="m15 5-7 7 7 7"/>',
   right: '<path d="m9 5 7 7-7 7"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6"/>',
+  check: '<path d="m4 12.5 5 5L20 6.5"/>',
   device: '<rect x="5" y="2" width="14" height="20" rx="3"/><path d="m9 12 2 2 4-4"/>',
 }
 

@@ -1,24 +1,49 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./site-assets/favicon-CcOuxNbq.svg" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#f7f7ff" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta
-      name="description"
-      content="Play twenty-six free mobile-friendly games with saved progress and personal bests."
-    />
-    <title>Fun & Games</title>
-    <script type="module" crossorigin src="./site-assets/index-MbocqrQC.js"></script>
-    <link rel="stylesheet" crossorigin href="./site-assets/index-9uGq9fKP.css">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f7f7ff">
+    <meta http-equiv="refresh" content="6;url=https://fun-and-games.web.app/">
+    <title>Fun &amp; Games has moved</title>
+    <!-- The arcade moved to Firebase Hosting. This page carries this device's
+         scores to the new address in the fragment; src/cloud/import.ts reads them.
+         Do not regenerate this file from the app build (npm run build writes dist/). -->
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #221a40; color: #f7f7ff; font-family: system-ui, sans-serif; text-align: center; }
+      main { padding: 24px; }
+      a { color: #ffd257; font-weight: 700; }
+    </style>
+    <script>
+      (function () {
+        var keep = ['fag.theme', 'fag.music', 'fag.mute', 'fag.filter', 'fag.jigsaw.level']
+        var data = {}
+        try {
+          for (var i = 0; i < localStorage.length; i++) {
+            var key = localStorage.key(i)
+            if (!key || key.indexOf('fag.') !== 0 || key.indexOf('fag.cloud.') === 0) continue
+            if (key === 'fag.daily' || key.indexOf('.daily') >= 0 || keep.indexOf(key) >= 0) continue
+            data[key] = localStorage.getItem(key)
+          }
+        } catch (e) { /* private mode: just move along */ }
+        var target = 'https://fun-and-games.web.app/'
+        try {
+          if (Object.keys(data).length) {
+            var bytes = new TextEncoder().encode(JSON.stringify(data))
+            var binary = ''
+            for (var j = 0; j < bytes.length; j += 32768) binary += String.fromCharCode.apply(null, bytes.subarray(j, j + 32768))
+            target += '#import=' + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+          }
+        } catch (e) { /* fall back to the plain address */ }
+        location.replace(target)
+      })()
+    </script>
   </head>
   <body>
-    <div id="app"></div>
+    <main>
+      <h1>Fun &amp; Games has moved</h1>
+      <p>Taking you to the new home…</p>
+      <p><a href="https://fun-and-games.web.app/">Continue to fun-and-games.web.app</a></p>
+    </main>
   </body>
 </html>

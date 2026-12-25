@@ -9,6 +9,7 @@ import { MEDALS, TIERS, medalFor, nextMedal, type GameId } from './medals.ts'
 import { achievements, loadProfile, type Profile } from './profile.ts'
 import { covers } from './covers.ts'
 import { applyTheme, cycleTheme, loadTheme, themeLabel } from './theme.ts'
+import type { AccountUser } from './cloud/cloud.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
 import logo from './favicon.svg?no-inline'
 
@@ -87,7 +88,23 @@ function detail(game: Game): string {
 }
 
 const accent = '<svg viewBox="0 0 45 42" aria-hidden="true"><path d="m6 19 4-14m9 20L33 9m-9 27 16-3" stroke="#ffb925" stroke-linecap="round" stroke-width="7"/></svg>'
-const localNote = `<p class="local-note">${icon('device')}Progress saved on this device</p><p class="local-note offline-note" data-offline role="status" hidden></p>`
+const accountUser = (): AccountUser | null => {
+  try {
+    const user = JSON.parse(localStorage.getItem('fag.cloud.user') ?? 'null') as AccountUser | null
+    return user?.email ? user : null
+  } catch {
+    return null
+  }
+}
+
+function localNote(): string {
+  const imported = Number(localStorage.getItem('fag.cloud.importedAt') ?? 0)
+  const moved = imported && Date.now() - imported < 7 * 24 * 3600 * 1000
+    ? `<p class="local-note moved">Your scores moved over from the old address.</p>` : ''
+  return `${moved}<p class="local-note">${icon('device')}Progress saved on this device</p>
+    <p class="local-note account-note" data-account-note></p>
+    <p class="local-note offline-note" data-offline role="status" hidden></p>`
+}
 
 /** Search and groups stay at the top of the screen while the list scrolls. */
 function finder(): string {
@@ -113,7 +130,7 @@ function picker(games: readonly Game[], profile: Profile): string {
     <section class="game-grid" aria-label="Games">${groups.join('')}</section>
     <div class="no-match" hidden><p></p><button data-clear>Show all games</button></div>
     <p class="sr-only" role="status" data-found></p>
-    ${localNote}`
+    ${localNote()}`
 }
 
 function scoresPage(games: readonly Game[], profile: Profile): string {
@@ -147,7 +164,7 @@ function scoresPage(games: readonly Game[], profile: Profile): string {
         ${launch(game)}
       </article>`
     }).join('')}</section>
-    ${localNote}`
+    ${localNote()}`
 }
 
 export function renderArcade(app: HTMLElement, path: string): void {
@@ -164,6 +181,7 @@ export function renderArcade(app: HTMLElement, path: string): void {
           <a href="#/" ${scores ? '' : 'aria-current="page"'}>${icon('games')}Games</a>
           <a href="#/scores" ${scores ? 'aria-current="page"' : ''}>${icon('trophy')}My scores</a>
         </nav>
+        <button class="round" data-account></button>
         <button class="round" data-theme></button>
         <button class="round" data-sound></button>
       </div>
@@ -195,6 +213,36 @@ export function renderArcade(app: HTMLElement, path: string): void {
     saveMuted(!loadMuted())
     syncSound()
     sfx('land')
+  }
+
+  const account = app.querySelector<HTMLButtonElement>('[data-account]')!
+  const accountNote = app.querySelector<HTMLElement>('[data-account-note]')
+  function syncAccount() {
+    const user = accountUser()
+    account.innerHTML = icon(user ? 'check' : 'user')
+    account.setAttribute('aria-label', user ? `Signed in as ${user.email}. Tap to sign out` : 'Sign in with Google to back up scores')
+    account.title = user ? `${user.email} — sign out` : 'Sign in (optional)'
+    account.classList.toggle('on', Boolean(user))
+    if (accountNote) {
+      accountNote.innerHTML = user
+        ? `${icon('check')}Signed in as <b>${user.name}</b>${user.lastSync ? ` · backed up ${new Date(user.lastSync).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}`
+        : `${icon('user')}Optional: sign in to back up scores on every device.`
+    }
+  }
+  syncAccount()
+  account.onclick = async () => {
+    account.disabled = true
+    try {
+      // Firebase loads only when the player asks for it, so the arcade stays light.
+      const cloud = await import('./cloud/cloud.ts')
+      if (cloud.accountUser()) await cloud.signOutCloud()
+      else await cloud.signInCloud()
+    } catch {
+      if (accountNote) accountNote.textContent = 'Could not sign in just now. Keep playing — progress is saved on this device.'
+    } finally {
+      account.disabled = false
+      syncAccount()
+    }
   }
 
   const filters = [...app.querySelectorAll<HTMLButtonElement>('[data-filter]')]

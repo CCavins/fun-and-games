@@ -3,7 +3,7 @@
  * which game to save first, shows how far it has got, and moves to a newly
  * published release as soon as it is saved and nobody is mid-game.
  */
-interface State { ready: number; total: number; complete: boolean; done: boolean }
+interface State { ready: number; total: number; complete: boolean; done: boolean; version?: string }
 
 let focus = ''
 let state: State | null = null
@@ -70,6 +70,9 @@ function start(): void {
     if (state.done) delay = Math.min(delay * 2, 60000)
   })
   worker.startMessages()
+  document.addEventListener('click', event => {
+    if ((event.target as HTMLElement).closest('[data-update]')) location.reload()
+  })
   window.addEventListener('online', () => {
     check(true)
     warm()
@@ -103,7 +106,11 @@ async function connect(): Promise<void> {
 function watch(next: ServiceWorker | null): void {
   if (!next) return
   next.onstatechange = () => {
-    if (next.state === 'installed' && quiet()) update()
+    if (next.state === 'installed') {
+      stale = true
+      show()
+      if (quiet()) update()
+    }
     // The download broke off. What arrived is kept, so trying again picks it up.
     if (next.state === 'redundant') setTimeout(() => check(true), 30000)
   }
@@ -155,9 +162,10 @@ function warm(): void {
 function show(): void {
   const note = document.querySelector<HTMLElement>('[data-offline]')
   if (!note || !state) return
-  const { ready, total, complete, done } = state
+  const { ready, total, complete, done, version } = state
   note.hidden = false
-  note.textContent = complete ? `All ${total} games are ready to play offline`
+  const text = complete ? `All ${total} games are ready to play offline`
     : done ? `${ready} of ${total} games ready offline. The rest will save when your connection is better`
     : `Saving games for offline play: ${ready} of ${total}`
+  note.innerHTML = `${text}${version ? ` <span class="version">v${version}</span>` : ''}${stale ? ' <button type="button" data-update>Update now</button>' : ''}`
 }

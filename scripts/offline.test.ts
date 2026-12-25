@@ -10,6 +10,15 @@ const release = {
   entry: 'index-1.js',
   shell: ['index.html', 'site-assets/index-1.js'],
   menu: ['site-assets/cover.webp'],
+  core: {
+    menu: ['site-assets/cover.webp'],
+    games: {
+      alpha: ['site-assets/alpha.js', 'site-assets/shared.js'],
+      beta: ['site-assets/beta.js', 'site-assets/shared.js'],
+      gamma: ['site-assets/gamma.js'],
+    },
+  },
+  version: 'abc123',
   games: {
     alpha: ['site-assets/alpha.js', 'site-assets/shared.js'],
     beta: ['site-assets/beta.js', 'site-assets/shared.js'],
@@ -152,11 +161,26 @@ test('an update never swaps a full offline copy for a partial one', async () => 
   assert.deepEqual([...first.store.keys()], ['fag-offline-2'])
 })
 
+test('an update waits for code and covers, not for big artwork', async () => {
+  const first = worker()
+  await first.install()
+  await first.warm()
+  // Take the picture out of the saved copy, as if it renamed in the update.
+  first.store.get('fag-offline-1')!.delete(`${SITE}site-assets/gamma.webp`)
+  const update = worker(next, 'fag-offline-2', first.store)
+  update.net.down.add('site-assets/gamma.webp')
+  await update.install()
+  // The picture is missing from the new copy but did not hold the update back.
+  assert.ok(!update.saved().includes('site-assets/gamma.webp'))
+  assert.ok(!update.net.asked.includes('site-assets/gamma.webp'))
+  assert.ok(update.saved().includes('site-assets/cover.webp'))
+})
+
 test('a game added in an update is saved before the update takes over', async () => {
   const first = worker()
   await first.install()
   await first.warm()
-  const added = { ...next, games: { ...next.games, delta: ['site-assets/delta.js'] } }
+  const added = { ...next, core: { ...next.core, games: { ...next.core.games, delta: ['site-assets/delta.js'] } }, games: { ...next.games, delta: ['site-assets/delta.js'] } }
   const update = worker(added, 'fag-offline-2', first.store)
   await update.install()
   assert.deepEqual(update.net.asked.sort(), ['index.html', 'site-assets/delta.js', 'site-assets/index-2.js'])
@@ -196,5 +220,7 @@ test('each game folder maps to a game id and gets its own file list', () => {
     shell: ['index.html', 'site-assets/index.js', 'site-assets/index.css'],
     menu: ['site-assets/cover.webp', 'site-assets/extra.txt'],
     games: { siege: ['site-assets/siege.js', 'site-assets/atlas.webp', 'site-assets/shared.js'] },
+    core: { menu: ['site-assets/cover.webp'], games: { siege: ['site-assets/siege.js', 'site-assets/shared.js'] } },
+    version: '',
   })
 })

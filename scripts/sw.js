@@ -15,6 +15,9 @@ const address = file => new URL(file, scope).href
 /** Present while a release is only partly saved. */
 const UNFINISHED = address('__unfinished__')
 const ALL = [...new Set([...RELEASE.shell, ...RELEASE.menu, ...Object.values(RELEASE.games).flat()])]
+/** Enough to open the new release: shell, menu covers and all game code. */
+const CORE = [...new Set([...RELEASE.shell, ...(RELEASE.core?.menu ?? RELEASE.menu),
+  ...Object.values(RELEASE.core?.games ?? RELEASE.games).map(files => files.filter(file => /\.(js|css)$/.test(file))).flat()])]
 const FILES = new Set(ALL.map(address))
 
 const downloads = new Map()
@@ -121,6 +124,7 @@ async function report(done) {
     total: games.length,
     complete: !left.size,
     done,
+    version: RELEASE.version ?? '',
   }
   if (state.complete) await (await caches.open(CACHE)).delete(UNFINISHED)
   for (const client of await pages()) client.postMessage(state)
@@ -166,9 +170,9 @@ async function install() {
   const cache = await caches.open(CACHE)
   await cache.put(UNFINISHED, new Response(''))
   await reuse(cache, older)
-  // Never trade a full offline copy for a partial one. A first visit only needs
-  // the menu to take over; the games follow in the background.
-  if (!await saveAll(replacingFullCopy ? ALL : RELEASE.shell)) throw new Error('Offline copy incomplete')
+  // A new release takes over once its code is saved; big artwork follows in
+  // the background. A first visit only needs the menu shell.
+  if (!await saveAll(replacingFullCopy ? CORE : RELEASE.shell)) throw new Error('Offline copy incomplete')
   if (!(await missing()).length) await cache.delete(UNFINISHED)
 }
 
