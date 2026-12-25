@@ -157,11 +157,6 @@ export function step(run: Swing, holding: boolean, dt: number): Event[] {
       }
     }
   }
-  if (run.y < 24) {
-    run.y = 24
-    run.vy = Math.max(run.vy, 0)
-  }
-
   const before = metres(run)
   run.far = Math.max(run.far, run.x)
   extend(run, run.x + 800)

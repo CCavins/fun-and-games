@@ -24,6 +24,8 @@ export interface ShellOptions {
   previousBest(): number
   summary(): string
   overTitle?(): string
+  /** Played for as long as the credits last, so the end is never announced as a high score. */
+  endless?: boolean
   /** The next thing to aim for, shown on the results screen. */
   goal?(): string
   save(): void
@@ -156,14 +158,14 @@ export function mountShell(root: HTMLElement, options: ShellOptions): Shell {
     options.save()
     draw?.()
     const over = options.isOver()
-    const record = over && options.score() > options.previousBest()
+    const record = over && !options.endless && options.score() > options.previousBest()
     get(`#${id}-title`).textContent = !over ? 'Paused' : record ? 'New high score!' : options.overTitle?.() ?? 'Nice try!'
     get('[data-summary]').textContent = options.summary()
     const rewards = over && settled ? [] : settle(id, options.score(), options.previousBest(), over)
     settled = over
     get('[data-rewards]').innerHTML = rewardList(rewards)
     get('[data-rewards]').hidden = !rewards.length
-    const goal = options.goal?.() || (over ? nextGoal(id, options.score(), options.previousBest()) : '')
+    const goal = options.goal?.() || (over && !options.endless ? nextGoal(id, options.score(), options.previousBest()) : '')
     get('[data-goal]').textContent = goal
     get('[data-goal]').hidden = !goal
     get('[data-resume]').hidden = over

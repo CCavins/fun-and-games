@@ -30,9 +30,11 @@ export function focusOffline(game: string): void {
   changed = Date.now()
   show()
   if (!registration) return
-  // The last game has saved by now, so this is a safe moment to move over.
-  if (stale) return location.reload()
-  update()
+  // Never while a game is opening or being played. Back on the menu, it has saved.
+  if (!focus) {
+    if (stale) return location.reload()
+    update()
+  }
   warm()
   check()
 }
@@ -81,6 +83,8 @@ function start(): void {
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return
+    // Coming back to an untouched menu is as good as opening it.
+    if (!focus && window.scrollY < 100) changed = Date.now()
     if (quiet()) update()
     check()
     warm()
@@ -91,7 +95,7 @@ function start(): void {
   if (matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.()
   changed = Date.now()
   void connect().then(() => {
-    update()
+    if (quiet()) update()
     warm()
   }).catch(() => {
     // Without a worker the site still plays online.
@@ -138,11 +142,10 @@ function update(): void {
   if (navigator.serviceWorker.controller) registration?.waiting?.postMessage({ type: 'update' })
 }
 
-/** A reload now loses nothing: the screen only just opened, or a menu is sitting untouched. */
+/** Only the first moments of a menu, so nothing ever flashes while someone is playing or browsing. */
 function quiet(): boolean {
-  if (Date.now() - changed < 3000) return true
   const search = document.querySelector<HTMLInputElement>('#find')
-  return !focus && window.scrollY < 100 && !search?.value && document.activeElement !== search
+  return !focus && Date.now() - changed < 3000 && !search?.value && document.activeElement !== search && !document.querySelector('dialog[open]')
 }
 
 async function takeLatest(): Promise<void> {

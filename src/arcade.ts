@@ -160,6 +160,10 @@ function scoresPage(games: readonly Game[], profile: Profile): string {
     ${localNote()}`
 }
 
+/** Redraws just the account button and note on the page showing. */
+let syncShown = () => {}
+export const refreshAccount = () => syncShown()
+
 export function renderArcade(app: HTMLElement, path: string): void {
   const games: readonly Game[] = library()
   const profile = loadProfile()
@@ -220,6 +224,7 @@ export function renderArcade(app: HTMLElement, path: string): void {
         : `${icon('user')}Optional: sign in to back up scores on every device.`
     }
   }
+  syncShown = syncAccount
   syncAccount()
   account.onclick = openAccount
 

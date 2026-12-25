@@ -44,8 +44,8 @@ function noteUser(user: User | null) {
   }))
 }
 
-function announce(signedIn: boolean) {
-  window.dispatchEvent(new CustomEvent('fag-account', { detail: { signedIn } }))
+function announce(signedIn: boolean, changed: boolean) {
+  window.dispatchEvent(new CustomEvent('fag-account', { detail: { signedIn, changed } }))
 }
 
 /** Note every save write from now on, however the game stored it. */
@@ -75,10 +75,9 @@ const backend: Backend = {
 async function handle(user: User | null) {
   if (user) {
     noteUser(user)
-    if (signedInUid() !== user.uid) await beginSync(user.uid, backend)
-    else await pullMerge()
+    const changed = signedInUid() !== user.uid ? await beginSync(user.uid, backend) : await pullMerge()
     noteUser(user)
-    announce(true)
+    announce(true, changed)
     return
   }
   const was = signedInUid()
@@ -86,7 +85,7 @@ async function handle(user: User | null) {
   noteUser(null)
   if (was || activeMode() !== 'guest') {
     enterMode('guest')
-    announce(false)
+    announce(false, true)
   }
 }
 

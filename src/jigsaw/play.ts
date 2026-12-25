@@ -3,9 +3,9 @@ import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { dragCards } from '../cards/drag.ts'
 import { mountShell } from '../shell.ts'
 import { isDaily } from '../slot.ts'
-import { BOARDS, LEVELS, advance, choosePicture, openSlot, groupOf, hint, joins, move, parFor, solved, spendHint, starsFor, startRun, type Level, type Run } from './game.ts'
+import { BOARDS, LEVELS, advance, choosePicture, groupOf, hint, joins, move, parFor, refill, skipPicture, solved, spendHint, starsFor, startRun, type Level, type Run, type Theme } from './game.ts'
 import { PICTURES, SETS } from './pictures.ts'
-import { addToAlbum, loadAlbum, loadJigsaw, loadLevel, loadResults, saveJigsaw, saveLevel, type Result } from './storage.ts'
+import { addToAlbum, loadAlbum, loadJigsaw, loadLevel, loadResults, loadTheme, saveJigsaw, saveLevel, saveTheme, type Result } from './storage.ts'
 import thumbsUrl from './thumbs.webp'
 import './play.css'
 
@@ -19,7 +19,7 @@ const starRow = (stars: number) => '★'.repeat(stars) + '☆'.repeat(3 - stars)
 
 export function mountJigsaw(root: HTMLElement) {
   const daily = isDaily()
-  const begin = () => daily ? startRun() : startRun(loadLevel(), loadAlbum())
+  const begin = () => daily ? startRun() : startRun(loadLevel(), loadAlbum(), undefined, loadTheme())
   const loaded = loadJigsaw()
   let run = loaded.saved ?? begin()
   let record = loaded.best
@@ -42,11 +42,13 @@ export function mountJigsaw(root: HTMLElement) {
       <p class="hint"></p>
       <div class="jig-tools">
         <button data-hint>${icon('info')}Hint</button>
+        <button data-skip>${icon('shuffle')}Skip</button>
         <button data-album>${icon('games')}Album</button>
         <button class="jig-next" data-next hidden>Next picture</button>
       </div>
       <dialog class="jig-album" aria-labelledby="jig-album-title">
         <header><h2 id="jig-album-title">Album</h2><button class="round" data-close aria-label="Close album">✕</button></header>
+        ${daily ? '' : `<label class="jig-theme">New pictures from <select data-theme-pick><option value="any">Any theme</option>${Object.entries(SETS).map(([set, name]) => `<option value="${set}">${name}</option>`).join('')}</select></label>`}
         <div class="jig-filters" role="group" aria-label="Show"></div>
         <nav class="jig-sets" aria-label="Jump to a theme"></nav>
         <div class="jig-body" data-pages></div>
@@ -169,6 +171,7 @@ export function mountJigsaw(root: HTMLElement) {
     shell.get('[data-next]').textContent = run.over ? 'See results' : 'Next picture'
     const button = shell.get<HTMLButtonElement>('[data-hint]')
     button.hidden = done
+    shell.get('[data-skip]').hidden = done || daily
     button.disabled = !run.hints
   }
 
@@ -210,6 +213,12 @@ export function mountJigsaw(root: HTMLElement) {
     const stars = run.stars[run.stars.length - 1]
     addToAlbum(run.pictures[run.board], { points, stars, moves: run.moves, cards: run.cards.length })
     board.querySelector('.jig-solved b')!.textContent = `✓ Solved! +${points.toLocaleString()}`
+    // Solving one out of turn must not bring it round again.
+    const album = loadAlbum()
+    if (!daily && !run.over && run.pictures.slice(run.board + 1).some(id => album.includes(id))) {
+      run = refill(run, album, loadTheme())
+      persist()
+    }
     sfx('fanfare')
     buzz(30)
     for (let i = 0; i < stars; i++) window.setTimeout(() => comboNote(i * 2), 350 + i * 160)
@@ -323,7 +332,7 @@ export function mountJigsaw(root: HTMLElement) {
     }).filter(section => section.tiles)
     themes.innerHTML = sections.map(({ set, name, have, total }) => `<button data-jump="${set}">${name} <b>${have}/${total}</b></button>`).join('')
     body.innerHTML = sections.map(({ set, name, have, total, tiles }) =>
-      `<section data-set="${set}"><h3>${name} <span>${have} of ${total} solved</span></h3><div class="jig-pages">${tiles}</div></section>`).join('')
+      `<section data-set="${set}"><h3>${name} <span>${have} of ${total} solved</span>${daily || have === total ? '' : `<button data-theme-play="${set}">${icon('play')}Play</button>`}</h3><div class="jig-pages">${tiles}</div></section>`).join('')
       || `<p>${show === 'done' ? 'Finish a picture to keep it here.' : 'You solved every picture!'}</p>`
   }
 
@@ -343,13 +352,11 @@ export function mountJigsaw(root: HTMLElement) {
       body.innerHTML = `<figure class="jig-view"><img src="${urlOf(id)}" alt="${picture.title}" width="800" height="1200">
         <figcaption><b>✓ ${picture.title}</b><span>${credit}</span></figcaption>
         <div class="jig-result">${score}</div>
+        ${daily ? '' : `<button class="jig-next" data-play="${id}">Play again</button>`}
         <button data-all>Back to album</button></figure>`
     } else {
-      const open = openSlot(run) >= 0
       body.innerHTML = `<figure class="jig-view"><div class="jig-secret" aria-hidden="true">?</div>
         <figcaption><b>Picture ${number}</b><span>${SETS[picture.set]} · not solved yet</span></figcaption>
-        ${daily ? '' : open ? `<button class="jig-next" data-play="${id}">${solved(run) ? 'Solve this next' : 'Solve this now'}</button>`
-          : `<span>${run.over ? 'Start a new game' : 'Finish the picture you’re on'}, then you can pick this one.</span>`}
         <button data-all>Back to album</button></figure>`
     }
     body.scrollTop = 0
@@ -361,15 +368,58 @@ export function mountJigsaw(root: HTMLElement) {
     body.scrollTop = place
   }
 
-  /** Put the picked picture on the next free board and go to it. */
-  function playPicture(id: string) {
-    album.close()
-    const next = solved(run)
-    run = choosePicture(run, id)
-    if (next) run = advance(run)
+  /** Leaving a picture that is well under way loses that work, so ask first. */
+  const leaving = () => solved(run) || run.moves < 4 || confirm('Leave this picture? You will lose your progress on it.')
+
+  /** After a finished run there is no board left, so a new run begins. */
+  function freshIfOver(theme = loadTheme()): boolean {
+    if (!run.over) return false
+    // Records the finished run's rewards before it is replaced.
+    shell.conclude()
+    shell.renew()
+    previousBest = record
+    run = startRun(loadLevel(), loadAlbum(), undefined, theme)
+    return true
+  }
+
+  function openBoard() {
+    if (album.open) album.close()
     layOut()
     persist()
     sfx('slide')
+  }
+
+  function playPicture(id: string) {
+    if (!leaving()) return
+    freshIfOver()
+    const next = solved(run)
+    run = choosePicture(run, id)
+    if (next) run = advance(run)
+    openBoard()
+  }
+
+  /** A random unsolved picture from one theme, which later pictures then come from too. */
+  function playTheme(theme: Theme) {
+    if (!leaving()) return
+    saveTheme(theme)
+    if (!freshIfOver(theme)) {
+      if (solved(run)) run = advance(refill(run, loadAlbum(), theme))
+      else run = skipPicture(run, loadAlbum(), theme)
+    }
+    openBoard()
+  }
+
+  shell.get('[data-skip]').onclick = () => {
+    if (!shell.playing() || solved(run) || !leaving()) return
+    run = skipPicture(run, loadAlbum(), loadTheme())
+    openBoard()
+  }
+
+  const themePick = shell.main.querySelector<HTMLSelectElement>('[data-theme-pick]')
+  if (themePick) themePick.onchange = () => {
+    saveTheme(themePick.value as Theme)
+    if (!run.over) run = refill(run, loadAlbum(), loadTheme())
+    persist()
   }
 
   album.style.setProperty('--thumbs', `url("${thumbsUrl}")`)
@@ -377,6 +427,7 @@ export function mountJigsaw(root: HTMLElement) {
   shell.get('[data-album]').onclick = () => {
     window.clearTimeout(ending)
     pages()
+    if (themePick) themePick.value = loadTheme()
     album.showModal()
     body.scrollTop = 0
   }
@@ -387,7 +438,9 @@ export function mountJigsaw(root: HTMLElement) {
     const target = event.target as HTMLElement
     const data = target.closest<HTMLElement>('button')?.dataset ?? {}
     if (data.play) playPicture(data.play)
-    else if (data.view) view(data.view)
+    else if (data.themePlay) playTheme(data.themePlay as Theme)
+    // A solved picture opens to look at. The rest go straight to the board.
+    else if (data.view) !daily && !loadAlbum().includes(data.view) ? playPicture(data.view) : view(data.view)
     else if (data.all !== undefined) back()
     else if (data.show) {
       show = data.show as Show
