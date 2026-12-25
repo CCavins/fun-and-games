@@ -293,6 +293,74 @@ export interface FoxPose {
 
 const STRIDE = ['run0', 'run1', 'run2', 'run1']
 
+/** Where the crown of the fox's head sits in each pose (facing right, relative to feet). */
+const CAP_FIT: Record<string, [x: number, y: number, tilt: number]> = {
+  idle: [5, -33, 0.04],
+  run0: [6, -31.5, 0.08],
+  run1: [5.5, -31, 0.06],
+  run2: [5.5, -33, 0.05],
+  jump: [6.5, -36.5, -0.15],
+  fall: [5.5, -30.5, 0.14],
+  cheer: [3, -40, -0.05],
+  hurt: [4, -33.5, -0.08],
+}
+
+/** A snug acorn cap drawn in the fox's own transform space so it moves, tilts and flips with the head. */
+function drawAcornCap(ctx: CanvasRenderingContext2D, hx: number, hy: number, tilt: number): void {
+  ctx.save()
+  ctx.translate(hx, hy)
+  ctx.rotate(tilt)
+  // Little twig stem on top.
+  ctx.strokeStyle = '#3a1f14'
+  ctx.lineWidth = 3.2
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(0, -8)
+  ctx.quadraticCurveTo(1, -12, 3.5, -13.5)
+  ctx.stroke()
+  ctx.strokeStyle = '#8b5732'
+  ctx.lineWidth = 1.6
+  ctx.stroke()
+  // Dome of the acorn cap.
+  const dome = ctx.createLinearGradient(0, -9, 0, 2)
+  dome.addColorStop(0, '#c8874b')
+  dome.addColorStop(0.55, '#9d5f2f')
+  dome.addColorStop(1, '#6f3e1d')
+  ctx.fillStyle = dome
+  ctx.strokeStyle = '#3a1f14'
+  ctx.lineWidth = 2.1
+  ctx.beginPath()
+  ctx.moveTo(-10.5, 1.5)
+  ctx.bezierCurveTo(-10.5, -9, 10.5, -9, 10.5, 1.5)
+  ctx.quadraticCurveTo(0, -0.5, -10.5, 1.5)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  // Subtle crosshatch texture on the dome.
+  ctx.save()
+  ctx.clip()
+  ctx.strokeStyle = '#3a1f1455'
+  ctx.lineWidth = 1
+  for (let i = -9; i <= 9; i += 4.5) {
+    ctx.beginPath()
+    ctx.moveTo(i - 4, -9)
+    ctx.lineTo(i + 4, 2)
+    ctx.moveTo(i + 4, -9)
+    ctx.lineTo(i - 4, 2)
+    ctx.stroke()
+  }
+  ctx.restore()
+  // Snug curved rim hugging the brow.
+  ctx.fillStyle = '#b4743b'
+  ctx.strokeStyle = '#3a1f14'
+  ctx.lineWidth = 1.8
+  ctx.beginPath()
+  ctx.ellipse(0, 1.5, 11.2, 2.7, 0, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.stroke()
+  ctx.restore()
+}
+
 /** The fox, standing on (x, y). */
 export function drawFox(ctx: CanvasRenderingContext2D, x: number, y: number, pose: FoxPose): void {
   const { facing, running, airborne, rising, clock } = pose
@@ -300,8 +368,20 @@ export function drawFox(ctx: CanvasRenderingContext2D, x: number, y: number, pos
     : running ? STRIDE[Math.floor(clock * 12) % 4]! : 'idle'
   const breathe = name === 'idle' ? 1 + Math.sin(clock * 3) * 0.015 : 1
   const squash = pose.squash ?? 0
-  if (art) drawFrame(ctx, art.atlas, name, x, y, { scale: PX, flip: facing < 0, sx: 1 + squash * 0.7, sy: breathe - squash, tilt: running && !airborne ? 0.05 : 0 })
-  if (pose.cap) sprite(ctx, 'cap', x + facing * 7, y - 36 + (airborne ? 2 : 0), 1, facing < 0, facing * 0.15)
+  const sx = 1 + squash * 0.7
+  const sy = breathe - squash
+  const tilt = running && !airborne ? 0.05 : 0
+  if (art) drawFrame(ctx, art.atlas, name, x, y, { scale: PX, flip: facing < 0, sx, sy, tilt })
+  if (pose.cap) {
+    const [hx, hy, capTilt] = CAP_FIT[name] ?? CAP_FIT.idle!
+    ctx.save()
+    ctx.translate(x, y)
+    if (facing < 0) ctx.scale(-1, 1)
+    if (tilt) ctx.rotate(tilt)
+    ctx.scale(sx, sy)
+    drawAcornCap(ctx, hx, hy, capTilt)
+    ctx.restore()
+  }
 }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, run: Run, view: View, clock: number, reduce: boolean, bumps: Map<number, number>, squash = 0): void {
