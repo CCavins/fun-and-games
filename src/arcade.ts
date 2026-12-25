@@ -9,7 +9,7 @@ import { MEDALS, TIERS, medalFor, nextMedal, type GameId } from './medals.ts'
 import { achievements, loadProfile, type Profile } from './profile.ts'
 import { covers } from './covers.ts'
 import { applyTheme, cycleTheme, loadTheme, themeLabel } from './theme.ts'
-import type { AccountUser } from './cloud/cloud.ts'
+import { accountUser, openAccount } from './account.ts'
 // Match the HTML favicon's external URL so parallel builds never inline a second copy.
 import logo from './favicon.svg?no-inline'
 
@@ -88,14 +88,6 @@ function detail(game: Game): string {
 }
 
 const accent = '<svg viewBox="0 0 45 42" aria-hidden="true"><path d="m6 19 4-14m9 20L33 9m-9 27 16-3" stroke="#ffb925" stroke-linecap="round" stroke-width="7"/></svg>'
-const accountUser = (): AccountUser | null => {
-  try {
-    const user = JSON.parse(localStorage.getItem('fag.cloud.user') ?? 'null') as AccountUser | null
-    return user?.email ? user : null
-  } catch {
-    return null
-  }
-}
 
 function localNote(): string {
   const imported = Number(localStorage.getItem('fag.cloud.importedAt') ?? 0)
@@ -138,7 +130,8 @@ function scoresPage(games: readonly Game[], profile: Profile): string {
   const tiers = games.map(game => medalFor(game.id, game.best))
   const total = Object.values(profile.runs).reduce((sum, n) => sum + n, 0)
   const stat = (value: string | number, label: string) => `<div><b>${value}</b><span>${label}</span></div>`
-  return `<div class="picker-heading"><h1>My scores${accent}</h1></div>
+  return `<a class="all-games" href="#/">${icon('back')} All games</a>
+    <div class="picker-heading"><h1>My scores${accent}</h1></div>
     <section class="totals" aria-label="Totals">
       ${stat(`${tiers.reduce((sum, tier) => sum + tier, 0)}<small> / ${games.length * 3}</small>`, 'Medals')}
       ${stat(total.toLocaleString(), 'Runs finished')}
@@ -172,15 +165,13 @@ export function renderArcade(app: HTMLElement, path: string): void {
   const profile = loadProfile()
   const game = games.find(item => path === `/games/${item.id}`)
   const scores = path === '/scores'
-  document.title = `${game?.name ?? (scores ? 'My scores' : 'Pick a game')} · Fun & Games`
+  const page = game?.name ?? (scores ? 'My scores' : '')
+  // The menu is what gets added to a home screen, so its title is just the name.
+  document.title = page ? `${page} · Fun & Games` : 'Fun & Games'
   app.innerHTML = `<div class="arcade">
     <header class="bar">
       <div class="wrap">
         <a class="brand" href="#/"><img src="${logo}" alt="">Fun <span>&amp;</span> Games</a>
-        <nav aria-label="Arcade">
-          <a href="#/" ${scores ? '' : 'aria-current="page"'}>${icon('games')}Games</a>
-          <a href="#/scores" ${scores ? 'aria-current="page"' : ''}>${icon('trophy')}My scores</a>
-        </nav>
         <button class="round" data-account></button>
         <button class="round" data-theme></button>
         <button class="round" data-sound></button>
@@ -220,8 +211,8 @@ export function renderArcade(app: HTMLElement, path: string): void {
   function syncAccount() {
     const user = accountUser()
     account.innerHTML = icon(user ? 'check' : 'user')
-    account.setAttribute('aria-label', user ? `Signed in as ${user.email}. Tap to sign out` : 'Sign in with Google to back up scores')
-    account.title = user ? `${user.email} — sign out` : 'Sign in (optional)'
+    account.setAttribute('aria-label', user ? `Signed in as ${user.email}. Account` : 'Account and scores')
+    account.title = user ? `${user.email}` : 'Account and scores'
     account.classList.toggle('on', Boolean(user))
     if (accountNote) {
       accountNote.innerHTML = user
@@ -230,20 +221,7 @@ export function renderArcade(app: HTMLElement, path: string): void {
     }
   }
   syncAccount()
-  account.onclick = async () => {
-    account.disabled = true
-    try {
-      // Firebase loads only when the player asks for it, so the arcade stays light.
-      const cloud = await import('./cloud/cloud.ts')
-      if (cloud.accountUser()) await cloud.signOutCloud()
-      else await cloud.signInCloud()
-    } catch {
-      if (accountNote) accountNote.textContent = 'Could not sign in just now. Keep playing — progress is saved on this device.'
-    } finally {
-      account.disabled = false
-      syncAccount()
-    }
-  }
+  account.onclick = openAccount
 
   const filters = [...app.querySelectorAll<HTMLButtonElement>('[data-filter]')]
   function filter(name: string) {
