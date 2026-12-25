@@ -24,6 +24,7 @@ export function mountPoker(root: HTMLElement) {
       <div class="vp-pays" data-pays role="table" aria-label="Pay table"></div>
       <p class="vp-result" data-result role="status"></p>
       <div class="felt" data-board></div>
+      <div class="vp-pop" data-pop aria-hidden="true" hidden></div>
       <div class="table-tools vp-bets">
         <button data-less aria-label="Bet less">−</button>
         <span>Bet <b data-bet></b></span>
@@ -56,6 +57,22 @@ export function mountPoker(root: HTMLElement) {
   shell.main.style.setProperty('--felt', `url(${feltUrl})`)
   shell.main.style.setProperty('--card-back', `url(${backUrl})`)
   const board = shell.get('[data-board]')
+  const pop = shell.get('[data-pop]')
+
+  function hidePop() {
+    pop.hidden = true
+    pop.className = 'vp-pop'
+  }
+
+  function showPop(title: string, amount: number, big: boolean) {
+    pop.innerHTML = `<strong>${title}!</strong><b>+${amount.toLocaleString()} credits</b>`
+    pop.className = `vp-pop${big ? ' big' : ''}`
+    pop.hidden = false
+    if (!shell.reduce) {
+      pop.animate([{ opacity: 0, transform: 'translate(-50%, -50%) scale(.72)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1.05)' }, { opacity: 1, transform: 'translate(-50%, -50%) scale(1)' }], { duration: 320, easing: 'cubic-bezier(.2, 1.4, .4, 1)' })
+      shell.get('[data-credits]').animate([{ color: '#ffd257', transform: 'scale(1.25)' }, { color: '', transform: 'scale(1)' }], { duration: 480 })
+    }
+  }
 
   function paintCards() {
     const holding = run.phase === 'hold'
@@ -114,6 +131,7 @@ export function mountPoker(root: HTMLElement) {
   shell.get('[data-deal]').onclick = () => {
     if (!shell.playing()) return
     if (run.phase === 'bet') {
+      hidePop()
       dealt++
       if (!deal(run)) return sfx('deny')
       sfx('slide')
@@ -125,16 +143,21 @@ export function mountPoker(root: HTMLElement) {
     paint()
     if (run.win) {
       const big = run.made < 4
+      showPop(HANDS[run.made]!.name, run.win, big)
       sfx(big ? 'fanfare' : 'place')
       for (let i = 0; i < Math.min(6, 9 - run.made); i++) window.setTimeout(() => comboNote(i), 150 + i * 110)
       buzz(big ? 40 : 15)
       shell.say(`${HANDS[run.made]!.name}. You win ${run.win}.`)
-    } else sfx('deny')
+    } else {
+      hidePop()
+      sfx('deny')
+    }
     if (run.over) window.setTimeout(shell.showMenu, 1600)
   }
 
   function changeBet(by: number) {
     if (!shell.playing() || run.phase !== 'bet') return
+    hidePop()
     run.bet = Math.max(1, Math.min(MAX_BET, run.credits, run.bet + by))
     run.win = 0
     sfx('flip')
