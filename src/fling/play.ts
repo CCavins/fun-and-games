@@ -23,6 +23,7 @@ const PIVOT = -51
 /** From the pivot to the mouth of the barrel. */
 const MUZZLE = 69
 const KEYS = [' ', 'arrowup', 'w', 'enter']
+const BOOST_KEYS = ['shift', 'arrowright', 'd', 'b']
 const coin = '<i class="fling-coin" aria-hidden="true"></i>'
 
 export async function mountFling(root: HTMLElement) {
@@ -46,6 +47,8 @@ export async function mountFling(root: HTMLElement) {
   const boings = new Map<number, number>()
   const pointers = new Set<number>()
   const keys = new Set<string>()
+  /** Fingers and keys on the boost button. */
+  const boosts = new Set<number | string>()
 
   const shell = mountShell(root, {
     id: 'fling',
@@ -57,11 +60,12 @@ export async function mountFling(root: HTMLElement) {
         <strong data-distance></strong>
         <span>${icon('trophy')} <b data-best></b></span>
       </div>
-      <div class="field fit"><canvas aria-label="Snowfield. Tap to aim and fire, then hold to boost and glide."></canvas></div>
+      <div class="field fit"><canvas aria-label="Snowfield. Tap to aim and fire. Hold anywhere to glide, or hold Boost to boost."></canvas></div>
       <div class="fling-foot">
-        <div class="fuel" data-fuel><small>Boost</small><span><i></i></span></div>
         <p class="hint" data-hint></p>
         <button type="button" data-shop-open>Upgrades</button>
+        <div class="glide-pad" data-glide hidden><b>Glide</b><small>Hold anywhere</small></div>
+        <button type="button" class="boost" data-boost tabindex="-1" hidden><b>Boost</b><span><i></i></span></button>
       </div>
       <div class="sheet fling-shop" data-shop hidden></div>`,
     isOver: () => flight.phase === 'done',
@@ -83,6 +87,11 @@ export async function mountFling(root: HTMLElement) {
     restart: again,
     onKey(event) {
       const key = event.key.toLowerCase()
+      if (BOOST_KEYS.includes(key) && flight.phase === 'flight') {
+        event.preventDefault()
+        boosts.add(key)
+        return
+      }
       if (!KEYS.includes(key) || !shell.get('[data-shop]').hidden) return
       event.preventDefault()
       if (!event.repeat) press()
@@ -92,11 +101,15 @@ export async function mountFling(root: HTMLElement) {
   const fx = new Fx(shell.reduce)
   const canvas = shell.get<HTMLCanvasElement>('canvas')
   const ctx = sharpCanvas(canvas, VIEW_W, VIEW_H)
-  shell.listen('keyup', event => keys.delete(event.key.toLowerCase()))
+  shell.listen('keyup', event => {
+    keys.delete(event.key.toLowerCase())
+    boosts.delete(event.key.toLowerCase())
+  })
 
   function release() {
     pointers.clear()
     keys.clear()
+    boosts.clear()
   }
 
   function press() {
@@ -114,6 +127,18 @@ export async function mountFling(root: HTMLElement) {
     try { surface.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
     press()
   }
+  const booster = shell.get<HTMLButtonElement>('[data-boost]')
+  booster.onpointerdown = event => {
+    event.preventDefault()
+    if (!shell.playing() || flight.phase !== 'flight') return
+    boosts.add(event.pointerId)
+    try { booster.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
+    if (flight.fuel > 0) buzz(12)
+    else sfx('deny')
+  }
+  booster.onpointerup = booster.onpointercancel = booster.onlostpointercapture = event => { boosts.delete(event.pointerId) }
+  booster.oncontextmenu = event => event.preventDefault()
+  const gliding = () => pointers.size > 0 || keys.size > 0
   surface.onpointerup = surface.onpointercancel = surface.onlostpointercapture = event => { pointers.delete(event.pointerId) }
 
   function again() {
@@ -403,7 +428,7 @@ export async function mountFling(root: HTMLElement) {
       const tilt = -Math.atan2(flight.vy, flight.vx) * 0.6
       fx.burst(x - 26, y + 6, ['#ffd23f', '#ff8a3d'], { count: 2, speed: 70, size: 3.5, life: 0.28, gravity: 80 })
       sprite(0, 0, 0, 68, tilt)
-    } else if (flight.vy < -60 && (pointers.size || keys.size)) sprite(0, 0, 0, 68, 0.1)
+    } else if (flight.vy < -60 && (gliding() || boosts.size)) sprite(0, 0, 0, 68, 0.1)
     else sprite(1, 0, 0, 62, flight.spin)
     ctx.restore()
   }
@@ -510,9 +535,19 @@ export async function mountFling(root: HTMLElement) {
     const touch = !matchMedia('(pointer: fine)').matches
     text('[data-hint]', flight.phase === 'aim' ? `${touch ? 'Tap' : 'Press Space'} to set the angle`
       : flight.phase === 'power' ? `${touch ? 'Tap' : 'Press Space'} again to fire`
-      : flight.phase === 'flight' ? (flight.fuel > 0 ? 'Hold to boost' : 'Hold to glide') : 'Nice one!')
+      : 'Nice one!')
     shell.get<HTMLButtonElement>('[data-shop-open]').hidden = !aiming || daily
-    shell.get('[data-fuel] i').style.scale = `${flight.fuel / flight.tank} 1`
+    const flying = flight.phase === 'flight'
+    shell.get('[data-hint]').hidden = flying
+    const pad = shell.get('[data-glide]')
+    pad.hidden = !flying
+    pad.classList.toggle('on', gliding() && !flight.boosting)
+    booster.hidden = !flying
+    booster.classList.toggle('on', flight.boosting)
+    booster.classList.toggle('empty', flight.fuel <= 0)
+    // One notch for each half second, so a bigger jetpack shows more of them.
+    booster.style.setProperty('--notch', `${50 / flight.tank}%`)
+    shell.get('[data-boost] i').style.scale = `${flight.fuel / flight.tank} 1`
   }
 
   function persist() {
@@ -541,7 +576,7 @@ export async function mountFling(root: HTMLElement) {
     if (smoke.length && smoke.every(puff => puff.age >= puff.life)) smoke.length = 0
     const move = fx.step(dt)
     if (!move) return
-    react(step(flight, pointers.size > 0 || keys.size > 0, move))
+    react(step(flight, { boost: boosts.size > 0, glide: gliding() }, move))
     camX = flight.phase === 'aim' || flight.phase === 'power' ? -90 : ease(camX, flight.x - 100, move, 16)
     // The view climbs with the penguin, keeping some sky above it.
     lift = ease(lift, Math.max(0, flight.y - 300), move, 9)
