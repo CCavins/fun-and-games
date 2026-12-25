@@ -30,13 +30,14 @@ import fling from './covers/fling.webp'
 import swing from './covers/swing.webp'
 import hop from './covers/hop.webp'
 import jigsaw from './covers/jigsaw.webp'
+import merge from './covers/merge.webp'
 
-/** Illustrated covers. Berry Merge and Siege Run draw theirs in CSS. */
-export const covers: Partial<Record<string, string>> = { pinball, fling, swing, solitaire, peaks, golf, blackjack, spider, freecell, poker, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, jigsaw, match, pop, rampart, slide, snake, stack, swarm, comet, words }
+/** Illustrated covers. Siege Run draws its backdrop in CSS. */
+export const covers: Partial<Record<string, string>> = { pinball, fling, swing, solitaire, peaks, golf, blackjack, spider, freecell, poker, sweep, gems, pantry, ridge, trail, nova, bounce, catch: caught, dash, echo, hop, jigsaw, match, pop, rampart, slide, snake, stack, swarm, comet, words, merge }
 
 /** What fills the space beside each board on wide screens. */
 export const backdrops: Partial<Record<string, string>> = {
   ...Object.fromEntries(Object.entries(covers).map(([id, cover]) => [id, `url("${cover}")`])),
-  siege: `url("${keep}")`,
-  merge: 'radial-gradient(circle at 12% 25%, #ff6f7d 0 13%, #0000 14%), radial-gradient(circle at 90% 70%, #c77bd6 0 13%, #0000 14%), radial-gradient(circle at 10% 88%, #ffd23f 0 11%, #0000 12%), radial-gradient(circle at 88% 12%, #7fc94a 0 10%, #0000 11%), linear-gradient(#ffd9a0, #ff9d5c)',
+  siege: `url("${keep}")`
+
 }

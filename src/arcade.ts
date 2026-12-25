@@ -4,7 +4,6 @@ import { searchGames } from './search.ts'
 import { loadMuted, saveMuted } from './storage.ts'
 import { bests, library, type Game } from './games.ts'
 import { setMuted, sfx } from './game/audio.ts'
-import { fruitArt } from './merge/fruits.ts'
 import { icon } from './icons.ts'
 import { MEDALS, TIERS, medalFor, nextMedal, type GameId } from './medals.ts'
 import { achievements, loadProfile, type Profile } from './profile.ts'
@@ -19,7 +18,6 @@ const GROUPS = ['Action', 'Puzzle', 'Cards', 'Strategy']
 function cover(game: Game): string {
   const art = covers[game.id]
   const scene = art ? `<img src="${art}" alt="" loading="lazy" decoding="async" width="720" height="402">`
-    : game.id === 'merge' ? [4, 8, 32, 128].map(value => `<i class="fruit">${fruitArt(value)}</i>`).join('')
     : '<i class="character"></i>'
   return `<div class="cover ${game.id}-art" aria-hidden="true"><div class="scene">${scene}</div></div>`
 }
