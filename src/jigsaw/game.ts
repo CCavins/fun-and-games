@@ -1,5 +1,5 @@
 import { random as roll } from '../slot.ts'
-import { PICTURES } from './pictures.ts'
+import { PICTURES, type Picture } from './pictures.ts'
 
 /** Cards along each side of the five boards in a run. */
 export const LEVELS = {
@@ -10,8 +10,8 @@ export const LEVELS = {
 export type Level = keyof typeof LEVELS
 export const BOARDS = 5
 export const HINTS = 3
-/** Crowded pictures land on the second, fourth and last boards. */
-const BUSY = [false, true, false, true, true]
+/** Where new pictures come from: one theme of the album, or all of them. */
+export type Theme = Picture['set'] | 'any'
 
 export interface Run {
   level: Level
@@ -95,32 +95,47 @@ function setUp(level: Level, board: number, random: () => number) {
   return { board, size, cards: clump(blank, random).cards, moves: 0, hints: HINTS }
 }
 
-/** Pictures the player has not finished yet come first. */
-export function startRun(level: Level = 'classic', seen: readonly string[] = [], random: () => number = roll): Run {
-  const pile = (busy: boolean) => {
-    const ids = shuffle(PICTURES.filter(picture => picture.busy === busy).map(picture => picture.id), random)
-    return [...ids.filter(id => !seen.includes(id)), ...ids.filter(id => seen.includes(id))]
+/**
+ * Every picture in random order, best choice first: unsolved ones from the
+ * theme, then any other unsolved one, then ones solved before.
+ */
+function queue(seen: readonly string[], theme: Theme, without: readonly string[], random: () => number): string[] {
+  const rank = (picture: Picture) => {
+    const own = theme === 'any' || picture.set === theme
+    return seen.includes(picture.id) ? (own ? 2 : 3) : own ? 0 : 1
   }
-  const piles = [pile(false), pile(true)]
-  const pictures = BUSY.map(busy => piles[Number(busy)].shift()!)
+  return shuffle(PICTURES.filter(picture => !without.includes(picture.id)), random)
+    .sort((a, b) => rank(a) - rank(b)).map(picture => picture.id)
+}
+
+export function startRun(level: Level = 'classic', seen: readonly string[] = [], random: () => number = roll, theme: Theme = 'any'): Run {
+  const pictures = queue(seen, theme, [], random).slice(0, BOARDS)
   return { level, pictures, ...setUp(level, 0, random), score: 0, stars: [], over: false }
 }
 
-/** The board a picture picked from the album can go on without undoing any work, or -1. */
-export function openSlot(run: Run): number {
-  if (solved(run)) return run.board + 1 < BOARDS ? run.board + 1 : -1
-  return run.moves ? -1 : run.board
+/** Choose the pictures after this one again, as when the theme changes or one of them has been solved. */
+export function refill(run: Run, seen: readonly string[], theme: Theme = 'any', random: () => number = roll): Run {
+  const kept = run.pictures.slice(0, run.board + 1)
+  return { ...run, pictures: [...kept, ...queue(seen, theme, kept, random)].slice(0, BOARDS) }
 }
 
-/** Put a chosen picture on an open board. One already in the run trades places. */
-export function choosePicture(run: Run, id: string): Run {
-  const slot = openSlot(run)
-  if (slot < 0) return run
+/** Trade the picture in play for another. The score and the earlier pictures stay. */
+export function skipPicture(run: Run, seen: readonly string[], theme: Theme = 'any', random: () => number = roll): Run {
+  if (run.over || solved(run)) return run
+  const [id] = queue(seen, theme, run.pictures.slice(0, run.board + 1), random)
+  return refill(choosePicture(run, id!, random), seen, theme, random)
+}
+
+/** Play a chosen picture now, or next if this one is finished. A board already begun is dealt again. */
+export function choosePicture(run: Run, id: string, random: () => number = roll): Run {
+  if (run.over) return run
+  const done = solved(run)
+  const slot = done ? run.board + 1 : run.board
   const pictures = [...run.pictures]
-  const other = pictures.indexOf(id)
-  if (other >= 0) pictures[other] = pictures[slot]
+  const later = pictures.indexOf(id, slot)
+  if (later >= 0) pictures[later] = pictures[slot]!
   pictures[slot] = id
-  return { ...run, pictures }
+  return { ...run, pictures, ...(!done && (run.moves || run.hints < HINTS) ? setUp(run.level, run.board, random) : {}) }
 }
 
 /** Which sides of a cell (above, right, below, left) are joined to a neighbor. */

@@ -2,7 +2,7 @@ import '@fontsource-variable/outfit'
 import './styles/main.css'
 import './styles/menu.css'
 import { applyTheme, watchTheme } from './theme.ts'
-import { renderArcade } from './arcade.ts'
+import { refreshAccount, renderArcade } from './arcade.ts'
 import { library } from './games.ts'
 import { backdrops } from './covers.ts'
 import { dailyGame, openGame } from './profile.ts'
@@ -87,8 +87,14 @@ async function render(): Promise<void> {
 window.addEventListener('hashchange', () => void render())
 // Scores carried over from the old address land before anything is drawn.
 applyImportedScores()
-window.addEventListener('fag-account', () => {
-  if (!/^\/(play|daily)/.test(currentRoute())) void render()
+window.addEventListener('fag-account', event => {
+  if (/^\/(play|daily)/.test(currentRoute())) return
+  // Redrawing makes every cover blink, so only do it when a backup brought new scores.
+  if (!(event as CustomEvent<{ changed: boolean }>).detail.changed) return refreshAccount()
+  const place = window.scrollY
+  void render()
+  document.body.classList.remove('route-in')
+  window.scrollTo(0, place)
 })
 void render()
 registerOffline()

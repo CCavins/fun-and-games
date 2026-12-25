@@ -8,7 +8,7 @@ const MAX_FIELDS = new Set(['best', 'score', 'wins', 'bestWave', 'points'])
 export function isSyncKey(key: string): boolean {
   if (!key.startsWith('fag.') || key.startsWith('fag.cloud.')) return false
   if (key === 'fag.daily' || key.includes('.daily')) return false
-  return !['fag.theme', 'fag.music', 'fag.mute', 'fag.filter', 'fag.jigsaw.level'].includes(key)
+  return !['fag.theme', 'fag.music', 'fag.mute', 'fag.filter', 'fag.jigsaw.level', 'fag.jigsaw.theme'].includes(key)
 }
 
 const parse = (text: string | null): Json | undefined => {

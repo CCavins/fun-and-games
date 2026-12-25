@@ -180,11 +180,11 @@ function listen() {
 export async function beginSync(id: string, be: Backend): Promise<boolean> {
   uid = id
   backend = be
-  enterMode(id)
+  const switched = enterMode(id)
   meta = readJson(metaKey(id), {})
   hashes = readJson(hashesKey(id), {})
   listen()
-  return pullMerge()
+  return await pullMerge() || switched
 }
 
 export function stopSync() {

@@ -260,6 +260,22 @@ export async function mountSwing(root: HTMLElement) {
     for (let x = Math.floor(camX / 70) * 70; x < camX + VIEW_W + 70; x += 70) ctx.fillRect(x + Math.sin(clock + x) * 8, WATER + 18, 28, 3)
     fx.end(ctx)
     ctx.restore()
+
+    // Above the view, an arrow keeps track of the monkey until it drops back in.
+    if (run.y < -30 && !run.over) {
+      const x = Math.max(20, Math.min(VIEW_W - 20, run.x - camX))
+      ctx.fillStyle = '#fff6a8'
+      ctx.strokeStyle = '#2f5d2a'
+      ctx.lineWidth = 3
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(x, 10)
+      ctx.lineTo(x + 13, 32)
+      ctx.lineTo(x - 13, 32)
+      ctx.closePath()
+      ctx.stroke()
+      ctx.fill()
+    }
   }
 
   function hud() {

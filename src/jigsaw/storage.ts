@@ -1,11 +1,12 @@
-import { BOARDS, HINTS, LEVELS, solved, type Level, type Run } from './game.ts'
-import { PICTURES } from './pictures.ts'
+import { BOARDS, HINTS, LEVELS, solved, type Level, type Run, type Theme } from './game.ts'
+import { PICTURES, SETS } from './pictures.ts'
 import { readSlot, writeSlot } from '../slot.ts'
 
 const KEY = 'fag.jigsaw'
 /** Finished pictures are kept across normal and daily runs. */
 const ALBUM_KEY = 'fag.jigsaw.album'
 const LEVEL_KEY = 'fag.jigsaw.level'
+const THEME_KEY = 'fag.jigsaw.theme'
 /** The best score on each finished picture. */
 const RESULTS_KEY = 'fag.jigsaw.results'
 
@@ -91,4 +92,13 @@ export function loadLevel(): Level {
 
 export function saveLevel(level: Level): void {
   localStorage.setItem(LEVEL_KEY, level)
+}
+
+export function loadTheme(): Theme {
+  const theme = localStorage.getItem(THEME_KEY)
+  return theme && Object.hasOwn(SETS, theme) ? theme as Theme : 'any'
+}
+
+export function saveTheme(theme: Theme): void {
+  localStorage.setItem(THEME_KEY, theme)
 }

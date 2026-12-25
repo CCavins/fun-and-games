@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { BOARDS, HINTS, choosePicture, clump, LEVELS, advance, deal, groupOf, hint, joins, move, solved, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
+import { BOARDS, HINTS, choosePicture, clump, LEVELS, advance, deal, groupOf, hint, joins, move, solved, skipPicture, refill, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
 import { PICTURES, SETS } from '../src/jigsaw/pictures.ts'
 import { addToAlbum, loadAlbum, loadJigsaw, loadResults, saveJigsaw } from '../src/jigsaw/storage.ts'
 import { MEDALS } from '../src/medals.ts'
@@ -109,13 +109,32 @@ test('every level can be finished, inside par by a sharp player', () => {
   }
 })
 
-test('a run mixes calm and busy pictures, new ones first', () => {
+test('new pictures are random and unsolved, from the chosen theme first', () => {
+  const ids = PICTURES.map(picture => picture.id)
   const run = startRun('classic', [], seeded(5))
   assert.equal(new Set(run.pictures).size, BOARDS)
-  assert.deepEqual(run.pictures.map(id => PICTURES.find(picture => picture.id === id)!.busy), [false, true, false, true, true])
-  const seen = PICTURES.map(picture => picture.id).filter(id => id !== 'babel' && id !== 'parrot')
-  const next = startRun('classic', seen, seeded(5))
-  assert.deepEqual(next.pictures.slice(0, 2), ['parrot', 'babel'])
+  assert.notDeepEqual(run.pictures, startRun('classic', [], seeded(6)).pictures)
+  const seen = ids.filter(id => id !== 'babel' && id !== 'parrot')
+  assert.deepEqual(startRun('classic', seen, seeded(5)).pictures.slice(0, 2).sort(), ['babel', 'parrot'])
+  const setOf = (id: string) => PICTURES.find(picture => picture.id === id)!.set
+  assert.ok(startRun('classic', [], seeded(5), 'magic').pictures.every(id => setOf(id) === 'magic'))
+  const later = refill(run, [], 'real', seeded(2))
+  assert.equal(later.pictures[0], run.pictures[0])
+  assert.ok(later.pictures.slice(1).every(id => setOf(id) === 'real'))
+})
+
+test('skipping brings a different unsolved picture and keeps the score', () => {
+  let run = advance(finish(startRun('classic', [], seeded(5))), seeded(5))
+  const { score, stars } = run
+  for (let i = 0; i < 30; i++) {
+    const begun = move(run, hint(run)!.from, hint(run)!.to).run
+    const next = skipPicture(begun, [run.pictures[0]!], 'any', seeded(i))
+    assert.notEqual(next.pictures[1], run.pictures[1])
+    assert.notEqual(next.pictures[1], run.pictures[0])
+    assert.deepEqual([next.board, next.moves, next.hints, next.score, next.stars], [1, 0, HINTS, score, stars])
+    assert.equal(new Set(next.pictures).size, BOARDS)
+    run = next
+  }
 })
 
 test('every picture has a file and a credit, and the album groups them in order', () => {
@@ -134,16 +153,19 @@ test('every picture has a file and a credit, and the album groups them in order'
   assert.deepEqual(order, order.slice().sort((a, b) => a - b))
 })
 
-test('a picture picked from the album never costs any progress', () => {
+test('any picture can be picked from the album at any time', () => {
   const run = startRun('classic', [], seeded(5))
   const pick = PICTURES.map(picture => picture.id).find(id => !run.pictures.includes(id))!
   assert.equal(choosePicture(run, pick).pictures[0], pick)
-  assert.deepEqual(choosePicture(run, run.pictures[3]).pictures.slice().sort(), run.pictures.slice().sort())
-  assert.equal(choosePicture(run, run.pictures[3]).pictures[0], run.pictures[3])
+  assert.deepEqual(choosePicture(run, run.pictures[3]!).pictures.slice().sort(), run.pictures.slice().sort())
   const begun = move(run, hint(run)!.from, hint(run)!.to).run
-  assert.equal(choosePicture(begun, pick), begun)
+  const swapped = choosePicture(begun, pick, seeded(1))
+  assert.deepEqual([swapped.pictures[0], swapped.moves, swapped.board], [pick, 0, 0])
   const done = finish(begun)
   assert.equal(advance(choosePicture(done, pick), seeded(1)).pictures[1], pick)
+  // One solved earlier can be played again.
+  const again = advance(choosePicture(done, run.pictures[0]!), seeded(1))
+  assert.deepEqual([again.board, again.pictures[1]], [1, run.pictures[0]])
 })
 
 test('refresh restores a board or a finished picture, and damaged saves are dropped', () => {

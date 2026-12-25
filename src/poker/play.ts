@@ -20,7 +20,7 @@ export function mountPoker(root: HTMLElement) {
     id: 'poker',
     name: 'Video Poker',
     body: `
-      <div class="hud-row table-stats"><span>Credits <strong data-credits></strong></span><span>Best run <b data-peak></b></span></div>
+      <div class="hud-row table-stats"><span>Credits <strong data-credits></strong></span><span>Most <b data-peak></b></span></div>
       <div class="vp-pays" data-pays role="table" aria-label="Pay table"></div>
       <p class="vp-result" data-result role="status"></p>
       <div class="felt" data-board></div>
@@ -29,14 +29,14 @@ export function mountPoker(root: HTMLElement) {
         <span>Bet <b data-bet></b></span>
         <button data-more aria-label="Bet more">+</button>
         <button data-hint>Hint</button>
-        <button data-cash>Cash out</button>
       </div>
       <button class="vp-deal" data-deal></button>`,
     isOver: () => run.over,
     score: () => run.hands ? run.score : 0,
     previousBest: () => previousBest,
-    overTitle: () => run.credits < 1 ? 'Out of credits' : 'Cashed out',
-    summary: () => `Best ${run.score.toLocaleString()} credits this run · ${run.hands} ${run.hands === 1 ? 'hand' : 'hands'} · All time ${record.toLocaleString()}`,
+    endless: true,
+    overTitle: () => 'Out of credits',
+    summary: () => `${run.over ? '' : `${run.credits.toLocaleString()} credits · `}Most this time ${run.score.toLocaleString()} · ${run.hands} ${run.hands === 1 ? 'hand' : 'hands'} · All time ${record.toLocaleString()}`,
     save: persist,
     restart() {
       previousBest = record
@@ -94,8 +94,7 @@ export function mountPoker(root: HTMLElement) {
     shell.get('[data-bet]').textContent = String(run.bet)
     shell.get<HTMLButtonElement>('[data-less]').disabled = holding || run.bet <= 1
     shell.get<HTMLButtonElement>('[data-more]').disabled = holding || run.bet >= Math.min(MAX_BET, run.credits)
-    shell.get('[data-hint]').hidden = !holding
-    shell.get('[data-cash]').hidden = holding || !run.hands
+    shell.get<HTMLButtonElement>('[data-hint]').disabled = !holding
     shell.get('[data-deal]').textContent = holding ? 'Draw' : 'Deal'
   }
 
@@ -152,13 +151,6 @@ export function mountPoker(root: HTMLElement) {
     persist()
     paintCards()
     shell.get('[data-result]').textContent = run.held.some(Boolean) ? 'Best hold marked. Press Draw.' : 'Best to throw all five away. Press Draw.'
-  }
-
-  shell.get('[data-cash]').onclick = () => {
-    if (!shell.playing() || run.phase !== 'bet') return
-    run.over = true
-    persist()
-    shell.showMenu()
   }
 
   function persist() {

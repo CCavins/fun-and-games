@@ -101,6 +101,20 @@ test('good timing swings a long way, and letting go for good ends in the river',
   assert.ok(longest > 500, `best ${longest}`)
 })
 
+test('the monkey can fly off the top and fall back into view', () => {
+  const run = startSwing(5)
+  swing(run, true, dt)
+  swing(run, false, dt)
+  Object.assign(run, { x: 400, y: 60, vx: 100, vy: -600 })
+  let top = 0
+  for (let i = 0; i < 100; i++) {
+    swing(run, false, dt)
+    top = Math.min(top, run.y)
+  }
+  assert.ok(top < -80, `rose to ${top}`)
+  assert.ok(run.y > 0 && !run.over)
+})
+
 test('the swinging record only goes up', () => {
   storage.clear()
   saveSwinging(300, 250)
