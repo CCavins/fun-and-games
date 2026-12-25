@@ -8,6 +8,8 @@ export const PER_METRE = 12
 export const GRAVITY = 520
 const CHUNK = 360
 const START_Y = 70
+/** Fast enough to feel wild, slow enough to still see what is coming. */
+const TOP_SPEED = 1500
 
 export type Upgrade = 'cannon' | 'jetpack' | 'glider' | 'belly' | 'magnet'
 export type Levels = Record<Upgrade, number>
@@ -26,9 +28,9 @@ export const price = (level: number) => level < MAX_LEVEL ? PRICES[level]! : nul
 
 /** Distances worth a one-off reward, in metres. */
 export const MILESTONES: readonly { metres: number; coins: number }[] = [
-  { metres: 50, coins: 10 }, { metres: 100, coins: 20 }, { metres: 200, coins: 40 }, { metres: 350, coins: 70 },
-  { metres: 500, coins: 100 }, { metres: 750, coins: 150 }, { metres: 1000, coins: 250 },
-  { metres: 1500, coins: 400 }, { metres: 2000, coins: 600 }, { metres: 3000, coins: 1000 },
+  { metres: 250, coins: 10 }, { metres: 500, coins: 20 }, { metres: 750, coins: 40 }, { metres: 1000, coins: 70 },
+  { metres: 1500, coins: 100 }, { metres: 2000, coins: 150 }, { metres: 3000, coins: 250 },
+  { metres: 4500, coins: 400 }, { metres: 6000, coins: 600 }, { metres: 10000, coins: 1000 },
 ]
 
 export type Kind = 'coin' | 'balloon' | 'trampoline' | 'snowman'
@@ -68,7 +70,7 @@ export const aimAngle = (swing: number) => 20 + (0.5 - Math.cos(swing * 2.4) / 2
 export const aimPower = (swing: number) => 0.5 - Math.cos(swing * 3.6) / 2
 
 export function startFlight(levels: Levels = NO_LEVELS, seed = Math.floor(random() * 1e9)): Flight {
-  const tank = 0.9 + levels.jetpack * 0.35
+  const tank = 1.6 + levels.jetpack * 0.4
   const flight: Flight = {
     phase: 'aim', levels: { ...levels }, seed, swing: 0, angle: 45, power: 1,
     x: 0, y: START_Y, vx: 0, vy: 0, fuel: tank, tank, coins: 0, things: [], made: 0,
@@ -92,8 +94,8 @@ export function extend(flight: Flight, upTo: number): void {
     for (let i = 0; i < 6; i++) add('coin', from + i * 32, base + Math.sin(i / 5 * Math.PI) * rise)
     if (rand() < 0.75) add('balloon', from + 100 + rand() * 190, 90 + rand() * 230)
     const ground = rand()
-    if (ground < 0.52) add('trampoline', from + 30 + rand() * (CHUNK - 60), 0)
-    else if (ground < 0.62 && n > 3) add('snowman', from + 40 + rand() * (CHUNK - 80), 0)
+    if (ground < 0.6) add('trampoline', from + 30 + rand() * (CHUNK - 60), 0)
+    else if (ground < 0.69 && n > 6) add('snowman', from + 40 + rand() * (CHUNK - 80), 0)
   }
 }
 
@@ -106,7 +108,7 @@ export function tap(flight: Flight): Event[] {
   } else if (flight.phase === 'power') {
     flight.power = aimPower(flight.swing)
     flight.phase = 'flight'
-    const speed = (540 + flight.levels.cannon * 66) * (0.66 + flight.power * 0.34)
+    const speed = (960 + flight.levels.cannon * 55) * (0.78 + flight.power * 0.22)
     flight.vx = Math.cos(flight.angle * Math.PI / 180) * speed
     flight.vy = Math.sin(flight.angle * Math.PI / 180) * speed
     return [{ type: 'launch', x: flight.x, y: flight.y }]
@@ -133,10 +135,11 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
     flight.vy -= GRAVITY * dt
     // Holding spreads the scarf and slows the fall.
     if (holding && !flight.boosting && flight.vy < -60) flight.vy += GRAVITY * (0.44 + levels.glider * 0.055) * dt
-    const drag = Math.max(0.032, 0.1 - levels.glider * 0.0085) * dt
+    const drag = Math.max(0.03, 0.095 - levels.glider * 0.007) * dt
     flight.vx -= flight.vx * drag
     flight.vy -= flight.vy * drag
   }
+  flight.vx = Math.min(TOP_SPEED, flight.vx)
   flight.x += flight.vx * dt
   flight.y += flight.vy * dt
   flight.spin += flight.sliding ? 0 : dt * Math.min(9, flight.vx / 90)
@@ -159,13 +162,13 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
       events.push({ type: 'balloon', x: thing.x, y: thing.y })
     } else if (thing.kind === 'trampoline' && Math.abs(dx) < 50 && flight.y < 48 && flight.vy <= 0) {
       flight.vy = Math.max(-flight.vy * 0.92, 420)
-      flight.vx = flight.vx * 1.04 + 35
+      flight.vx += 25
       flight.y = 48
       flight.sliding = false
       events.push({ type: 'trampoline', x: thing.x, y: 0 })
     } else if (thing.kind === 'snowman' && Math.abs(dx) < 28 && flight.y < 64) {
       thing.hit = true
-      flight.vx *= 0.78
+      flight.vx *= 0.82
       flight.vy = Math.abs(flight.vy) * 0.25
       events.push({ type: 'snowman', x: thing.x, y: 30 })
     }
@@ -174,15 +177,15 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
   if (flight.y <= RADIUS) {
     flight.y = RADIUS
     if (flight.vy < -130) {
-      flight.vy = -flight.vy * (0.42 + levels.belly * 0.035)
-      flight.vx *= 0.79 + levels.belly * 0.014
+      flight.vy = -flight.vy * (0.5 + levels.belly * 0.03)
+      flight.vx *= 0.87 + levels.belly * 0.01
       events.push({ type: 'bounce', x: flight.x, y: 0 })
     } else {
       flight.sliding = true
       flight.vy = 0
     }
   } else if (flight.y > RADIUS + 1) flight.sliding = false
-  if (flight.sliding) flight.vx -= (270 - levels.belly * 20) * dt
+  if (flight.sliding) flight.vx -= (180 - levels.belly * 14) * dt
   if (flight.vx < 24 && flight.y <= RADIUS + 1) {
     flight.vx = 0
     flight.phase = 'done'
@@ -191,9 +194,9 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
   return events
 }
 
-/** Coins earned by a finished flight: picked up, plus one for every five metres flown. */
+/** Coins earned by a finished flight: picked up, plus one for every twelve metres flown. */
 export function earnings(flight: Flight, best: number): { picked: number; distance: number; bonus: number } {
   const far = metres(flight)
   const bonus = MILESTONES.filter(goal => far >= goal.metres && best < goal.metres).reduce((sum, goal) => sum + goal.coins, 0)
-  return { picked: flight.coins, distance: Math.floor(far / 5), bonus }
+  return { picked: flight.coins, distance: Math.floor(far / 12), bonus }
 }

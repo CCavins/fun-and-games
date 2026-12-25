@@ -31,7 +31,20 @@ test('two taps fire the cannon, and every flight comes to rest', () => {
   for (let seed = 1; seed <= 30; seed++) {
     const run = flight(NO_LEVELS, seed)
     assert.equal(run.phase, 'done', `seed ${seed}`)
-    assert.ok(metres(run) >= 25, `seed ${seed} flew ${metres(run)} m`)
+    assert.ok(metres(run) >= 150, `seed ${seed} flew ${metres(run)} m`)
+  }
+})
+
+test('even a badly timed launch with no boost goes a good way', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const run = startFlight(NO_LEVELS, seed)
+    run.swing = 0.05
+    tap(run)
+    run.swing = 0.02
+    tap(run)
+    for (let time = 0; run.phase === 'flight' && time < 600; time += dt) fly(run, false, dt)
+    assert.equal(run.phase, 'done', `seed ${seed}`)
+    assert.ok(metres(run) >= 100, `seed ${seed} flew ${metres(run)} m`)
   }
 })
 
@@ -40,7 +53,7 @@ test('upgrades carry the penguin much farther', () => {
   const average = (levels: Levels) => Array.from({ length: 20 }, (_, i) => metres(flight(levels, i + 1))).reduce((a, b) => a + b, 0) / 20
   const bare = average(NO_LEVELS)
   const kitted = average(full)
-  assert.ok(bare >= 120 && bare < 450, `bare ${bare}`)
+  assert.ok(bare >= 500 && bare < 1200, `bare ${bare}`)
   assert.ok(kitted > bare * 3, `kitted ${kitted} against ${bare}`)
 })
 
