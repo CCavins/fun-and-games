@@ -15,19 +15,24 @@
   border-radius: 16px;
   box-shadow: 0 0 0 2px var(--glow), 0 0 22px color-mix(in srgb, var(--glow) 45%, transparent);
 }
-/* In the empty corner under the left flipper's inlane. */
+/* Centered below the table, out of the way of left and right flipper taps. */
+.pinball .pinball-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
 .pinball .nudge {
-  position: absolute;
-  left: 4%;
-  bottom: 0.8%;
-  min-width: 56px;
-  height: max(40px, 6%);
+  min-width: 84px;
+  min-height: 36px;
+  padding: 0 18px;
   border: 1.5px solid #ffffff55;
-  border-radius: 12px;
-  background: #0c0a24cc;
+  border-radius: 999px;
+  background: #ffffff1f;
   color: #fff;
   font-weight: 800;
-  font-size: 12px;
+  font-size: 13px;
   touch-action: none;
 }
 .pinball .nudge:active { translate: 0 -2px; }

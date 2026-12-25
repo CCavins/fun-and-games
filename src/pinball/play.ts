@@ -52,10 +52,12 @@ export async function mountPinball(root: HTMLElement) {
       <div class="field fit">
         <div class="sized cabinet">
           <canvas aria-label="Pinball table. Tap the left or right half of the screen to flip."></canvas>
-          <button class="nudge" type="button" data-nudge>Nudge</button>
         </div>
       </div>
-      <p class="hint" data-hint></p>
+      <div class="pinball-foot">
+        <button class="nudge" type="button" data-nudge>Nudge</button>
+        <p class="hint" data-hint></p>
+      </div>
       <div class="sheet picker" data-picker hidden>
         <h2>Choose a table</h2>
         <div data-cards></div>
