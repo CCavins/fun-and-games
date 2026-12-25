@@ -36,7 +36,7 @@ function playOut(level: Level, seed: number): Run {
 }
 
 test('a deal uses every card, puts none in its home spot, and joins none of them', () => {
-  for (const size of [3, 4, 5, 6, 7, 8]) for (let seed = 1; seed < 40; seed++) {
+  for (const size of [3, 4, 5, 6, 7, 8, 9]) for (let seed = 1; seed < 40; seed++) {
     const cards = deal(size, seeded(seed))
     assert.deepEqual(cards.slice().sort((a, b) => a - b), Array.from({ length: size * size }, (_, i) => i))
     const run = { ...with3(cards), size }

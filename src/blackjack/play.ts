@@ -95,6 +95,8 @@ export function mountBlackjack(root: HTMLElement) {
     timers = []
     staged = null
     tip = ''
+    // Its own timer was just cancelled, so the last result has to go now.
+    hidePop()
   }
 
   // Cards arrive from the shoe in the order a dealer would hand them out.
@@ -294,6 +296,7 @@ export function mountBlackjack(root: HTMLElement) {
     const act = target.dataset.act
     if (target.dataset.chip || act === 'clear' || act === 'rebet' || act === 'twice') {
       // Betting clears the last round off the table.
+      hidePop()
       if (run.hands.length) {
         run.hands = []
         run.dealer = []

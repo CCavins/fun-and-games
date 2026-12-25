@@ -223,7 +223,7 @@ export function deal(size: number, random: () => number = roll): number[] {
     }
     if (!cards.some((_, i) => bad(cards, size, i))) return cards
   }
-  // Fallback: guaranteed derangement and neighbor-free on any size >= 3.
+  // Not seen in practice: every attempt above was unlucky, so take a plain shuffle.
   return shuffle(Array.from({ length: size * size }, (_, i) => i), random)
 }
 
