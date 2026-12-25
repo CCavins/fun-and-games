@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  id-token: write
 
 concurrency:
   group: firebase-deploy
@@ -25,12 +24,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: google-github-actions/auth@v2
-        id: auth
-        with:
-          workload_identity_provider: projects/711805845523/locations/global/workloadIdentityPools/github/providers/github-oidc
-          create_credentials_file: true
-          service_account: fun-games-deploy@ccavins-apps.iam.gserviceaccount.com
-      - run: npx --yes firebase-tools@15.3.1 deploy --only hosting,firestore --project ccavins-apps
+      - run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx --yes firebase-tools@15.3.1 deploy --only hosting,firestore --project ccavins-apps
         env:
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
