@@ -2,7 +2,7 @@ import { icon } from '../icons.ts'
 import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { mountShell } from '../shell.ts'
 import { applyMove, canMove, fruitName, highest, orderAt, removeFruit, startBoard, swapFruit, type Board, type Dir, type Power } from './game.ts'
-import { fruitArt, fruitTones } from './fruits.ts'
+import { fruitArt, fruitSheet, fruitTones, loadFruitArt } from './fruits.ts'
 import { loadMerge, saveMerge } from './storage.ts'
 import './play.css'
 
@@ -61,7 +61,7 @@ export function mountMerge(root: HTMLElement) {
       board = startBoard()
       record = saveMerge(board).best
       shell.get('.hint').textContent = HINT
-      paint()
+      paint([], -1, true)
     },
     onKey(event) {
       const dir = KEYS[event.key]
@@ -84,6 +84,15 @@ export function mountMerge(root: HTMLElement) {
     },
   })
   const stage = shell.get('.fruit-board')
+  const orchard = shell.get('.orchard')
+  shell.main.style.setProperty('--fruits', `url("${fruitSheet}")`)
+  orchard.classList.add('waiting-art')
+  const keepArt = document.createElement('img')
+  keepArt.className = 'fruit-keep'
+  keepArt.alt = ''
+  keepArt.src = fruitSheet
+  stage.append(keepArt)
+  void loadFruitArt().then(() => orchard.classList.remove('waiting-art'))
 
   function disarm() {
     armed = null
@@ -115,18 +124,24 @@ export function mountMerge(root: HTMLElement) {
     disarm()
     record = saveMerge(board).best
     shell.get('.hint').textContent = HINT
-    paint(changed)
+    paint(changed, -1, true)
     if (board.over) window.setTimeout(shell.showMenu, 500)
   }
 
-  function paint(pops: number[] = [], fresh = -1) {
+  /** Reuse fruit tiles by id so their pictures stay painted between slides. */
+  function paint(pops: number[] = [], fresh = -1, jump = false) {
     shell.get('[data-score]').textContent = board.score.toLocaleString()
     shell.get('[data-best]').textContent = record.toLocaleString()
     shell.get('[data-fruit]').textContent = fruitName(highest(board))
     shell.get('[data-undo]').toggleAttribute('disabled', !previous || board.over)
     const order = orderAt(board.order)
-    shell.get('.order').innerHTML = `<span class="want" style="background:${fruitTones[order.value] ?? '#fff1a6'}">${fruitArt(order.value)}</span>
-      <span>Order: ${order.count > 1 ? `${board.made} of ${order.count}` : 'make a'} <b>${fruitName(order.value)}</b></span><span class="pay">+1 ${order.reward === 'swap' ? 'Swap' : 'Remove'}</span>`
+    const orderBox = shell.get('.order')
+    if (orderBox.dataset.order !== String(board.order)) {
+      orderBox.dataset.order = String(board.order)
+      orderBox.innerHTML = `<span class="want" style="background:${fruitTones[order.value] ?? '#fff1a6'}">${fruitArt(order.value)}</span>
+      <span>Order: <span data-order-goal></span> <b>${fruitName(order.value)}</b></span><span class="pay">+1 ${order.reward === 'swap' ? 'Swap' : 'Remove'}</span>`
+    }
+    orderBox.querySelector('[data-order-goal]')!.textContent = order.count > 1 ? `${board.made} of ${order.count}` : 'make a'
     for (const power of ['remove', 'swap'] as const) {
       const button = shell.get<HTMLButtonElement>(`[data-power="${power}"]`)
       button.innerHTML = `${power === 'swap' ? 'Swap' : 'Remove'} <b>${board[power]}</b>`
@@ -134,12 +149,31 @@ export function mountMerge(root: HTMLElement) {
       button.ariaPressed = String(armed === power)
     }
     stage.classList.toggle('choosing', Boolean(armed))
-    stage.querySelectorAll('.tile').forEach(tile => tile.remove())
-    stage.insertAdjacentHTML('beforeend', board.cells.map((tile, i) => {
-      if (!tile) return ''
-      const kind = pops.includes(i) ? ' pop' : i === fresh ? ' fresh-fruit' : i === picked || (armed && i === cursor) ? ' picked' : ''
-      return `<div class="tile${kind}" data-cell="${i}" style="--col:${i % 4};--row:${Math.floor(i / 4)};background:${fruitTones[tile.value] ?? '#fff1a6'}">${fruitArt(tile.value)}<span>${tile.value}</span></div>`
-    }).join(''))
+    if (jump) stage.classList.add('jump')
+    const keep = new Set<number>()
+    board.cells.forEach((tile, i) => {
+      if (!tile) return
+      keep.add(tile.id)
+      let el = stage.querySelector<HTMLElement>(`.tile[data-id="${tile.id}"]`)
+      if (!el) {
+        el = document.createElement('div')
+        el.className = 'tile'
+        el.dataset.id = String(tile.id)
+        el.innerHTML = `${fruitArt(tile.value)}<span>${tile.value}</span>`
+        el.style.background = fruitTones[tile.value] ?? '#fff1a6'
+        stage.append(el)
+      }
+      el.dataset.cell = String(i)
+      el.style.setProperty('--col', String(i % 4))
+      el.style.setProperty('--row', String(Math.floor(i / 4)))
+      el.classList.toggle('pop', pops.includes(i))
+      el.classList.toggle('fresh-fruit', i === fresh)
+      el.classList.toggle('picked', i === picked || Boolean(armed && i === cursor))
+    })
+    stage.querySelectorAll<HTMLElement>('.tile').forEach(tile => {
+      if (!keep.has(Number(tile.dataset.id))) tile.remove()
+    })
+    if (jump) requestAnimationFrame(() => stage.classList.remove('jump'))
   }
 
   let landing: (() => void) | null = null
@@ -182,7 +216,7 @@ export function mountMerge(root: HTMLElement) {
     const known = new Set([...before.cells, ...result.pops.map(at => board.cells[at])].map(tile => tile?.id))
     const fresh = board.cells.findIndex(tile => tile && !known.has(tile.id))
     landing = () => {
-      paint(result.pops, fresh)
+      paint(result.pops, fresh, true)
       if (result.gained) {
         const floater = document.createElement('div')
         floater.className = 'merge-float'
@@ -194,7 +228,7 @@ export function mountMerge(root: HTMLElement) {
     if (shell.reduce) settle()
     else {
       for (const shift of result.shifts) {
-        const tile = stage.querySelector<HTMLElement>(`.tile[data-cell="${shift.from}"]`)
+        const tile = stage.querySelector<HTMLElement>(`.tile[data-id="${shift.id}"]`)
         tile?.style.setProperty('--col', String(shift.to % 4))
         tile?.style.setProperty('--row', String(Math.floor(shift.to / 4)))
       }
@@ -253,11 +287,11 @@ export function mountMerge(root: HTMLElement) {
     previous = null
     sfx('slide')
     record = saveMerge(board).best
-    paint()
+    paint([], -1, true)
     shell.get('.hint').textContent = 'Undid the last move.'
   }
   shell.onDestroy(() => window.clearTimeout(settling))
-  paint()
+  paint([], -1, true)
   record = saveMerge(board).best
   shell.start()
   return shell
