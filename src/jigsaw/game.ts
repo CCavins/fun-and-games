@@ -31,7 +31,7 @@ export interface Run {
 }
 
 export const solved = (run: Pick<Run, 'cards'>) => run.cards.every((card, cell) => card === cell)
-export const parFor = (size: number) => Math.round(size * size * 1.05)
+export const parFor = (size: number) => Math.round(size * size * 1.35)
 export const starsFor = (moves: number, size: number) => moves <= parFor(size) ? 3 : moves <= parFor(size) * 1.6 ? 2 : 1
 
 function shuffle<T>(list: T[], random: () => number): T[] {
@@ -59,11 +59,11 @@ function bad(cards: number[], size: number, cell: number): boolean {
   return cards[cell] === cell || [0, 1, 2, 3].some(side => fits(cards, size, cell, side))
 }
 
-/** Distinct starting layouts, each broken up so every board feels fresh. */
+/** Fifteen distinct starting layouts, each broken up so every board feels fresh. */
 function patternDeal(size: number, random: () => number): number[] {
   const count = size * size
   const base = Array.from({ length: count }, (_, i) => i)
-  const pick = Math.floor(random() * 6)
+  const pick = Math.floor(random() * 15)
   if (pick === 0) return shuffle(base, random)
   if (pick === 1) {
     // Staggered rows: each row shifted by a different amount and permuted.
@@ -112,19 +112,100 @@ function patternDeal(size: number, random: () => number): number[] {
     const mid = Math.floor(count / 2)
     return shuffle(ring.slice(0, mid), random).concat(shuffle(ring.slice(mid), random))
   }
-  // Quadrant swap: split into four blocks, rotate the blocks, and scramble inside each.
-  const half = Math.floor(size / 2)
-  const quads: number[][] = [[], [], [], []]
-  for (let i = 0; i < count; i++) {
-    const q = (Math.floor(i / size) < half ? 0 : 2) + (i % size < half ? 0 : 1)
-    quads[q]!.push(i)
+  if (pick === 5) {
+    // Quadrant swap: split into four blocks, rotate the blocks, and scramble inside each.
+    const half = Math.floor(size / 2)
+    const quads: number[][] = [[], [], [], []]
+    for (let i = 0; i < count; i++) {
+      const q = (Math.floor(i / size) < half ? 0 : 2) + (i % size < half ? 0 : 1)
+      quads[q]!.push(i)
+    }
+    const order = shuffle([0, 1, 2, 3], random)
+    const pool = order.map(q => shuffle(quads[q]!, random))
+    const out = new Array<number>(count)
+    for (let i = 0; i < count; i++) {
+      const q = (Math.floor(i / size) < half ? 0 : 2) + (i % size < half ? 0 : 1)
+      out[i] = pool[q]!.pop() ?? pool.find(p => p.length)!.pop()!
+    }
+    return out
   }
-  const order = shuffle([0, 1, 2, 3], random)
-  const pool = order.map(q => shuffle(quads[q]!, random))
-  const out = new Array<number>(count)
-  for (let i = 0; i < count; i++) {
-    const q = (Math.floor(i / size) < half ? 0 : 2) + (i % size < half ? 0 : 1)
-    out[i] = pool[q]!.pop() ?? pool.find(p => p.length)!.pop()!
+  if (pick === 6) {
+    // Diagonal stripes: group by (r + c) % size, permute stripes, and scramble within.
+    const stripes = Array.from({ length: size }, (_, s) => shuffle(base.filter(i => (Math.floor(i / size) + i % size) % size === s), random))
+    return shuffle(stripes, random).flat()
+  }
+  if (pick === 7) {
+    // Anti-diagonal stripes: group by (r - c + size) % size, permute and interleave.
+    const stripes = Array.from({ length: size }, (_, s) => shuffle(base.filter(i => (Math.floor(i / size) - i % size + size) % size === s), random))
+    return shuffle(stripes, random).flat()
+  }
+  if (pick === 8) {
+    // Snake path: zig-zag across rows, reverse, and shift by a random offset.
+    const snake = Array.from({ length: size }, (_, r) => {
+      const row = Array.from({ length: size }, (_, c) => r * size + (r % 2 ? size - 1 - c : c))
+      return row
+    }).flat().reverse()
+    const shift = 1 + Math.floor(random() * (count - 1))
+    return snake.map((_, i) => snake[(i + shift) % count]!)
+  }
+  if (pick === 9) {
+    // Inside-out rings: group by Chebyshev ring from the border, reverse ring order, and shuffle each ring.
+    const depth = (i: number) => {
+      const r = Math.floor(i / size), c = i % size
+      return Math.min(r, c, size - 1 - r, size - 1 - c)
+    }
+    const maxD = Math.floor((size - 1) / 2)
+    const rings = Array.from({ length: maxD + 1 }, (_, d) => shuffle(base.filter(i => depth(i) === d), random)).reverse()
+    return rings.flat()
+  }
+  if (pick === 10) {
+    // Transpose and mirror across both axes, then shift rows.
+    const shift = 1 + Math.floor(random() * (size - 1))
+    return base.map(i => {
+      const r = Math.floor(i / size), c = i % size
+      return ((size - 1 - c + shift) % size) * size + (size - 1 - r)
+    })
+  }
+  if (pick === 11) {
+    // Stride walk: step through the board by a stride coprime to count.
+    const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a
+    const strides = Array.from({ length: count - 2 }, (_, i) => i + 2).filter(s => gcd(s, count) === 1 && s !== size)
+    const stride = strides[Math.floor(random() * strides.length)] ?? 2
+    const start = 1 + Math.floor(random() * (count - 1))
+    return base.map((_, i) => (start + i * stride) % count)
+  }
+  if (pick === 12) {
+    // Riffle shuffle: split into top and bottom halves, reverse each, and interleave.
+    const mid = Math.floor(count / 2)
+    const a = shuffle(base.slice(0, mid), random)
+    const b = shuffle(base.slice(mid), random)
+    const out: number[] = []
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if (i < b.length) out.push(b[i]!)
+      if (i < a.length) out.push(a[i]!)
+    }
+    return out
+  }
+  if (pick === 13) {
+    // Pinwheel: rotate 90° or 270°, then shift alternating rows.
+    const cw = random() < 0.5
+    const shift = 1 + Math.floor(random() * (size - 1))
+    return base.map(i => {
+      const r = Math.floor(i / size), c = (i % size + (r % 2 ? shift : 0)) % size
+      return cw ? (size - 1 - c) * size + r : c * size + (size - 1 - r)
+    })
+  }
+  // Corner-to-center scatter: sort by distance from center, reverse, and pair opposite ends.
+  const mid = (size - 1) / 2
+  const byDist = base.slice().sort((a, b) => {
+    const da = Math.hypot(Math.floor(a / size) - mid, a % size - mid)
+    const db = Math.hypot(Math.floor(b / size) - mid, b % size - mid)
+    return db - da || (random() - 0.5)
+  })
+  const out: number[] = []
+  for (let l = 0, r = count - 1; l <= r; l++, r--) {
+    out.push(byDist[l]!)
+    if (l < r) out.push(byDist[r]!)
   }
   return out
 }
