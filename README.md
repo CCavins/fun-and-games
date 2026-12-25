@@ -45,7 +45,9 @@ The arcade and menus follow the device theme, or choose system, light or dark wi
 
 The arcade keeps a copy of itself on the device so it works with little or no internet. The menu is saved first, then every game is saved in the background, one whole game at a time. Tap a game before its turn and it jumps the queue. A line under the game list shows how many are ready, and saving picks up where it left off after a dropped connection. Scores, progress and settings stay on the device too.
 
-Players who are online get new versions without doing anything. The site checks when it is opened, when it comes back to the screen and between screens, downloads only the files that changed, then switches over while the player is on a menu or between games, never in the middle of one. Offline, the saved version keeps working until there is a connection. Changed and newly added games need no extra step beyond `npm run pages`.
+Players who are online get new versions without doing anything. The site checks when it is opened, when it comes back to the screen and between screens, downloads the new version's code first, then switches over while the player is on a menu or between games, never in the middle of one; a button offers the update right away. The menu footer shows the version you are running. Offline, the saved version keeps working until there is a connection.
+
+Signing in with Google is optional and never blocks play. Players who sign in stay signed in on each device until they sign out, and their best scores, medals, album and saved games back up to their account and follow them to other devices. Without an account everything stays on the device, as before.
 
 On iPhone and iPad, Safari can clear saved sites that haven't been opened for a while. Adding the arcade to the Home Screen avoids that; it starts with its own empty scores.
 
@@ -67,20 +69,22 @@ npm run preview
 
 `npm test` (Node 22.18 or newer) checks each game's rules, saves from older versions and damaged saves. Scripted players also play most games from start to finish to check that skill pays off and every run ends. `npm run balance` runs only the Siege Run defenses.
 
-## GitHub Pages
+## Deployment (Firebase Hosting)
 
-Pages publishes **Deploy from a branch → main → / (root)**. Edit the sources in `src/`, including `src/index.html`. Before committing a game update, regenerate the root release:
+The arcade is hosted at [fun-and-games.web.app](https://fun-and-games.web.app/) as the `fun-and-games` site of the `ccavins-apps` Firebase project (`firebase.json`, `.firebaserc`). Edit the sources in `src/`, including `src/index.html`. Every merge to `main` runs the tests and deploys automatically from GitHub Actions (`.github/workflows/firebase.yml`, keyless Workload Identity Federation — no stored secrets). Pull requests are checked by `.github/workflows/ci.yml`.
+
+To deploy by hand:
 
 ```bash
 npm ci
 npm test
-npm run pages
-git add index.html site-assets sw.js
+npm run build
+firebase deploy --only hosting,firestore
 ```
 
-The `site-assets/` directory and `sw.js` are generated; don't store hand-written files there. The verification workflow rebuilds and checks the committed release. GitHub's built-in Pages deployment publishes it when the change lands on `main`. This avoids serving TypeScript to browsers or racing two deployments. `sw.js` is built from `scripts/sw.js`, which saves the release on players' devices.
+`npm run build` writes the release to `dist/`; `dist/sw.js` is built from `scripts/sw.js`, which saves the release on players' devices. Firestore rules live in `firestore.rules` and apply to the separate `fun-and-games` database, where each signed-in player can read and write only their own saves under `users/{uid}/saves`.
 
-Play at [ccavins.github.io/fun-and-games/](https://ccavins.github.io/fun-and-games/). Asset paths are relative to support the project subdirectory.
+The old GitHub Pages address shows a "we've moved" page (`index.html` at the repo root — do not regenerate it) whose script carries the visitor's scores to the new address. The root `sw.js` is a migration worker that clears old offline copies so returning devices reach that page.
 
 ## Adding a game
 

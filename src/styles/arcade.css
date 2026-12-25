@@ -197,6 +197,11 @@ html[data-theme="dark"] .brand span { color: #a792ff; }
 .launch-btn:hover, .arcade .launch-btn:hover { background: #5731df; }
 .launch-btn:active { translate: 0 3px; box-shadow: 0 1px #4b2ac3; }
 .arcade .local-note { color: var(--soft); display: flex; font-size: 14.5px; margin-top: 30px; }
+.local-note.account-note { margin-top: 6px; }
+.local-note.moved { color: var(--tint-ink); font-weight: 700; }
+.bar .round.on { color: var(--tint-ink); background-color: var(--tint); }
+.offline-note button { margin-left: 6px; min-height: 32px; padding: 4px 12px; border: 0; border-radius: 999px; background: var(--tint); color: var(--tint-ink); font: inherit; font-weight: 800; }
+.offline-note .version { opacity: .7; font-size: 12px; }
 .local-note .glyph { width: 17px; }
 .arcade .offline-note { margin-top: 2px; text-align: center; }
 .arcade .offline-note[hidden] { display: none; }

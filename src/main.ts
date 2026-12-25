@@ -10,6 +10,7 @@ import { enterDaily, leaveDaily } from './slot.ts'
 import { currentRoute } from './router.ts'
 import { focusOffline, registerOffline, reloadLatest } from './offline.ts'
 import { loadedFine, shouldReload } from './recover.ts'
+import { applyImportedScores } from './cloud/import.ts'
 
 applyTheme()
 watchTheme(() => {
@@ -84,5 +85,14 @@ async function render(): Promise<void> {
 }
 
 window.addEventListener('hashchange', () => void render())
+// Scores carried over from the old address land before anything is drawn.
+applyImportedScores()
+window.addEventListener('fag-account', () => {
+  if (!/^\/(play|daily)/.test(currentRoute())) void render()
+})
 void render()
 registerOffline()
+// Restore a sign-in and sync in the background; the arcade never waits for it.
+window.setTimeout(() => {
+  void import('./cloud/cloud.ts').then(cloud => cloud.initCloud()).catch(() => {})
+}, 2500)

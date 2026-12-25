@@ -1,0 +1,18 @@
+rules_version = '2';
+
+// Fun & Games cloud saves live in the "fun-and-games" database.
+// Each signed-in player can read and write only their own saves.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      function own() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      allow get, list, delete: if own();
+      allow create, update: if own() && request.resource.data.size() <= 200000;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

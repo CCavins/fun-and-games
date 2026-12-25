@@ -36,7 +36,13 @@ export function releaseGroups(manifest, published) {
   const ordered = Object.fromEntries(Object.entries(games).sort((a, b) => a[1].length - b[1].length))
   const claimed = new Set([...shell, ...Object.values(games).flat()])
   const menu = [...new Set([...entry.assets ?? [], ...published])].filter(file => !claimed.has(file))
-  return { entry: entry.file.split('/').pop(), shell, menu, games: ordered }
+  // What a new release must save before it may take over: the shell, the menu
+  // covers, and every game's code. Pictures and sprites follow in the background.
+  const core = {
+    menu: [...new Set(entry.assets ?? [])].filter(file => !claimed.has(file) || shell.includes(file)).filter(file => !shell.includes(file)),
+    games: Object.fromEntries(Object.entries(ordered).map(([id, files]) => [id, files.filter(file => /\.(js|css)$/.test(file))])),
+  }
+  return { entry: entry.file.split('/').pop(), shell, menu, games: ordered, core, version: '' }
 }
 
 /** Every hashed file a generated worker lists, to keep a published release alive a little longer. */
@@ -66,6 +72,7 @@ export function writeServiceWorker(dir = 'dist') {
   const release = releaseGroups(manifest, published)
   if (!Object.keys(release.games).length) throw new Error(`No games found in ${dir}`)
   const cache = cacheName(dir, ['index.html', ...published])
+  release.version = cache.replace('fag-offline-', '')
   writeFileSync(join(dir, 'sw.js'), serviceWorkerSource(cache, release))
   return { cache, release }
 }
