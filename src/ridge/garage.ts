@@ -78,7 +78,6 @@ const GOALS: { id: keyof Stats; text: (n: number) => string; steps: number[]; th
   { id: 'smashed', text: n => `Smash ${n} things`, steps: [5, 10, 18, 25, 35], then: 10 },
   { id: 'stars', text: n => `Grab ${n} stars`, steps: [8, 18, 30, 45, 60], then: 20 },
   { id: 'doubles', text: n => n === 1 ? 'Land a double flip' : `Land ${n} double flips`, steps: [1, 2, 3, 5], then: 2 },
-  { id: 'rocks', text: n => n === 1 ? 'Jump a boulder' : `Jump ${n} boulders`, steps: [1, 3, 6, 10], then: 5 },
 ]
 
 export interface Goal { id: keyof Stats; text: string; need: number; pay: number; tier: number }

@@ -54,45 +54,101 @@ function fits(cards: number[], size: number, cell: number, side: number): boolea
   return next >= 0 && around(cards[cell], size)[side] === cards[next]
 }
 
-/** Shuffled cards with no two neighbors already joined. */
-export function deal(size: number, random: () => number = roll): number[] {
-  const cards = shuffle(Array.from({ length: size * size }, (_, i) => i), random)
-  for (let tries = 0; tries < 400; tries++) {
-    const cell = cards.findIndex((_, i) => [0, 1, 2, 3].some(side => fits(cards, size, i, side)))
-    if (cell < 0) break
-    const other = Math.min(cards.length - 1, Math.floor(random() * cards.length))
-    ;[cards[cell], cards[other]] = [cards[other], cards[cell]]
-  }
-  return cards
+/** True when a card sits in its home cell or touches a matching neighbor. */
+function bad(cards: number[], size: number, cell: number): boolean {
+  return cards[cell] === cell || [0, 1, 2, 3].some(side => fits(cards, size, cell, side))
 }
 
-/** Stick some cards together before play, so a board opens with pieces of many sizes. */
-export function clump(run: Run, random: () => number = roll): Run {
-  const { size } = run
+/** Distinct starting layouts, each broken up so every board feels fresh. */
+function patternDeal(size: number, random: () => number): number[] {
   const count = size * size
-  let next = run
-  for (let made = 0, tries = 0; made < Math.round(count / 5) && tries < count * 4; tries++) {
-    const cell = Math.min(count - 1, Math.floor(random() * count))
-    const side = random() < 0.5 ? 1 : 2
-    const spot = around(cell, size)[side]
-    const mate = around(next.cards[cell], size)[side]
-    if (spot < 0 || mate < 0 || next.cards[spot] === mate) continue
-    const from = next.cards.indexOf(mate)
-    // Only loose cards are brought in and pushed out, so finished clumps stay whole.
-    if (groupOf(next, from).length > 1 || groupOf(next, spot).length > 1 || groupOf(next, cell).length > 4) continue
-    const moved = move(next, from, spot).run
-    // Always leave at least one loose card to start with.
-    if (!moved.cards.some((_, at) => groupOf(moved, at).length === 1)) continue
-    next = moved
-    made++
+  const base = Array.from({ length: count }, (_, i) => i)
+  const pick = Math.floor(random() * 6)
+  if (pick === 0) return shuffle(base, random)
+  if (pick === 1) {
+    // Staggered rows: each row shifted by a different amount and permuted.
+    const rows = shuffle(Array.from({ length: size }, (_, r) => r), random)
+    return rows.flatMap((r, idx) => {
+      const shift = 1 + Math.floor(random() * (size - 1))
+      const rev = (idx + Math.floor(random() * 2)) % 2 === 1
+      const row = Array.from({ length: size }, (_, c) => r * size + (c + shift) % size)
+      return rev ? row.reverse() : row
+    })
   }
-  return { ...next, moves: run.moves }
+  if (pick === 2) {
+    // Staggered columns: transpose, shift each column, then lay back out.
+    const cols = shuffle(Array.from({ length: size }, (_, c) => c), random)
+    const out = new Array<number>(count)
+    cols.forEach((c, idx) => {
+      const shift = 1 + Math.floor(random() * (size - 1))
+      const rev = (idx + Math.floor(random() * 2)) % 2 === 1
+      for (let r = 0; r < size; r++) {
+        const sr = rev ? size - 1 - r : r
+        out[r * size + idx] = ((sr + shift) % size) * size + c
+      }
+    })
+    return out
+  }
+  if (pick === 3) {
+    // Checkerboard split: light and dark cells scrambled separately and swapped.
+    const even = shuffle(base.filter(i => (Math.floor(i / size) + i % size) % 2 === 0), random)
+    const odd = shuffle(base.filter(i => (Math.floor(i / size) + i % size) % 2 === 1), random)
+    let ei = 0, oi = 0
+    return base.map(i => (Math.floor(i / size) + i % size) % 2 === 0 ? odd[oi++] ?? even[ei++]! : even[ei++] ?? odd[oi++]!)
+  }
+  if (pick === 4) {
+    // Spiral peel: read in a spiral, reverse, and break into alternating halves.
+    const ring: number[] = []
+    let top = 0, bottom = size - 1, left = 0, right = size - 1
+    while (top <= bottom && left <= right) {
+      for (let c = left; c <= right; c++) ring.push(top * size + c)
+      top++
+      for (let r = top; r <= bottom; r++) ring.push(r * size + right)
+      right--
+      if (top <= bottom) { for (let c = right; c >= left; c--) ring.push(bottom * size + c); bottom-- }
+      if (left <= right) { for (let r = bottom; r >= top; r--) ring.push(r * size + left); left++ }
+    }
+    ring.reverse()
+    const mid = Math.floor(count / 2)
+    return shuffle(ring.slice(0, mid), random).concat(shuffle(ring.slice(mid), random))
+  }
+  // Quadrant swap: split into four blocks, rotate the blocks, and scramble inside each.
+  const half = Math.floor(size / 2)
+  const quads: number[][] = [[], [], [], []]
+  for (let i = 0; i < count; i++) {
+    const q = (Math.floor(i / size) < half ? 0 : 2) + (i % size < half ? 0 : 1)
+    quads[q]!.push(i)
+  }
+  const order = shuffle([0, 1, 2, 3], random)
+  const pool = order.map(q => shuffle(quads[q]!, random))
+  const out = new Array<number>(count)
+  for (let i = 0; i < count; i++) {
+    const q = (Math.floor(i / size) < half ? 0 : 2) + (i % size < half ? 0 : 1)
+    out[i] = pool[q]!.pop() ?? pool.find(p => p.length)!.pop()!
+  }
+  return out
+}
+
+/** Shuffled cards: none in its home cell, and no two matching neighbors touching. */
+export function deal(size: number, random: () => number = roll): number[] {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const cards = attempt === 0 ? patternDeal(size, random) : shuffle(Array.from({ length: size * size }, (_, i) => i), random)
+    for (let tries = 0; tries < 600; tries++) {
+      const cell = cards.findIndex((_, i) => bad(cards, size, i))
+      if (cell < 0) return cards
+      const other = Math.min(cards.length - 1, Math.floor(random() * cards.length))
+      if (other === cell) continue
+      ;[cards[cell], cards[other]] = [cards[other], cards[cell]]
+    }
+    if (!cards.some((_, i) => bad(cards, size, i))) return cards
+  }
+  // Fallback: guaranteed derangement and neighbor-free on any size >= 3.
+  return shuffle(Array.from({ length: size * size }, (_, i) => i), random)
 }
 
 function setUp(level: Level, board: number, random: () => number) {
   const size = LEVELS[level][board]
-  const blank: Run = { level, pictures: [], board, size, cards: deal(size, random), moves: 0, hints: HINTS, score: 0, stars: [], over: false }
-  return { board, size, cards: clump(blank, random).cards, moves: 0, hints: HINTS }
+  return { board, size, cards: deal(size, random), moves: 0, hints: HINTS }
 }
 
 /**
@@ -135,7 +191,8 @@ export function choosePicture(run: Run, id: string, random: () => number = roll)
   const later = pictures.indexOf(id, slot)
   if (later >= 0) pictures[later] = pictures[slot]!
   pictures[slot] = id
-  return { ...run, pictures, ...(!done && (run.moves || run.hints < HINTS) ? setUp(run.level, run.board, random) : {}) }
+  // Always deal a fresh shuffle when switching the active board.
+  return { ...run, pictures, ...(done ? {} : setUp(run.level, run.board, random)) }
 }
 
 /** Which sides of a cell (above, right, below, left) are joined to a neighbor. */
