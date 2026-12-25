@@ -10,6 +10,8 @@ const CHUNK = 360
 const START_Y = 70
 /** Fast enough to feel wild, slow enough to still see what is coming. */
 const TOP_SPEED = 1500
+/** A shove forward: strong when slow, gentle when already flying, so flights still end. */
+const push = (speed: number, most: number) => most * Math.max(0, 1 - speed / 1100)
 
 export type Upgrade = 'cannon' | 'jetpack' | 'glider' | 'belly' | 'magnet'
 export type Levels = Record<Upgrade, number>
@@ -28,7 +30,7 @@ export const price = (level: number) => level < MAX_LEVEL ? PRICES[level]! : nul
 
 /** Distances worth a one-off reward, in metres. */
 export const MILESTONES: readonly { metres: number; coins: number }[] = [
-  { metres: 250, coins: 10 }, { metres: 500, coins: 20 }, { metres: 750, coins: 40 }, { metres: 1000, coins: 70 },
+  { metres: 100, coins: 20 }, { metres: 500, coins: 20 }, { metres: 750, coins: 40 }, { metres: 1000, coins: 70 },
   { metres: 1500, coins: 100 }, { metres: 2000, coins: 150 }, { metres: 3000, coins: 250 },
   { metres: 4500, coins: 400 }, { metres: 6000, coins: 600 }, { metres: 10000, coins: 1000 },
 ]
@@ -145,6 +147,8 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
   flight.spin += flight.sliding ? 0 : dt * Math.min(9, flight.vx / 90)
   extend(flight, Math.floor(flight.x / CHUNK) + 4)
 
+  // Bounces are strongest early on and ease off in very long flights, so every flight ends.
+  const fresh = 1 - Math.min(1, Math.max(0, metres(flight) - 5000) / 7000)
   const reach = RADIUS + 8 + levels.magnet * 14
   for (const thing of flight.things) {
     if (thing.hit || Math.abs(thing.x - flight.x) > 160) continue
@@ -156,13 +160,13 @@ export function step(flight: Flight, holding: boolean, dt: number): Event[] {
       events.push({ type: 'coin', x: thing.x, y: thing.y })
     } else if (thing.kind === 'balloon' && Math.hypot(dx, dy - 4) < RADIUS + 24) {
       thing.hit = true
-      flight.vy = Math.max(flight.vy, 0) + 300
-      flight.vx += 75
+      flight.vy = Math.max(flight.vy, 0) + 280 + 150 * fresh
+      flight.vx += push(flight.vx, 60 + 130 * fresh)
       flight.sliding = false
       events.push({ type: 'balloon', x: thing.x, y: thing.y })
     } else if (thing.kind === 'trampoline' && Math.abs(dx) < 50 && flight.y < 48 && flight.vy <= 0) {
-      flight.vy = Math.max(-flight.vy * 0.92, 420)
-      flight.vx += 25
+      flight.vy = Math.max(-flight.vy * (0.85 + 0.1 * fresh), 400 + 200 * fresh)
+      flight.vx += push(flight.vx, 20 + 100 * fresh)
       flight.y = 48
       flight.sliding = false
       events.push({ type: 'trampoline', x: thing.x, y: 0 })
