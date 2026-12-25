@@ -94,7 +94,7 @@ async function pushOne(key: string, value: string, at: number): Promise<boolean>
 export async function scanPush(): Promise<void> {
   if (!backend || !uid) return
   const now = Date.now()
-  const jobs: Promise<unknown>[] = []
+  const jobs: Promise<boolean>[] = []
   for (const [key, value] of Object.entries(snapshot())) {
     const sum = String(hash(value))
     if (hashes[key] === sum) continue
@@ -103,9 +103,9 @@ export async function scanPush(): Promise<void> {
     jobs.push(pushOne(key, value, now))
   }
   if (jobs.length) {
-    await Promise.all(jobs)
+    const sent = await Promise.all(jobs)
     persist()
-    localStorage.setItem(lastSyncKey(uid), String(Date.now()))
+    if (uid && sent.every(Boolean)) localStorage.setItem(lastSyncKey(uid), String(Date.now()))
   }
 }
 
@@ -120,8 +120,10 @@ export function notifyStorageChanged() {
 export async function pullMerge(): Promise<boolean> {
   if (!backend || !uid) return false
   lastPull = Date.now()
-  const remote = await backend.pull(uid).catch(() => null)
-  if (!remote) return false
+  const id = uid
+  const remote = await backend.pull(id).catch(() => null)
+  // The player may have signed out while the backup was downloading.
+  if (!remote || uid !== id) return false
   const local = snapshot()
   let changed = false
   const dirty: string[] = []
@@ -148,12 +150,13 @@ export async function pullMerge(): Promise<boolean> {
     }
   }
   persist()
+  let sent = true
   for (const key of dirty) {
     const value = localStorage.getItem(key)
-    if (value !== null) await pushOne(key, value, meta[key]!)
+    if (value !== null && !await pushOne(key, value, meta[key]!)) sent = false
   }
   persist()
-  localStorage.setItem(lastSyncKey(uid), String(Date.now()))
+  if (uid && sent) localStorage.setItem(lastSyncKey(uid), String(Date.now()))
   return changed
 }
 

@@ -1,5 +1,5 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
-import { browserLocalPersistence, getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, setPersistence, signInWithPopup, signInWithRedirect, signOut, type Auth, type User } from 'firebase/auth'
+import { browserLocalPersistence, getAuth, GoogleAuthProvider, onAuthStateChanged, setPersistence, signInWithPopup, signOut, type Auth, type User } from 'firebase/auth'
 import { collection, doc, getDocs, getFirestore, setDoc, type Firestore } from 'firebase/firestore'
 import { isSyncKey } from './merge.ts'
 import { activeMode, beginSync, enterMode, lastSyncKey, notifyStorageChanged, pullMerge, signedInUid, stopSync, type Backend } from './sync.ts'
@@ -99,36 +99,32 @@ export function initCloud(): Promise<void> {
     await setPersistence(auth, browserLocalPersistence).catch(() => {})
     db = getFirestore(app, 'fun-and-games')
     hookStorage()
-    await getRedirectResult(auth).catch(() => null)
+    // Finishes restoring the sign-in, and on phones readies Google's window.
+    await auth.authStateReady()
     onAuthStateChanged(auth, user => { void handle(user) })
-  })()
+  })().catch(error => {
+    // Let the next tap try again.
+    ready = null
+    throw error
+  })
   return ready
 }
 
-const REDIRECT_CODES = new Set([
-  'auth/popup-blocked',
-  'auth/operation-not-supported-in-this-environment',
-  'auth/web-storage-unsupported',
-  'auth/cancelled-popup-request',
-])
-
-/** Sign in with Google. Falls back to a redirect where popups do not work. */
-export async function signInCloud(): Promise<void> {
-  await initCloud()
-  if (auth!.currentUser) return
+/**
+ * Sign in with Google. Call this directly from a tap, after initCloud() has
+ * finished: a phone blocks the window if anything is waited for first. There is
+ * no redirect fallback, because Safari drops the result of a sign-in that comes
+ * back through another domain.
+ */
+export function signInCloud(): Promise<unknown> {
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
-  try {
-    await signInWithPopup(auth!, provider)
-  } catch (error) {
-    const code = (error as { code?: string }).code ?? ''
-    if (REDIRECT_CODES.has(code)) await signInWithRedirect(auth!, provider)
-    else throw error
-  }
+  return signInWithPopup(auth!, provider).then(result => handle(result.user))
 }
 
 export async function signOutCloud(): Promise<void> {
   await initCloud()
   // The auth listener stashes this account's saves and restores the guest ones.
   await signOut(auth!)
+  await handle(null)
 }

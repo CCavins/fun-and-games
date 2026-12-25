@@ -15,6 +15,8 @@ let checked = 0
 let changed = 0
 /** A newer release has taken over, but this page is still the old one. */
 let stale = false
+/** The player pressed "Update now". */
+let wanted = false
 
 export function registerOffline(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
@@ -53,7 +55,7 @@ function start(): void {
   worker.addEventListener('controllerchange', () => {
     // The first worker taking charge of a first visit is not a new release.
     if (!controlled) controlled = true
-    else if (quiet()) location.reload()
+    else if (wanted || quiet()) location.reload()
     else stale = true
   })
   worker.addEventListener('message', event => {
@@ -71,7 +73,7 @@ function start(): void {
   })
   worker.startMessages()
   document.addEventListener('click', event => {
-    if ((event.target as HTMLElement).closest('[data-update]')) location.reload()
+    if ((event.target as HTMLElement).closest('[data-update]')) updateNow()
   })
   window.addEventListener('online', () => {
     check(true)
@@ -107,13 +109,21 @@ function watch(next: ServiceWorker | null): void {
   if (!next) return
   next.onstatechange = () => {
     if (next.state === 'installed') {
-      stale = true
       show()
       if (quiet()) update()
     }
     // The download broke off. What arrived is kept, so trying again picks it up.
     if (next.state === 'redundant') setTimeout(() => check(true), 30000)
   }
+}
+
+/** The saved release has to take over before a reload can show it. */
+function updateNow(): void {
+  wanted = true
+  if (stale || !registration?.waiting) return location.reload()
+  update()
+  // If the worker never answers, a reload still does no harm.
+  setTimeout(() => location.reload(), 4000)
 }
 
 /** Ask the site whether a newer release has been published. */
@@ -167,5 +177,5 @@ function show(): void {
   const text = complete ? `All ${total} games are ready to play offline`
     : done ? `${ready} of ${total} games ready offline. The rest will save when your connection is better`
     : `Saving games for offline play: ${ready} of ${total}`
-  note.innerHTML = `${text}${version ? ` <span class="version">v${version}</span>` : ''}${stale ? ' <button type="button" data-update>Update now</button>' : ''}`
+  note.innerHTML = `${text}${version ? ` <span class="version">v${version}</span>` : ''}${stale || (registration?.waiting && navigator.serviceWorker.controller) ? ' <button type="button" data-update>Update now</button>' : ''}`
 }

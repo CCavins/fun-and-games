@@ -73,10 +73,8 @@ html[data-theme="dark"] .arcade :focus-visible { outline-color: #b9a8ff; }
 .brand span { color: var(--purple); }
 html[data-theme="dark"] .brand span { color: #a792ff; }
 .brand img { width: 44px; margin-right: 6px; }
-.bar nav { display: flex; margin-left: auto; margin-right: 14px; gap: 6px; }
-.bar nav a { border-radius: 14px; white-space: nowrap; padding: 0 16px; color: var(--soft); }
-.bar nav a[aria-current], .bar nav a:hover { background: var(--tint); color: var(--tint-ink); }
 .bar .round + .round { margin-left: 8px; }
+.arcade .brand { white-space: nowrap; margin-right: auto; }
 .round, .surprise {
   border: 1px solid var(--edge);
   border-radius: 50px;
@@ -208,6 +206,7 @@ html[data-theme="dark"] .brand span { color: #a792ff; }
 
 /* Rules page */
 .arcade .all-games { color: var(--tint-ink); margin: 18px 0; }
+.all-games + .picker-heading { margin-top: 0; }
 .details { display: grid; grid-template-columns: 1fr 1fr; align-items: start; overflow: hidden; }
 .details section { padding: 28px 32px; }
 .details .summary { padding: 18px 24px 26px; }
@@ -267,10 +266,6 @@ html[data-theme="dark"] .brand span { color: #a792ff; }
   .bar .wrap { min-height: 64px; }
   .arcade .brand { font-size: clamp(17px, 5vw, 21px); }
   .brand img { width: 1.7em; margin-right: 2px; }
-  .bar nav { margin-right: 8px; gap: 0; }
-  .bar nav a { font-size: 14px; gap: 5px; padding: 0 6px; }
-  .bar nav .glyph { width: 17px; }
-  .bar nav [aria-current] { display: none; }
   .picker-heading { margin: 26px 0 8px; }
   .recents > div { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .recents a:nth-child(n + 5) { display: none; }
@@ -296,10 +291,10 @@ html[data-theme="dark"] .brand span { color: #a792ff; }
   .achievements, .recent { grid-template-columns: 1fr; gap: 9px; }
   .score-list article { grid-template-columns: 92px 1fr auto; gap: 4px 12px; }
 }
-@media (max-width: 350px) {
-  .bar nav a { padding: 0 4px; }
-  .arcade .brand img { display: none; }
-}
 @media (prefers-reduced-motion: reduce) {
   .scene, .game-card { transition: none; }
+}
+@media (max-width: 350px) {
+  .filters { gap: 4px; }
+  .arcade .filters button { padding: 0 6px; font-size: 13px; }
 }

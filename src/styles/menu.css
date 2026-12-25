@@ -89,3 +89,11 @@ dialog.game-menu .menu-row small { font-size: 11px; font-weight: 600; color: var
   z-index: 4;
   flex: none;
 }
+
+/* Sign-in sheet on the menu */
+.account-sheet { font-size: 16px; }
+.account-sheet [data-text] { overflow-wrap: anywhere; line-height: 1.45; }
+dialog.game-menu .account-error { color: #b3261e; font-weight: 650; font-size: 15px; }
+html[data-theme="dark"] dialog.game-menu .account-error { color: #ffb4ab; }
+.account-sheet :is(.launch-btn, a) { gap: 8px; }
+.account-sheet .launch-btn:disabled { opacity: .6; }
