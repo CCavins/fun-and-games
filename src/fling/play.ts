@@ -474,16 +474,6 @@ export async function mountFling(root: HTMLElement) {
         sprite(0, Math.cos(angle) * out, PIVOT - Math.sin(angle) * out, 50, -angle)
       }
       drawCannon(angle)
-      if (phase === 'aim') {
-        ctx.strokeStyle = '#ff4d6d'
-        ctx.lineWidth = 4
-        ctx.setLineDash([9, 8])
-        ctx.beginPath()
-        ctx.moveTo(Math.cos(angle) * 108, PIVOT - Math.sin(angle) * 108)
-        ctx.lineTo(Math.cos(angle) * 190, PIVOT - Math.sin(angle) * 190)
-        ctx.stroke()
-        ctx.setLineDash([])
-      }
     }
     drawSmoke()
     pops.forEach(drawPop)
