@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { BOARDS, HINTS, choosePicture, clump, LEVELS, advance, deal, groupOf, hint, joins, move, solved, skipPicture, refill, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
+import { BOARDS, HINTS, choosePicture, LEVELS, advance, deal, groupOf, hint, joins, move, solved, skipPicture, refill, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
 import { PICTURES, SETS } from '../src/jigsaw/pictures.ts'
 import { addToAlbum, loadAlbum, loadJigsaw, loadResults, saveJigsaw } from '../src/jigsaw/storage.ts'
 import { MEDALS } from '../src/medals.ts'
@@ -35,25 +35,26 @@ function playOut(level: Level, seed: number): Run {
   }
 }
 
-test('a deal uses every card and joins none of them', () => {
+test('a deal uses every card, puts none in its home spot, and joins none of them', () => {
   for (const size of [3, 4, 5, 6, 7, 8]) for (let seed = 1; seed < 40; seed++) {
     const cards = deal(size, seeded(seed))
     assert.deepEqual(cards.slice().sort((a, b) => a - b), Array.from({ length: size * size }, (_, i) => i))
     const run = { ...with3(cards), size }
-    assert.ok(cards.every((_, cell) => groupOf(run, cell).length === 1), `${size} seed ${seed}`)
+    assert.ok(cards.every((card, cell) => card !== cell && groupOf(run, cell).length === 1), `${size} seed ${seed}`)
   }
 })
 
-test('boards open with pieces of several sizes', () => {
-  for (const level of Object.keys(LEVELS) as Level[]) for (let seed = 1; seed < 40; seed++) {
+test('boards open completely separated and re-shuffle when skipping or picking a picture', () => {
+  for (const level of Object.keys(LEVELS) as Level[]) for (let seed = 1; seed < 20; seed++) {
     const run = startRun(level, [], seeded(seed))
     assert.ok(!solved(run) && run.moves === 0)
-    const sizes = new Set(run.cards.map((_, cell) => groupOf(run, cell).length))
-    assert.ok(sizes.has(1) && sizes.size > 1, `${level} seed ${seed}`)
+    assert.ok(run.cards.every((card, cell) => card !== cell && groupOf(run, cell).length === 1), `${level} seed ${seed}`)
   }
-  const big = { ...with3(deal(8, seeded(4))), size: 8 }
-  const sizes = new Set(clump(big, seeded(4)).cards.map((_, cell, cards) => groupOf({ ...big, cards }, cell).length))
-  assert.ok(sizes.size >= 3)
+  const run = startRun('classic', [], seeded(5))
+  const skipped = skipPicture(run, [], 'any', seeded(6))
+  assert.notDeepEqual(skipped.cards, run.cards)
+  const picked = choosePicture(run, run.pictures[3]!, seeded(7))
+  assert.notDeepEqual(picked.cards, run.cards)
 })
 
 test('two cards trade places, and matching neighbors join', () => {

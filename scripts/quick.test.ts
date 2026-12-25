@@ -40,8 +40,8 @@ test('upgrades carry the penguin much farther', () => {
   const average = (levels: Levels) => Array.from({ length: 20 }, (_, i) => metres(flight(levels, i + 1))).reduce((a, b) => a + b, 0) / 20
   const bare = average(NO_LEVELS)
   const kitted = average(full)
-  assert.ok(bare < 200, `bare ${bare}`)
-  assert.ok(kitted > bare * 5, `kitted ${kitted} against ${bare}`)
+  assert.ok(bare >= 120 && bare < 450, `bare ${bare}`)
+  assert.ok(kitted > bare * 3, `kitted ${kitted} against ${bare}`)
 })
 
 test('the first flight earns enough for an upgrade, and milestones pay once', () => {

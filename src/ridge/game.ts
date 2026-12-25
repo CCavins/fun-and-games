@@ -106,7 +106,7 @@ function extend(run: Run) {
         add('star', x - at, axle(from) + vy * t - GRAVITY * t * t / 2 - road(x) + 10)
       }
     }
-    // The track opens gently and brings in hazards as the drive goes on.
+    // Every section is built around speed, smashables and big jumps for flips.
     const pattern = n < 2 ? n : 2 + Math.floor(random() * (n < 4 ? 4 : n < 8 ? 7 : 8))
     if (pattern === 0) {
       add('crate')
@@ -125,17 +125,16 @@ function extend(run: Run) {
       ramp(0)
       ramp(300)
     } else if (pattern === 6) {
-      // A boulder with room before it to see it coming and hop.
-      add('crate')
-      add('rock', 250)
-      add('star', 250, 84)
+      add('barrel', 30)
+      ramp(220, 'kicker')
     } else if (pattern === 7) {
       add('barrel', 40)
       add('crate', 120)
       ramp(270)
     } else if (pattern === 8) {
-      add('mud', 110)
-      ramp(290, 'kicker')
+      add('car', 40)
+      add('barrel', 130)
+      ramp(280, 'mega')
     } else {
       ramp(20, 'mega')
     }

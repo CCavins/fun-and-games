@@ -274,7 +274,7 @@ export function library() {
         'One flip earns 250 points, two in one flight earn 1,000 and three earn 2,250, plus a burst of nitro. Flips off ramps also refill some fuel and build a flip streak that multiplies flip points up to x5. A bad landing resets the streak.',
         'Tap Jump or the track to hop anywhere. A flip off a hop still scores, but it does not build the streak or add fuel.',
         'Drive through junk cars, crates and red barrels to smash them; a barrel blows up into nitro. Follow the stars and pick up fuel cans. Gas burns fuel faster.',
-        'Jump the boulders, because hitting one costs a heart. Mud slows you down unless you hop it. The drive ends when you run out of fuel or lose all your hearts.',
+        'Smash through cars, crates and boost barrels on your way to the ramps. The drive ends when you run out of fuel or lose all your hearts.',
         'Every 1,000 meters brings a new land: Red Canyon, Snow Pass and the Lost Jungle.',
         'Stars, smashes, flips and distance earn coins. Pause or finish a drive to open the Garage, where coins buy new trucks and upgrades. Beat the goals for bonus coins.',
         'On a keyboard, hold Right or D for gas and frontflips, Left or A for brake and backflips, and jump with Space or Up.',
@@ -522,7 +522,7 @@ export function library() {
       reset: clearJigsaw,
       rules: [
         'Drag a card onto another to swap them, or tap one and then the other. On a keyboard, move with the arrow keys and choose with Enter.',
-        'As soon as two cards that belong side by side touch, they stick and move as one bigger piece. Some start out joined. Dropping a piece on part of another can split it.',
+        'As soon as two cards that belong side by side touch, they stick and move as one bigger piece. Dropping a piece on part of another can split it.',
         'You find out what the picture is by building it. If you get stuck, Hint shows where one card goes. You get three per picture, and each one costs 20 points. Skip swaps in a different picture.',
         'A run is five pictures: photos, old paintings, make-believe worlds and everyday rooms. Fewer moves earn up to three stars and more points.',
         'Every picture you finish goes in your album. Tap any picture there to play it, solved or not, or choose a theme. Next always brings a random one you haven’t solved.',
