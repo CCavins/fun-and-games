@@ -59,10 +59,12 @@ test('upgrades carry the penguin much farther', () => {
 
 test('the first flight earns enough for an upgrade, and milestones pay once', () => {
   const run = flight(NO_LEVELS, 3)
-  run.x = 65 * 12
+  // About the weakest launch there is, with no coins picked up.
+  run.x = 100 * 12
+  run.coins = 0
   const first = earnings(run, 0)
   assert.ok(first.picked + first.distance + first.bonus >= price(0)!)
-  assert.equal(earnings(run, 70).bonus, 0)
+  assert.equal(earnings(run, 110).bonus, 0)
   assert.equal(price(MAX_LEVEL), null)
 })
 

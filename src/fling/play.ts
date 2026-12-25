@@ -5,6 +5,8 @@ import { mountShell, sharpCanvas } from '../shell.ts'
 import { drawStrip, loadImage } from '../sprites.ts'
 import { isDaily } from '../slot.ts'
 import toys from './toys.webp'
+import barrelUrl from './barrel.webp'
+import carriageUrl from './carriage.webp'
 import far from './far.webp'
 import near from './near.webp'
 import {
@@ -16,11 +18,15 @@ import './play.css'
 
 /** Where the snow is drawn on screen while the penguin flies low. */
 const SNOW = VIEW_H - 56
+/** Where the barrel turns, measured from the snow line at the cannon. */
+const PIVOT = -51
+/** From the pivot to the mouth of the barrel. */
+const MUZZLE = 69
 const KEYS = [' ', 'arrowup', 'w', 'enter']
 const coin = '<i class="fling-coin" aria-hidden="true"></i>'
 
 export async function mountFling(root: HTMLElement) {
-  const [art, hills, drifts] = await Promise.all([toys, far, near].map(loadImage))
+  const [art, hills, drifts, barrel, carriage] = await Promise.all([toys, far, near, barrelUrl, carriageUrl].map(loadImage))
   const camp = loadCamp()
   // The daily flight gives everyone the same course and the same kit.
   const daily = isDaily()
@@ -32,6 +38,12 @@ export async function mountFling(root: HTMLElement) {
   let clock = 0
   let combo = 0
   let panelTimer = 0
+  // Things that only exist to be looked at. Each remembers how long ago it happened.
+  let fired = 9
+  let punch = 9
+  const smoke: { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number }[] = []
+  const pops: { x: number; y: number; drift: number; age: number }[] = []
+  const boings = new Map<number, number>()
   const pointers = new Set<number>()
   const keys = new Set<string>()
 
@@ -111,6 +123,9 @@ export async function mountFling(root: HTMLElement) {
     camX = -90
     lift = 0
     combo = 0
+    fired = punch = 9
+    smoke.length = pops.length = 0
+    boings.clear()
     fx.clear()
     release()
     shell.get('[data-shop]').hidden = true
@@ -196,19 +211,44 @@ export async function mountFling(root: HTMLElement) {
         sfx('boom')
         buzz(40)
         fx.shake(0.6)
-        fx.burst(x + 30, y - 30, ['#fff', '#cfe6ff', '#ffd23f'], { count: 30, speed: 220, gravity: 60 })
+        const turn = flight.angle * Math.PI / 180
+        const mx = Math.cos(turn) * MUZZLE
+        const my = PIVOT - Math.sin(turn) * MUZZLE
+        fx.burst(mx, my, ['#fff', '#ffd23f', '#ff8a3d'], { count: 26, speed: 260, gravity: 60 })
+        if (!shell.reduce) {
+          fired = 0
+          for (let i = 0; i < 16; i++) {
+            const pace = 40 + Math.random() * 190
+            const way = turn + (Math.random() - 0.5) * 0.9
+            smoke.push({ x: mx, y: my, vx: Math.cos(way) * pace, vy: -Math.sin(way) * pace, age: 0, life: 0.6 + Math.random() * 0.6, size: 9 + Math.random() * 13 })
+          }
+        }
       } else if (event.type === 'coin') {
         comboNote(combo++ % 10)
         fx.burst(x, y, '#ffd23f', { count: 5, speed: 80, size: 2.5, life: 0.3 })
       } else if (event.type === 'balloon') {
         sfx('perfect')
-        fx.burst(x, y, ['#ff5d6c', '#ffb3bc'], { count: 18, speed: 170 })
-        fx.float(x, y - 20, 'Pop! Lift!', '#fff', 16)
+        buzz(20)
+        fx.shake(0.35)
+        fx.hitStop(0.045)
+        fx.ring(x, y, '#fff', 74)
+        fx.burst(x, y, ['#fff', '#ffd9dd'], { count: 12, speed: 240, size: 2.6, life: 0.35, gravity: 0 })
+        fx.float(x + 30, y - 34, 'Pop!', '#fff', 24)
+        if (!shell.reduce) {
+          pops.push({ x, y, drift: flight.vx * 0.5, age: 0 })
+          punch = 0
+        }
       } else if (event.type === 'trampoline') {
         sfx('bounce')
         buzz(25)
-        fx.ring(x, -30, '#fff', 60)
-        fx.float(x, -60, 'Boing!', '#ffd23f', 20)
+        fx.shake(0.25)
+        fx.ring(x, -30, '#fff', 80)
+        fx.burst(x, -30, ['#fff', '#ffd23f'], { count: 14, speed: 200, size: 3, life: 0.4 })
+        fx.float(x + 30, -70, 'Boing!', '#ffd23f', 24)
+        if (!shell.reduce) {
+          boings.set(x, 0)
+          punch = 0
+        }
       } else if (event.type === 'snowman') {
         sfx('hurt')
         fx.shake(0.5)
@@ -230,6 +270,141 @@ export async function mountFling(root: HTMLElement) {
     ctx.translate(x, y)
     if (turn) ctx.rotate(turn)
     ctx.drawImage(art, cell % 4 * side, Math.floor(cell / 4) * side, side, side, -size / 2, -size / 2, size, size)
+    ctx.restore()
+  }
+
+  /** Barrel behind, carriage in front: only the barrel ever turns, so the wheels stay on the snow. */
+  function drawCannon(angle: number) {
+    // A hard kick back, then a slow roll home.
+    const kick = fired < 0.06 ? fired / 0.06 : Math.exp((0.06 - fired) * 5)
+    const roll = -11 * kick
+    ctx.fillStyle = '#5f86b455'
+    ctx.beginPath()
+    ctx.ellipse(-22 + roll, 11, 62, 6, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.save()
+    ctx.translate(roll, PIVOT)
+    ctx.rotate(-angle)
+    ctx.translate(-13 * kick, 0)
+    ctx.scale(1 - 0.08 * kick, 1 + 0.1 * kick)
+    ctx.drawImage(barrel!, -46.7, -27, 116, 52.8)
+    ctx.restore()
+    ctx.drawImage(carriage!, -75 + roll, PIVOT - 11, 112, 72.2)
+    // Snow banked against the wheels.
+    ctx.fillStyle = '#eef7ff'
+    for (const [at, wide] of [[-58, 22], [10, 30]] as const) {
+      ctx.beginPath()
+      ctx.ellipse(at, 14, wide, 6, 0, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+
+  function drawSmoke() {
+    for (const puff of smoke) {
+      const t = puff.age / puff.life
+      if (t >= 1) continue
+      ctx.globalAlpha = (1 - t) * 0.8
+      ctx.fillStyle = t < 0.12 ? '#ffe9b0' : '#f4f8ff'
+      ctx.beginPath()
+      ctx.arc(puff.x, puff.y, puff.size * (0.6 + t * 1.3), 0, Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  /** A flash, then torn rubber flying apart and the string dropping away. */
+  function drawPop(pop: (typeof pops)[number]) {
+    const { age } = pop
+    const x = pop.x + pop.drift * age * Math.exp(-age)
+    ctx.save()
+    ctx.translate(x, pop.y)
+    if (age < 0.13) {
+      const t = age / 0.13
+      ctx.globalAlpha = 1 - t * t
+      for (const [size, color] of [[62, '#ff5d6c'], [44, '#fff3c4']] as const) {
+        ctx.fillStyle = color
+        ctx.beginPath()
+        for (let i = 0; i < 20; i++) {
+          const reach = size * (0.55 + t * 0.6) * (i % 2 ? 0.52 : 1)
+          const turn = i / 20 * Math.PI * 2 + pop.x
+          ctx.lineTo(Math.cos(turn) * reach, Math.sin(turn) * reach)
+        }
+        ctx.closePath()
+        ctx.fill()
+      }
+    }
+    ctx.globalAlpha = Math.min(1, (0.8 - age) * 3)
+    const spread = 1 - Math.exp(-age * 6)
+    for (let i = 0; i < 11; i++) {
+      const turn = i / 11 * Math.PI * 2 + pop.x * 0.7
+      const reach = (52 + i * 37 % 46) * spread
+      const size = 7 + i * 5 % 7
+      ctx.save()
+      ctx.translate(Math.cos(turn) * reach, Math.sin(turn) * reach + 210 * age * age)
+      ctx.rotate(turn + age * (i % 2 ? 11 : -9))
+      ctx.fillStyle = i % 3 ? '#e8303c' : '#ff7a84'
+      ctx.strokeStyle = '#7d1420'
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(-size, -size * 0.3)
+      ctx.quadraticCurveTo(0, -size * 1.1, size, -size * 0.2)
+      ctx.quadraticCurveTo(size * 0.3, size * 0.1, size * 0.4, size * 0.7)
+      ctx.quadraticCurveTo(-size * 0.3, size * 0.1, -size, -size * 0.3)
+      ctx.fill()
+      ctx.stroke()
+      ctx.restore()
+    }
+    ctx.strokeStyle = '#a8743f'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    const drop = 34 + 260 * age * age
+    ctx.moveTo(0, drop)
+    ctx.bezierCurveTo(9, drop + 9, -9, drop + 17, 2 + Math.sin(age * 20) * 5, drop + 27)
+    ctx.stroke()
+    ctx.restore()
+  }
+
+  /** The bed dips under the landing, then wobbles flat. */
+  function drawTrampoline(x: number) {
+    const age = boings.get(x) ?? 9
+    const wobble = age < 0.8 ? Math.cos(age * 26) * Math.exp(-age * 6) * 0.34 : 0
+    ctx.save()
+    ctx.translate(x, 14)
+    ctx.scale(1 + wobble * 0.3, 1 - wobble)
+    sprite(5, 0, -30, 96)
+    ctx.restore()
+  }
+
+  function drawPenguin(x: number, y: number) {
+    ctx.save()
+    ctx.translate(x, y)
+    if (punch < 0.45) {
+      // Streaks and a stretch along the way it is going, right after a big bounce.
+      const way = -Math.atan2(flight.vy, flight.vx)
+      const left = 1 - punch / 0.45
+      ctx.rotate(way)
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineCap = 'round'
+      ctx.lineWidth = 3
+      ctx.globalAlpha = left * 0.85
+      for (const [side, long] of [[-20, 40], [-7, 64], [7, 54], [20, 34]] as const) {
+        ctx.beginPath()
+        ctx.moveTo(-34, side)
+        ctx.lineTo(-34 - long * left, side)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+      const stretch = Math.cos(punch * 20) * left * 0.24
+      ctx.scale(1 + stretch, 1 - stretch)
+      ctx.rotate(-way)
+    }
+    if (flight.sliding) sprite(2, 0, -2, 68)
+    else if (flight.boosting) {
+      const tilt = -Math.atan2(flight.vy, flight.vx) * 0.6
+      fx.burst(x - 26, y + 6, ['#ffd23f', '#ff8a3d'], { count: 2, speed: 70, size: 3.5, life: 0.28, gravity: 80 })
+      sprite(0, 0, 0, 68, tilt)
+    } else if (flight.vy < -60 && (pointers.size || keys.size)) sprite(0, 0, 0, 68, 0.1)
+    else sprite(1, 0, 0, 62, flight.spin)
     ctx.restore()
   }
 
@@ -282,54 +457,47 @@ export async function mountFling(root: HTMLElement) {
         ctx.fill()
       } else if (thing.kind === 'balloon') {
         if (!thing.hit) sprite(6, thing.x, -thing.y + Math.sin(clock * 2 + thing.x) * 4 + 8, 62)
-      } else if (thing.kind === 'trampoline') sprite(5, thing.x, -16, 96)
+      } else if (thing.kind === 'trampoline') drawTrampoline(thing.x)
       else if (!thing.hit) sprite(7, thing.x, -30, 78)
     }
     const { x, phase } = flight
     const y = -flight.y
     const aiming = phase === 'aim' || phase === 'power'
-    if (x - camX < 400 && camX < 200) {
+    // Leaving the barrel, the penguin is still behind it.
+    const inside = phase === 'flight' && Math.hypot(x, y - PIVOT) < MUZZLE + 6
+    if (inside) drawPenguin(x, y)
+    if (camX < 200) {
       const angle = (phase === 'aim' ? aimAngle(flight.swing) : flight.angle) * Math.PI / 180
-      // Penguin peeking from the barrel before the shot.
-      if (aiming) sprite(0, Math.cos(angle) * 40, -52 - Math.sin(angle) * 40, 48, -angle)
-      sprite(4, Math.cos(angle) * 8, -52 - Math.sin(angle) * 8, 112, -angle)
-      ctx.fillStyle = '#7b4b2a'
-      ctx.beginPath()
-      ctx.arc(0, -30, 20, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#ffd23f'
-      ctx.beginPath()
-      ctx.arc(0, -30, 6, 0, Math.PI * 2)
-      ctx.fill()
+      // Penguin peeking from the barrel before the shot, ducking down as the power builds.
+      if (aiming) {
+        const out = MUZZLE + 3 - (phase === 'power' ? aimPower(flight.swing) * 9 : 0)
+        sprite(0, Math.cos(angle) * out, PIVOT - Math.sin(angle) * out, 50, -angle)
+      }
+      drawCannon(angle)
       if (phase === 'aim') {
         ctx.strokeStyle = '#ff4d6d'
         ctx.lineWidth = 4
         ctx.setLineDash([9, 8])
         ctx.beginPath()
-        ctx.moveTo(Math.cos(angle) * 66, -52 - Math.sin(angle) * 66)
-        ctx.lineTo(Math.cos(angle) * 150, -52 - Math.sin(angle) * 150)
+        ctx.moveTo(Math.cos(angle) * 108, PIVOT - Math.sin(angle) * 108)
+        ctx.lineTo(Math.cos(angle) * 190, PIVOT - Math.sin(angle) * 190)
         ctx.stroke()
         ctx.setLineDash([])
       }
     }
-    if (phase === 'flight') {
-      if (flight.sliding) sprite(2, x, y - 2, 68)
-      else if (flight.boosting) {
-        const tilt = -Math.atan2(flight.vy, flight.vx) * 0.6
-        fx.burst(x - 26, y + 6, ['#ffd23f', '#ff8a3d'], { count: 2, speed: 70, size: 3.5, life: 0.28, gravity: 80 })
-        sprite(0, x, y, 68, tilt)
-      } else if (flight.vy < -60 && (pointers.size || keys.size)) sprite(0, x, y, 68, 0.1)
-      else sprite(1, x, y, 62, flight.spin)
-    } else if (phase === 'done') sprite(3, x, y - 6, 74)
+    drawSmoke()
+    pops.forEach(drawPop)
+    if (phase === 'flight' && !inside) drawPenguin(x, y)
+    else if (phase === 'done') sprite(3, x, y - 6, 74)
     fx.end(ctx)
     ctx.restore()
 
     if (phase === 'power') {
       const power = aimPower(flight.swing)
       ctx.fillStyle = '#10264acc'
-      ctx.fillRect(16, VIEW_H - 250, 30, 176)
+      ctx.fillRect(VIEW_W - 46, VIEW_H - 250, 30, 176)
       ctx.fillStyle = power > 0.85 ? '#ff4d6d' : power > 0.55 ? '#ffd23f' : '#6bd66b'
-      ctx.fillRect(21, VIEW_H - 79 - 166 * power, 20, 166 * power)
+      ctx.fillRect(VIEW_W - 41, VIEW_H - 79 - 166 * power, 20, 166 * power)
     }
     // While high up, say how far it is to the ground.
     if (lift > 260) {
@@ -368,6 +536,19 @@ export async function mountFling(root: HTMLElement) {
 
   shell.loop(dt => {
     clock += dt
+    fired += dt
+    punch += dt
+    for (const puff of smoke) {
+      puff.age += dt
+      puff.x += puff.vx * dt
+      puff.y += (puff.vy - 14) * dt
+      puff.vx *= 1 - Math.min(1, 3 * dt)
+      puff.vy *= 1 - Math.min(1, 3 * dt)
+    }
+    for (const pop of pops) pop.age += dt
+    for (const [x, age] of boings) boings.set(x, age + dt)
+    while (pops[0] && pops[0].age > 0.8) pops.shift()
+    if (smoke.length && smoke.every(puff => puff.age >= puff.life)) smoke.length = 0
     const move = fx.step(dt)
     if (!move) return
     react(step(flight, pointers.size > 0 || keys.size > 0, move))
