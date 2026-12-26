@@ -1,5 +1,5 @@
 import { random as roll, seeded } from '../slot.ts'
-import { STOCK, truckOf, type Rig, type Stats } from './garage.ts'
+import { STOCK, truckOf, type Pack, type Rig, type Stats } from './garage.ts'
 
 export const TURN = Math.PI * 2
 export const TIRE = 16
@@ -47,6 +47,9 @@ export interface Run {
   smashed: number
   /** The truck and parts this drive began with. */
   rig: Rig
+  pack: Pack | null
+  /** Whether the packed power-up has come out of stock yet. */
+  paid: boolean
   coins: number
   stars: number
   doubles: number
@@ -57,7 +60,7 @@ export interface Run {
 /** Lean is -1 or 1: brake and gas on the ground, backflip and frontflip in the air. */
 export interface Input { jump: boolean; lean: number }
 export type Event =
-  | { type: 'jump' | 'launch' | 'crash' | 'over' }
+  | { type: 'jump' | 'launch' | 'crash' | 'over' | 'rescue' }
   | { type: 'splash' | 'cleared'; prop: Prop }
   | { type: 'spin'; count: number }
   | { type: 'land'; flips: number; points: number; streak: number }
@@ -142,12 +145,26 @@ function extend(run: Run) {
   }
 }
 
-export function startRun(random = roll, rig: Rig = STOCK): Run {
+/** The most hearts this drive can hold. */
+export const heartsOf = (run: Run) => truckOf(run.rig).hearts + (run.pack === 'heart' ? 1 : 0)
+/** Super nitro doubles every boost. */
+const nitro = (run: Run, seconds: number) => seconds * (run.pack === 'nitro' ? 2 : 1)
+
+/** A full tank and a heart back, any time before the drive ends. */
+export function rescue(run: Run): Event[] {
+  if (run.over) return []
+  run.fuel = 100
+  run.lives = Math.min(heartsOf(run), run.lives + 1)
+  run.safe = Math.max(run.safe, 1)
+  return [{ type: 'rescue' }]
+}
+
+export function startRun(random = roll, rig: Rig = STOCK, pack: Pack | null = null): Run {
   const run: Run = {
     seed: Math.floor(random() * 1e9), section: 0, props: [],
     x: 0, y: axle(0), vy: 0, angle: slope(0), speed: 155, grounded: true, ramped: false, spun: 0,
-    fuel: 100, lives: truckOf(rig).hearts, boost: 0, safe: 0, score: 0, flips: 0, streak: 0, smashed: 0,
-    rig: { ...rig }, coins: 0, stars: 0, doubles: 0, rocks: 0, over: false,
+    fuel: 100, lives: truckOf(rig).hearts + (pack === 'heart' ? 1 : 0), boost: 0, safe: 0, score: 0, flips: 0, streak: 0, smashed: 0,
+    rig: { ...rig }, pack, paid: false, coins: 0, stars: 0, doubles: 0, rocks: 0, over: false,
   }
   extend(run)
   return run
@@ -171,7 +188,7 @@ function land(run: Run, events: Event[]) {
     crash(run, events)
   } else {
     const flips = Math.abs(turns)
-    if (flips) run.boost = 1.4 + flips * 0.5 + run.rig.nitro * 0.25
+    if (flips) run.boost = nitro(run, 1.4 + flips * 0.5 + run.rig.nitro * 0.25)
     if (flips > 1) run.doubles++
     run.coins += flips * flips * 4
     // Ramps are where flips pay: they build the streak and top up the tank.
@@ -249,7 +266,7 @@ function interact(run: Run, events: Event[]) {
         run.smashed++
         run.coins += 2
         points = prop.kind === 'car' ? 100 : prop.kind === 'barrel' ? 80 : 60
-        if (prop.kind === 'barrel') run.boost = Math.max(run.boost, 1.6 + run.rig.nitro * 0.25)
+        if (prop.kind === 'barrel') run.boost = Math.max(run.boost, nitro(run, 1.6 + run.rig.nitro * 0.25))
       }
       run.score += points
       events.push({ type: 'pickup', prop, points })
@@ -272,7 +289,7 @@ function tick(run: Run, lean: number, dt: number, events: Event[]) {
   const driven = meters(run) - before
   run.score += driven
   if (driven && meters(run) % 100 < driven) run.coins += 3
-  run.fuel = Math.max(0, run.fuel - dt * (4.4 + run.x / 4000) * (gas ? 1.35 : 1) * truck.drain * (1 - run.rig.tank * 0.06))
+  run.fuel = Math.max(0, run.fuel - dt * (4.4 + run.x / 4000) * (gas ? 1.35 : 1) * truck.drain * (1 - run.rig.tank * 0.06) * (run.pack === 'fuel' ? 0.7 : 1))
   extend(run)
   if (run.grounded) {
     run.angle = slope(run.x)

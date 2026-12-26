@@ -1,6 +1,6 @@
 /** Trucks, upgrades and goals: what a player earns across drives. */
 
-export type TruckId = 'bolt' | 'ember' | 'bug' | 'bus'
+export type TruckId = 'bolt' | 'ember' | 'bug' | 'bus' | 'ice' | 'rod' | 'fire' | 'moon' | 'dino'
 export type PartId = 'engine' | 'tank' | 'shocks' | 'nitro'
 
 export interface Truck {
@@ -23,6 +23,11 @@ export const TRUCKS: Truck[] = [
   { id: 'ember', name: 'Ember', perk: 'Faster, so it flies farther.', cost: 250, speed: 22, drain: 1.04, spin: 1, hop: 1, hearts: 3 },
   { id: 'bug', name: 'Bug', perk: 'Light: flips and hops quicker.', cost: 600, speed: 8, drain: 0.95, spin: 1.2, hop: 1.1, hearts: 3 },
   { id: 'bus', name: 'Big Yellow', perk: 'Tough: an extra heart.', cost: 1100, speed: -8, drain: 0.92, spin: 0.92, hop: 1, hearts: 4 },
+  { id: 'ice', name: 'Scoops', perk: 'Sips fuel, so it goes and goes.', cost: 4000, speed: 6, drain: 0.84, spin: 1, hop: 1, hearts: 3 },
+  { id: 'rod', name: 'Hot Rod', perk: 'The fastest of them all.', cost: 8000, speed: 34, drain: 1.05, spin: 1.05, hop: 1, hearts: 3 },
+  { id: 'fire', name: 'Engine 9', perk: 'Built tough: two extra hearts.', cost: 14000, speed: 4, drain: 0.94, spin: 1, hop: 1, hearts: 5 },
+  { id: 'moon', name: 'Moon Rover', perk: 'Leaps high and flips fast.', cost: 22000, speed: 16, drain: 0.92, spin: 1.2, hop: 1.35, hearts: 3 },
+  { id: 'dino', name: 'Rex', perk: 'Fast, tough and always hungry for flips.', cost: 40000, speed: 26, drain: 0.9, spin: 1.15, hop: 1.15, hearts: 4 },
 ]
 
 export const PARTS: { id: PartId; name: string; what: string }[] = [
@@ -33,6 +38,20 @@ export const PARTS: { id: PartId; name: string; what: string }[] = [
 ]
 export const PART_COSTS = [50, 100, 180, 300, 450]
 export const MAX_PART = PART_COSTS.length
+
+/** Power-ups for one whole drive. They stack up in stock, but only one can be packed at a time. */
+export type Pack = 'heart' | 'fuel' | 'nitro'
+export type Item = Pack | 'rescue'
+export type Stock = Record<Item, number>
+export const PACKS: readonly { id: Pack; name: string; what: string; cost: number }[] = [
+  { id: 'heart', name: 'Spare heart', what: 'One more heart', cost: 1800 },
+  { id: 'fuel', name: 'Long-range fuel', what: 'Fuel lasts far longer', cost: 2200 },
+  { id: 'nitro', name: 'Super nitro', what: 'Every boost lasts twice as long', cost: 2600 },
+]
+/** Called in mid-drive, as many times as the player has. */
+export const RESCUE = { id: 'rescue', name: 'Rescue drop', what: 'Tap mid-drive: full tank and a heart back', cost: 5500 } as const
+export const NO_STOCK: Stock = { heart: 0, fuel: 0, nitro: 0, rescue: 0 }
+export const MAX_STOCK = 99
 
 /** What a truck is carrying on a drive. */
 export interface Rig { truck: TruckId; engine: number; tank: number; shocks: number; nitro: number }
@@ -45,9 +64,12 @@ export interface Garage {
   rig: Rig
   /** How many times each goal has been beaten. */
   goals: Record<string, number>
+  stock: Stock
+  /** The power-up going on the next drive. */
+  armed: Pack | null
 }
 
-export const emptyGarage = (): Garage => ({ coins: 0, owned: ['bolt'], rig: { ...STOCK }, goals: {} })
+export const emptyGarage = (): Garage => ({ coins: 0, owned: ['bolt'], rig: { ...STOCK }, goals: {}, stock: { ...NO_STOCK }, armed: null })
 
 export function buyTruck(garage: Garage, id: TruckId): boolean {
   const truck = TRUCKS.find(item => item.id === id)
@@ -66,6 +88,14 @@ export function buyPart(garage: Garage, id: PartId): boolean {
   if (cost === undefined || garage.coins < cost) return false
   garage.coins -= cost
   garage.rig[id]++
+  return true
+}
+
+export function buyItem(garage: Garage, id: Item): boolean {
+  const item = [...PACKS, RESCUE].find(item => item.id === id)
+  if (!item || garage.coins < item.cost || garage.stock[id] >= MAX_STOCK) return false
+  garage.coins -= item.cost
+  garage.stock[id]++
   return true
 }
 
