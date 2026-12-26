@@ -28,6 +28,22 @@ export const PRICES = [20, 40, 75, 130, 210, 320, 470, 700] as const
 export const NO_LEVELS: Levels = { cannon: 0, jetpack: 0, glider: 0, belly: 0, magnet: 0 }
 export const price = (level: number) => level < MAX_LEVEL ? PRICES[level]! : null
 
+/** Bought for a single flight, so coins stay worth having once everything is maxed. */
+export type Extra = 'mega' | 'tank' | 'wind'
+export const EXTRAS: readonly { id: Extra; name: string; does: string; cost: number }[] = [
+  { id: 'mega', name: 'Mega shot', does: 'Huge launch', cost: 500 },
+  { id: 'tank', name: 'Double tank', does: 'Twice the boost', cost: 400 },
+  { id: 'wind', name: 'Second wind', does: 'One more go when you stop', cost: 600 },
+]
+
+/** Colours that follow the penguin. Looks only, and kept for good. */
+export type Trail = 'frost' | 'rainbow' | 'gold'
+export const TRAILS: readonly { id: Trail; name: string; cost: number; colors: string[] }[] = [
+  { id: 'frost', name: 'Frost', cost: 2000, colors: ['#ffffff', '#bfefff', '#7ad0ff'] },
+  { id: 'rainbow', name: 'Rainbow', cost: 6000, colors: ['#ff5d6c', '#ffb02e', '#ffe14d', '#5fd068', '#4aa8ff', '#b37bff'] },
+  { id: 'gold', name: 'Gold dust', cost: 15000, colors: ['#ffd23f', '#fff7c2', '#ffaa00'] },
+]
+
 /** Distances worth a one-off reward, in metres. */
 export const MILESTONES: readonly { metres: number; coins: number }[] = [
   { metres: 100, coins: 20 }, { metres: 500, coins: 20 }, { metres: 750, coins: 40 }, { metres: 1000, coins: 70 },
@@ -62,21 +78,24 @@ export interface Flight {
   spin: number
   sliding: boolean
   boosting: boolean
+  extras: Extra[]
+  /** A second wind still waiting to be used. */
+  wind: boolean
 }
 
-export type Event = { type: 'launch' | 'coin' | 'balloon' | 'trampoline' | 'snowman' | 'bounce' | 'done'; x: number; y: number }
+export type Event = { type: 'launch' | 'coin' | 'balloon' | 'trampoline' | 'snowman' | 'bounce' | 'wind' | 'done'; x: number; y: number }
 
 export const metres = (flight: Flight) => Math.max(0, Math.floor(flight.x / PER_METRE))
 /** What the needle and the meter read right now. */
 export const aimAngle = (swing: number) => 20 + (0.5 - Math.cos(swing * 2.4) / 2) * 55
 export const aimPower = (swing: number) => 0.5 - Math.cos(swing * 3.6) / 2
 
-export function startFlight(levels: Levels = NO_LEVELS, seed = Math.floor(random() * 1e9)): Flight {
-  const tank = 1.6 + levels.jetpack * 0.4
+export function startFlight(levels: Levels = NO_LEVELS, seed = Math.floor(random() * 1e9), extras: readonly Extra[] = []): Flight {
+  const tank = (1.6 + levels.jetpack * 0.4) * (extras.includes('tank') ? 2 : 1)
   const flight: Flight = {
     phase: 'aim', levels: { ...levels }, seed, swing: 0, angle: 45, power: 1,
     x: 0, y: START_Y, vx: 0, vy: 0, fuel: tank, tank, coins: 0, things: [], made: 0,
-    time: 0, spin: 0, sliding: false, boosting: false,
+    time: 0, spin: 0, sliding: false, boosting: false, extras: [...extras], wind: extras.includes('wind'),
   }
   extend(flight, 4)
   return flight
@@ -110,7 +129,7 @@ export function tap(flight: Flight): Event[] {
   } else if (flight.phase === 'power') {
     flight.power = aimPower(flight.swing)
     flight.phase = 'flight'
-    const speed = (960 + flight.levels.cannon * 55) * (0.78 + flight.power * 0.22)
+    const speed = (960 + flight.levels.cannon * 55) * (0.78 + flight.power * 0.22) * (flight.extras.includes('mega') ? 1.3 : 1)
     flight.vx = Math.cos(flight.angle * Math.PI / 180) * speed
     flight.vy = Math.sin(flight.angle * Math.PI / 180) * speed
     return [{ type: 'launch', x: flight.x, y: flight.y }]
@@ -196,9 +215,17 @@ export function step(flight: Flight, hold: Hold, dt: number): Event[] {
   } else if (flight.y > RADIUS + 1) flight.sliding = false
   if (flight.sliding) flight.vx -= (180 - levels.belly * 14) * dt
   if (flight.vx < 24 && flight.y <= RADIUS + 1 && !flight.boosting) {
-    flight.vx = 0
-    flight.phase = 'done'
-    events.push({ type: 'done', x: flight.x, y: flight.y })
+    if (flight.wind) {
+      flight.wind = false
+      flight.sliding = false
+      flight.vx = 850
+      flight.vy = 700
+      events.push({ type: 'wind', x: flight.x, y: flight.y })
+    } else {
+      flight.vx = 0
+      flight.phase = 'done'
+      events.push({ type: 'done', x: flight.x, y: flight.y })
+    }
   }
   return events
 }

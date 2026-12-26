@@ -10,8 +10,8 @@ import carriageUrl from './carriage.webp'
 import far from './far.webp'
 import near from './near.webp'
 import {
-  MILESTONES, PER_METRE, UPGRADES, VIEW_H, VIEW_W, aimAngle, aimPower, earnings, metres, price, startFlight, step, tap,
-  type Event, type Flight, type Upgrade,
+  EXTRAS, MILESTONES, PER_METRE, TRAILS, UPGRADES, VIEW_H, VIEW_W, aimAngle, aimPower, earnings, metres, price, startFlight, step, tap,
+  type Event, type Extra, type Flight, type Trail, type Upgrade,
 } from './game.ts'
 import { loadCamp, saveCamp } from './storage.ts'
 import './play.css'
@@ -32,7 +32,9 @@ export async function mountFling(root: HTMLElement) {
   // The daily flight gives everyone the same course and the same kit.
   const daily = isDaily()
   const kit = () => daily ? { cannon: 2, jetpack: 2, glider: 2, belly: 2, magnet: 2 } : camp.levels
-  let flight: Flight = startFlight(kit())
+  // No extras on the daily flight, so it stays the same for everyone.
+  const load = (seed?: number) => startFlight(kit(), seed, daily ? [] : camp.packed)
+  let flight: Flight = load()
   let previousBest = camp.best
   let camX = -90
   let lift = 0
@@ -63,7 +65,7 @@ export async function mountFling(root: HTMLElement) {
       <div class="field fit"><canvas aria-label="Snowfield. Tap to aim and fire. Hold anywhere to glide, or hold Boost to boost."></canvas></div>
       <div class="fling-foot">
         <p class="hint" data-hint></p>
-        <button type="button" data-shop-open>Upgrades</button>
+        <button type="button" data-shop-open>Shop</button>
         <div class="glide-pad" data-glide hidden><b>Glide</b><small>Hold anywhere</small></div>
         <button type="button" class="boost" data-boost tabindex="-1" hidden><b>Boost</b><span><i></i></span></button>
       </div>
@@ -116,6 +118,11 @@ export async function mountFling(root: HTMLElement) {
     if (!shell.playing() || (flight.phase !== 'aim' && flight.phase !== 'power')) return
     const events = tap(flight)
     if (!events.length) sfx('place')
+    // Extras are used up by the launch.
+    else if (!daily && camp.packed.length) {
+      camp.packed = []
+      saveCamp(camp)
+    }
     react(events)
   }
 
@@ -144,7 +151,7 @@ export async function mountFling(root: HTMLElement) {
   function again() {
     window.clearTimeout(panelTimer)
     previousBest = camp.best
-    flight = startFlight(kit())
+    flight = load()
     camX = -90
     lift = 0
     combo = 0
@@ -160,21 +167,62 @@ export async function mountFling(root: HTMLElement) {
   /** The workshop doubles as the results card after a flight. */
   function showShop(results = '') {
     const panel = shell.get('[data-shop]')
-    const rows = daily ? '<p>The daily flight gives everyone the same kit.</p>' : `<ul>${UPGRADES.map(item => {
-      const level = camp.levels[item.id]
-      const cost = price(level)
-      return `<li>
-        <span><b>${item.name}</b><small>${item.does}</small><em aria-label="Level ${level} of 8">${'<i class="on"></i>'.repeat(level)}${'<i></i>'.repeat(8 - level)}</em></span>
-        <button type="button" data-buy="${item.id}" ${cost === null || cost > camp.coins ? 'disabled' : ''}>${cost === null ? 'Max' : `${coin}${cost}`}</button>
-      </li>`
-    }).join('')}</ul>`
+    const rows = daily ? '<p>The daily flight gives everyone the same kit.</p>' : shopList()
     if (results) panel.dataset.results = results
     else if (flight.phase !== 'done') delete panel.dataset.results
-    panel.innerHTML = `${panel.dataset.results ?? '<h2>Upgrades</h2>'}
+    panel.innerHTML = `${panel.dataset.results ?? '<h2>Shop</h2>'}
       <p class="bank">${coin}<b>${camp.coins.toLocaleString()}</b> to spend</p>
       ${rows}
       <button type="button" class="primary" data-go>${flight.phase === 'done' ? 'Fly again' : 'Back to the cannon'}</button>`
     panel.hidden = false
+  }
+
+  function shopList(): string {
+    const extras = EXTRAS.map(item => {
+      const ready = camp.packed.includes(item.id)
+      return `<button type="button" data-extra="${item.id}" aria-pressed="${ready}" ${!ready && item.cost > camp.coins ? 'disabled' : ''}>
+        <b>${item.name}</b><small>${item.does}</small><span>${ready ? 'Ready ✓' : `${coin}${item.cost}`}</span></button>`
+    }).join('')
+    const open = UPGRADES.filter(item => price(camp.levels[item.id]) !== null)
+    const upgrades = open.map(item => {
+      const level = camp.levels[item.id]
+      const cost = price(level)!
+      return `<li>
+        <span><b>${item.name}</b><small>${item.does}</small><em aria-label="Level ${level} of 8">${'<i class="on"></i>'.repeat(level)}${'<i></i>'.repeat(8 - level)}</em></span>
+        <button type="button" data-buy="${item.id}" ${cost > camp.coins ? 'disabled' : ''}>${coin}${cost}</button>
+      </li>`
+    }).join('')
+    const maxed = UPGRADES.filter(item => !open.includes(item)).map(item => item.name)
+    const trails = TRAILS.map(item => {
+      const owned = camp.trails.includes(item.id)
+      const on = camp.trail === item.id
+      return `<li>
+        <span><b>${item.name}</b><em class="swatch" style="background:linear-gradient(90deg, ${item.colors.join(', ')})"></em></span>
+        <button type="button" data-trail="${item.id}" aria-pressed="${on}" ${!owned && item.cost > camp.coins ? 'disabled' : ''}>${on ? 'On ✓' : owned ? 'Use' : `${coin}${item.cost.toLocaleString()}`}</button>
+      </li>`
+    }).join('')
+    return `<ul>
+      <li class="head">Just for the next flight</li>
+      <li class="extras">${extras}</li>
+      ${upgrades ? `<li class="head">Upgrades</li>${upgrades}` : ''}
+      ${maxed.length ? `<li class="maxed">${maxed.length === UPGRADES.length ? 'All upgrades maxed ✓' : `Maxed ✓ ${maxed.join(', ')}`}</li>` : ''}
+      <li class="head">Trails to keep</li>
+      ${trails}
+    </ul>`
+  }
+
+  /** Redraw after spending, and get an unfired flight ready with what was bought. */
+  function bought(sound: boolean) {
+    if (sound) {
+      sfx('upgrade')
+      buzz(20)
+    } else sfx('place')
+    saveCamp(camp)
+    const scroll = shell.get('[data-shop] ul').scrollTop
+    showShop()
+    shell.get('[data-shop] ul').scrollTop = scroll
+    if (flight.phase === 'aim' || flight.phase === 'power') flight = load(flight.seed)
+    hud()
   }
 
   shell.get('[data-shop]').onclick = event => {
@@ -186,15 +234,33 @@ export async function mountFling(root: HTMLElement) {
       if (cost === null || cost > camp.coins) return
       camp.coins -= cost
       camp.levels[id]++
-      sfx('upgrade')
-      buzz(20)
-      saveCamp(camp)
-      const scroll = shell.get('[data-shop] ul').scrollTop
-      showShop()
-      shell.get('[data-shop] ul').scrollTop = scroll
-      // A flight that hasn't been fired yet takes the new part straight away.
-      if (flight.phase === 'aim' || flight.phase === 'power') flight = startFlight(camp.levels)
-      hud()
+      bought(true)
+      return
+    }
+    const extra = EXTRAS.find(item => item.id === button.dataset.extra)
+    if (extra) {
+      // Tapping a packed extra again hands the coins back.
+      if (camp.packed.includes(extra.id)) {
+        camp.packed = camp.packed.filter(item => item !== extra.id)
+        camp.coins += extra.cost
+        bought(false)
+      } else if (camp.coins >= extra.cost) {
+        camp.coins -= extra.cost
+        camp.packed = [...camp.packed, extra.id as Extra]
+        bought(true)
+      }
+      return
+    }
+    const trail = TRAILS.find(item => item.id === button.dataset.trail)
+    if (trail) {
+      const owned = camp.trails.includes(trail.id)
+      if (!owned && camp.coins < trail.cost) return
+      if (!owned) {
+        camp.coins -= trail.cost
+        camp.trails = [...camp.trails, trail.id as Trail]
+      }
+      camp.trail = camp.trail === trail.id ? null : trail.id
+      bought(!owned)
       return
     }
     if (!button.hasAttribute('data-go')) return
@@ -282,6 +348,14 @@ export async function mountFling(root: HTMLElement) {
       } else if (event.type === 'bounce') {
         sfx('land')
         fx.burst(x, -6, '#fff', { count: 12, speed: 110, size: 3 })
+      } else if (event.type === 'wind') {
+        sfx('perfect')
+        buzz(40)
+        fx.shake(0.5)
+        fx.ring(x, y, '#ffe14d', 110)
+        fx.burst(x, y, ['#fff', '#ffe14d', '#7ad0ff'], { count: 34, speed: 280, gravity: 80 })
+        fx.float(x + 40, y - 50, 'Second wind!', '#ffe14d', 24)
+        punch = 0
       } else if (event.type === 'done') {
         sfx('drop')
         land()
@@ -423,10 +497,15 @@ export async function mountFling(root: HTMLElement) {
       ctx.scale(1 + stretch, 1 - stretch)
       ctx.rotate(-way)
     }
+    const trail = TRAILS.find(item => item.id === camp.trail)
+    const shade = (offset: number) => trail!.colors[(Math.floor(clock * 14) + offset) % trail!.colors.length]!
+    if (trail && !flight.sliding && shell.playing()) {
+      for (const [back, drop] of [[24, -7], [34, 8]] as const) fx.burst(x - back, y + drop, shade(drop > 0 ? 1 : 0), { count: 1, speed: 24, size: 5, life: 0.5, gravity: 0 })
+    }
     if (flight.sliding) sprite(2, 0, -2, 68)
     else if (flight.boosting) {
       const tilt = -Math.atan2(flight.vy, flight.vx) * 0.6
-      fx.burst(x - 26, y + 6, ['#ffd23f', '#ff8a3d'], { count: 2, speed: 70, size: 3.5, life: 0.28, gravity: 80 })
+      fx.burst(x - 26, y + 6, trail ? [shade(0), shade(1)] : ['#ffd23f', '#ff8a3d'], { count: 2, speed: 70, size: 3.5, life: 0.28, gravity: 80 })
       sprite(0, 0, 0, 68, tilt)
     } else if (flight.vy < -60 && (gliding() || boosts.size)) sprite(0, 0, 0, 68, 0.1)
     else sprite(1, 0, 0, 62, flight.spin)
@@ -537,6 +616,7 @@ export async function mountFling(root: HTMLElement) {
       : flight.phase === 'power' ? `${touch ? 'Tap' : 'Press Space'} again to fire`
       : 'Nice one!')
     shell.get<HTMLButtonElement>('[data-shop-open]').hidden = !aiming || daily
+    text('[data-shop-open]', camp.packed.length ? `Shop · ${camp.packed.length} ready` : 'Shop')
     const flying = flight.phase === 'flight'
     shell.get('[data-hint]').hidden = flying
     const pad = shell.get('[data-glide]')

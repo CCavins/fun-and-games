@@ -56,6 +56,18 @@
 .fling-shop li button { flex: none; min-width: 74px; min-height: 42px; border: 0; border-radius: 12px; background: #ffd23f; color: #3a2800; font-weight: 850; font-size: 15px; }
 .fling-shop li button:disabled { background: color-mix(in srgb, var(--menu-muted) 18%, transparent); color: var(--menu-muted); }
 .fling-shop .primary { flex: none; margin: 0; }
+/* Headings, one-flight extras and trails share the one scrolling list. */
+.fling-shop li.head:not(.rewards li) { background: none; padding: 4px 2px 0; font-weight: 850; font-size: 13px; color: var(--menu-muted); }
+.fling-shop li.maxed:not(.rewards li) { justify-content: center; font-weight: 750; font-size: 13px; color: var(--menu-muted); }
+.fling-shop li.extras:not(.rewards li) { display: grid; align-items: stretch; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0; background: none; }
+.fling-shop li.extras button { display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 3px; min-width: 0; padding: 8px 4px; line-height: 1.15; text-align: center; border: 2px solid transparent; background: color-mix(in srgb, var(--menu-link) 10%, transparent); color: var(--menu-ink); }
+.fling-shop li.extras button b { font-size: 14px; }
+.fling-shop li.extras button small { font-weight: 600; font-size: 11px; color: var(--menu-muted); }
+.fling-shop li.extras button span { display: block; flex: none; font-size: 14px; }
+.fling-shop li.extras button[aria-pressed="true"] { border-color: #ffb02e; background: color-mix(in srgb, #ffb02e 24%, transparent); }
+.fling-shop li.extras button:disabled { opacity: .55; }
+.fling-shop li em.swatch { display: block; width: 90px; height: 8px; border-radius: 4px; }
+
 /* Small phones drop the descriptions so all five upgrades fit without scrolling. */
 @media (max-height: 640px) {
   .fling-shop li small, .fling-shop .earned { display: none; }
