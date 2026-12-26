@@ -9,9 +9,17 @@ import barrelUrl from './barrel.webp'
 import carriageUrl from './carriage.webp'
 import far from './far.webp'
 import near from './near.webp'
+import bunnyUrl from './skins/bunny.webp'
+import pigUrl from './skins/pig.webp'
+import frogUrl from './skins/frog.webp'
+import catUrl from './skins/cat.webp'
+import pandaUrl from './skins/panda.webp'
+import foxUrl from './skins/fox.webp'
+import sharkUrl from './skins/shark.webp'
+import dragonUrl from './skins/dragon.webp'
 import {
-  EXTRAS, MILESTONES, PER_METRE, TRAILS, UPGRADES, VIEW_H, VIEW_W, aimAngle, aimPower, earnings, metres, price, startFlight, step, tap,
-  type Event, type Extra, type Flight, type Trail, type Upgrade,
+  EXTRAS, MAX_STOCK, MILESTONES, PER_METRE, ROCKET, SKINS, TRAILS, UPGRADES, VIEW_H, VIEW_W, aimAngle, aimPower, earnings, metres, price, rocket, startFlight, step, tap,
+  type Event, type Extra, type Flight, type Item, type Skin, type Upgrade,
 } from './game.ts'
 import { loadCamp, saveCamp } from './storage.ts'
 import './play.css'
@@ -24,16 +32,22 @@ const PIVOT = -51
 const MUZZLE = 69
 const KEYS = [' ', 'arrowup', 'w', 'enter']
 const BOOST_KEYS = ['shift', 'arrowright', 'd', 'b']
+const ROCKET_KEYS = ['r', 'x']
+/** Each sheet holds the same four poses in a row: flying, tumbling, sliding, dazed. */
+const skinArt: Record<Skin, string> = {
+  penguin: toys, bunny: bunnyUrl, pig: pigUrl, frog: frogUrl, cat: catUrl, panda: pandaUrl, fox: foxUrl, shark: sharkUrl, dragon: dragonUrl,
+}
 const coin = '<i class="fling-coin" aria-hidden="true"></i>'
 
 export async function mountFling(root: HTMLElement) {
   const [art, hills, drifts, barrel, carriage] = await Promise.all([toys, far, near, barrelUrl, carriageUrl].map(loadImage))
   const camp = loadCamp()
+  let hero = await loadImage(skinArt[camp.skin]).catch(() => art)
   // The daily flight gives everyone the same course and the same kit.
   const daily = isDaily()
   const kit = () => daily ? { cannon: 2, jetpack: 2, glider: 2, belly: 2, magnet: 2 } : camp.levels
-  // No extras on the daily flight, so it stays the same for everyone.
-  const load = (seed?: number) => startFlight(kit(), seed, daily ? [] : camp.packed)
+  // No power-ups on the daily flight, so it stays the same for everyone.
+  const load = (seed?: number) => startFlight(kit(), seed, daily || !camp.armed ? [] : [camp.armed])
   let flight: Flight = load()
   let previousBest = camp.best
   let camX = -90
@@ -67,6 +81,7 @@ export async function mountFling(root: HTMLElement) {
         <p class="hint" data-hint></p>
         <button type="button" data-shop-open>Shop</button>
         <div class="glide-pad" data-glide hidden><b>Glide</b><small>Hold anywhere</small></div>
+        <button type="button" class="rocket" data-rocket tabindex="-1" hidden aria-label="Fire a rescue rocket"><b>Rocket</b><small></small></button>
         <button type="button" class="boost" data-boost tabindex="-1" hidden><b>Boost</b><span><i></i></span></button>
       </div>
       <div class="sheet fling-shop" data-shop hidden></div>`,
@@ -94,6 +109,11 @@ export async function mountFling(root: HTMLElement) {
         boosts.add(key)
         return
       }
+      if (ROCKET_KEYS.includes(key) && flight.phase === 'flight') {
+        event.preventDefault()
+        if (!event.repeat) blast()
+        return
+      }
       if (!KEYS.includes(key) || !shell.get('[data-shop]').hidden) return
       event.preventDefault()
       if (!event.repeat) press()
@@ -118,9 +138,10 @@ export async function mountFling(root: HTMLElement) {
     if (!shell.playing() || (flight.phase !== 'aim' && flight.phase !== 'power')) return
     const events = tap(flight)
     if (!events.length) sfx('place')
-    // Extras are used up by the launch.
-    else if (!daily && camp.packed.length) {
-      camp.packed = []
+    // A packed power-up is used up by the launch.
+    else if (!daily && camp.armed) {
+      camp.stock[camp.armed]--
+      camp.armed = null
       saveCamp(camp)
     }
     react(events)
@@ -133,6 +154,18 @@ export async function mountFling(root: HTMLElement) {
     pointers.add(event.pointerId)
     try { surface.setPointerCapture(event.pointerId) } catch { /* A synthetic pointer cannot be captured. */ }
     press()
+  }
+  function blast() {
+    if (daily || !camp.stock.rocket || !shell.playing() || flight.phase !== 'flight') return
+    camp.stock.rocket--
+    saveCamp(camp)
+    react(rocket(flight))
+    hud()
+  }
+  const launcher = shell.get<HTMLButtonElement>('[data-rocket]')
+  launcher.onpointerdown = event => {
+    event.preventDefault()
+    blast()
   }
   const booster = shell.get<HTMLButtonElement>('[data-boost]')
   booster.onpointerdown = event => {
@@ -164,111 +197,156 @@ export async function mountFling(root: HTMLElement) {
     hud()
   }
 
+  type Tab = 'upgrades' | 'power' | 'skins' | 'trails'
+  const TABS: [Tab, string][] = [['upgrades', 'Upgrades'], ['power', 'Power-ups'], ['skins', 'Characters'], ['trails', 'Trails']]
+  let tab: Tab = UPGRADES.every(item => price(camp.levels[item.id]) === null) ? 'power' : 'upgrades'
+  /** The pricey thing that was tapped once. A second tap buys it. */
+  let asking = ''
+  const cash = (cost: number) => `${coin}${cost.toLocaleString()}`
+
   /** The workshop doubles as the results card after a flight. */
   function showShop(results = '') {
     const panel = shell.get('[data-shop]')
-    const rows = daily ? '<p>The daily flight gives everyone the same kit.</p>' : shopList()
     if (results) panel.dataset.results = results
     else if (flight.phase !== 'done') delete panel.dataset.results
+    const goods = daily ? '<p>The daily flight gives everyone the same kit.</p>' : `
+      <div class="tabs" role="tablist">${TABS.map(([id, name]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === tab}">${name}</button>`).join('')}</div>
+      <div class="goods" data-goods>${{ upgrades: upgradeList, power: powerList, skins: skinGrid, trails: trailList }[tab]()}</div>`
     panel.innerHTML = `${panel.dataset.results ?? '<h2>Shop</h2>'}
       <p class="bank">${coin}<b>${camp.coins.toLocaleString()}</b> to spend</p>
-      ${rows}
+      ${goods}
       <button type="button" class="primary" data-go>${flight.phase === 'done' ? 'Fly again' : 'Back to the cannon'}</button>`
     panel.hidden = false
   }
 
-  function shopList(): string {
-    const extras = EXTRAS.map(item => {
-      const ready = camp.packed.includes(item.id)
-      return `<button type="button" data-extra="${item.id}" aria-pressed="${ready}" ${!ready && item.cost > camp.coins ? 'disabled' : ''}>
-        <b>${item.name}</b><small>${item.does}</small><span>${ready ? 'Ready ✓' : `${coin}${item.cost}`}</span></button>`
-    }).join('')
-    const open = UPGRADES.filter(item => price(camp.levels[item.id]) !== null)
-    const upgrades = open.map(item => {
+  function upgradeList(): string {
+    return `<ul>${UPGRADES.map(item => {
       const level = camp.levels[item.id]
-      const cost = price(level)!
+      const cost = price(level)
       return `<li>
         <span><b>${item.name}</b><small>${item.does}</small><em aria-label="Level ${level} of 8">${'<i class="on"></i>'.repeat(level)}${'<i></i>'.repeat(8 - level)}</em></span>
-        <button type="button" data-buy="${item.id}" ${cost > camp.coins ? 'disabled' : ''}>${coin}${cost}</button>
+        <button type="button" data-buy="${item.id}" ${cost === null || cost > camp.coins ? 'disabled' : ''}>${cost === null ? 'Max' : cash(cost)}</button>
       </li>`
-    }).join('')
-    const maxed = UPGRADES.filter(item => !open.includes(item)).map(item => item.name)
-    const trails = TRAILS.map(item => {
+    }).join('')}</ul>`
+  }
+
+  function powerList(): string {
+    const row = (item: { id: Item; name: string; does: string; cost: number }, use: string) => {
+      const have = camp.stock[item.id]
+      return `<li class="power ${camp.armed === item.id ? 'on' : ''}">
+        <span><b>${item.name}</b><u>×${have}</u><small>${item.does}</small></span>
+        ${use}<button type="button" data-stock="${item.id}" ${item.cost > camp.coins || have >= MAX_STOCK ? 'disabled' : ''}>${asking === item.id ? 'Buy?' : cash(item.cost)}</button>
+      </li>`
+    }
+    return `<ul>
+      <li class="head">Pack one per flight. Used up at launch.</li>
+      ${EXTRAS.map(item => row(item, camp.stock[item.id] ? `<button type="button" class="use" data-arm="${item.id}" aria-pressed="${camp.armed === item.id}">${camp.armed === item.id ? 'Packed ✓' : 'Pack'}</button>` : '')).join('')}
+      <li class="head">Use as many as you have, any time in the air.</li>
+      ${row(ROCKET, '')}
+    </ul>`
+  }
+
+  function skinGrid(): string {
+    return `<div class="skins">${SKINS.map(item => {
+      const owned = camp.skins.includes(item.id)
+      const on = camp.skin === item.id
+      return `<button type="button" data-skin="${item.id}" class="${owned ? '' : 'locked'}" aria-pressed="${on}" ${!owned && item.cost > camp.coins ? 'disabled' : ''}>
+        <i class="${item.id === 'penguin' ? 'first' : ''}" style="background-image:url(${skinArt[item.id]})"></i><b>${item.name}</b>
+        <span>${on ? 'Flying ✓' : owned ? 'Use' : asking === item.id ? 'Buy?' : cash(item.cost)}</span></button>`
+    }).join('')}</div>`
+  }
+
+  function trailList(): string {
+    return `<ul>${TRAILS.map(item => {
       const owned = camp.trails.includes(item.id)
       const on = camp.trail === item.id
       return `<li>
         <span><b>${item.name}</b><em class="swatch" style="background:linear-gradient(90deg, ${item.colors.join(', ')})"></em></span>
-        <button type="button" data-trail="${item.id}" aria-pressed="${on}" ${!owned && item.cost > camp.coins ? 'disabled' : ''}>${on ? 'On ✓' : owned ? 'Use' : `${coin}${item.cost.toLocaleString()}`}</button>
+        <button type="button" data-trail="${item.id}" aria-pressed="${on}" ${!owned && item.cost > camp.coins ? 'disabled' : ''}>${on ? 'On ✓' : owned ? 'Use' : asking === item.id ? 'Buy?' : cash(item.cost)}</button>
       </li>`
-    }).join('')
-    return `<ul>
-      <li class="head">Just for the next flight</li>
-      <li class="extras">${extras}</li>
-      ${upgrades ? `<li class="head">Upgrades</li>${upgrades}` : ''}
-      ${maxed.length ? `<li class="maxed">${maxed.length === UPGRADES.length ? 'All upgrades maxed ✓' : `Maxed ✓ ${maxed.join(', ')}`}</li>` : ''}
-      <li class="head">Trails to keep</li>
-      ${trails}
-    </ul>`
+    }).join('')}</ul>`
   }
 
-  /** Redraw after spending, and get an unfired flight ready with what was bought. */
-  function bought(sound: boolean) {
-    if (sound) {
-      sfx('upgrade')
-      buzz(20)
-    } else sfx('place')
-    saveCamp(camp)
-    const scroll = shell.get('[data-shop] ul').scrollTop
+  /** Redraw the shop in place, and get an unfired flight ready with what was chosen. */
+  function refresh() {
+    const scroll = shell.get('[data-goods]').scrollTop
     showShop()
-    shell.get('[data-shop] ul').scrollTop = scroll
+    shell.get('[data-goods]').scrollTop = scroll
     if (flight.phase === 'aim' || flight.phase === 'power') flight = load(flight.seed)
     hud()
+  }
+
+  function changed(sound: 'upgrade' | 'place') {
+    asking = ''
+    sfx(sound)
+    if (sound === 'upgrade') buzz(20)
+    saveCamp(camp)
+    refresh()
+  }
+
+  /** Big prices take a second tap. True once the coins are spent. */
+  function pay(id: string, cost: number): boolean {
+    if (cost > camp.coins) return false
+    if (asking !== id) {
+      asking = id
+      sfx('flip')
+      refresh()
+      return false
+    }
+    camp.coins -= cost
+    return true
+  }
+
+  function wear(skin: Skin) {
+    void loadImage(skinArt[skin]).then(image => { if (camp.skin === skin) hero = image })
   }
 
   shell.get('[data-shop]').onclick = event => {
     const button = (event.target as Element).closest('button')
     if (!button) return
-    const id = button.dataset.buy as Upgrade | undefined
-    if (id) {
-      const cost = price(camp.levels[id])
+    const { buy, tab: picked, stock, arm, skin: skinId, trail: trailId } = button.dataset
+    if (picked) {
+      tab = picked as Tab
+      asking = ''
+      sfx('flip')
+      showShop()
+    } else if (buy) {
+      const cost = price(camp.levels[buy as Upgrade])
       if (cost === null || cost > camp.coins) return
       camp.coins -= cost
-      camp.levels[id]++
-      bought(true)
-      return
+      camp.levels[buy as Upgrade]++
+      changed('upgrade')
+    } else if (stock) {
+      const item = [...EXTRAS, ROCKET].find(item => item.id === stock)!
+      if (camp.stock[item.id] >= MAX_STOCK || !pay(item.id, item.cost)) return
+      camp.stock[item.id]++
+      changed('upgrade')
+    } else if (arm) {
+      camp.armed = camp.armed === arm ? null : arm as Extra
+      changed('place')
+    } else if (skinId) {
+      const item = SKINS.find(item => item.id === skinId)!
+      const owned = camp.skins.includes(item.id)
+      if (!owned && !pay(item.id, item.cost)) return
+      if (!owned) camp.skins.push(item.id)
+      camp.skin = item.id
+      wear(item.id)
+      changed(owned ? 'place' : 'upgrade')
+    } else if (trailId) {
+      const item = TRAILS.find(item => item.id === trailId)!
+      const owned = camp.trails.includes(item.id)
+      if (!owned && !pay(item.id, item.cost)) return
+      if (!owned) camp.trails.push(item.id)
+      camp.trail = camp.trail === item.id ? null : item.id
+      changed(owned ? 'place' : 'upgrade')
+    } else if (button.hasAttribute('data-go')) {
+      sfx('place')
+      asking = ''
+      if (flight.phase === 'done') {
+        shell.renew()
+        again()
+      } else shell.get('[data-shop]').hidden = true
     }
-    const extra = EXTRAS.find(item => item.id === button.dataset.extra)
-    if (extra) {
-      // Tapping a packed extra again hands the coins back.
-      if (camp.packed.includes(extra.id)) {
-        camp.packed = camp.packed.filter(item => item !== extra.id)
-        camp.coins += extra.cost
-        bought(false)
-      } else if (camp.coins >= extra.cost) {
-        camp.coins -= extra.cost
-        camp.packed = [...camp.packed, extra.id as Extra]
-        bought(true)
-      }
-      return
-    }
-    const trail = TRAILS.find(item => item.id === button.dataset.trail)
-    if (trail) {
-      const owned = camp.trails.includes(trail.id)
-      if (!owned && camp.coins < trail.cost) return
-      if (!owned) {
-        camp.coins -= trail.cost
-        camp.trails = [...camp.trails, trail.id as Trail]
-      }
-      camp.trail = camp.trail === trail.id ? null : trail.id
-      bought(!owned)
-      return
-    }
-    if (!button.hasAttribute('data-go')) return
-    sfx('place')
-    if (flight.phase === 'done') {
-      shell.renew()
-      again()
-    } else shell.get('[data-shop]').hidden = true
   }
   shell.get('[data-shop-open]').onclick = () => {
     if (flight.phase === 'aim' || flight.phase === 'power') showShop()
@@ -348,13 +426,13 @@ export async function mountFling(root: HTMLElement) {
       } else if (event.type === 'bounce') {
         sfx('land')
         fx.burst(x, -6, '#fff', { count: 12, speed: 110, size: 3 })
-      } else if (event.type === 'wind') {
-        sfx('perfect')
+      } else if (event.type === 'wind' || event.type === 'rocket') {
+        sfx(event.type === 'wind' ? 'perfect' : 'boom')
         buzz(40)
         fx.shake(0.5)
         fx.ring(x, y, '#ffe14d', 110)
         fx.burst(x, y, ['#fff', '#ffe14d', '#7ad0ff'], { count: 34, speed: 280, gravity: 80 })
-        fx.float(x + 40, y - 50, 'Second wind!', '#ffe14d', 24)
+        fx.float(x + 40, y - 50, event.type === 'wind' ? 'Second wind!' : 'Rocket!', '#ffe14d', 24)
         punch = 0
       } else if (event.type === 'done') {
         sfx('drop')
@@ -364,11 +442,12 @@ export async function mountFling(root: HTMLElement) {
   }
 
   function sprite(cell: number, x: number, y: number, size: number, turn = 0) {
-    const side = art.naturalWidth / 4
+    const side = (cell < 4 ? hero : art).naturalWidth / 4
     ctx.save()
     ctx.translate(x, y)
     if (turn) ctx.rotate(turn)
-    ctx.drawImage(art, cell % 4 * side, Math.floor(cell / 4) * side, side, side, -size / 2, -size / 2, size, size)
+    // The first four cells are whoever is flying.
+    ctx.drawImage(cell < 4 ? hero : art, cell % 4 * side, Math.floor(cell / 4) * side, side, side, -size / 2, -size / 2, size, size)
     ctx.restore()
   }
 
@@ -507,7 +586,20 @@ export async function mountFling(root: HTMLElement) {
       const tilt = -Math.atan2(flight.vy, flight.vx) * 0.6
       fx.burst(x - 26, y + 6, trail ? [shade(0), shade(1)] : ['#ffd23f', '#ff8a3d'], { count: 2, speed: 70, size: 3.5, life: 0.28, gravity: 80 })
       sprite(0, 0, 0, 68, tilt)
-    } else if (flight.vy < -60 && (gliding() || boosts.size)) sprite(0, 0, 0, 68, 0.1)
+    } else if (flight.gliding) {
+      // Level, with the air streaming past, so it is plain that the glide has caught.
+      ctx.strokeStyle = '#ffffffb0'
+      ctx.lineCap = 'round'
+      ctx.lineWidth = 2.5
+      for (const [side, from] of [[-17, 0], [2, 21], [19, 9]] as const) {
+        const at = shell.reduce ? 10 : (clock * 190 + from) % 34
+        ctx.beginPath()
+        ctx.moveTo(-34 - at, side)
+        ctx.lineTo(-58 - at, side)
+        ctx.stroke()
+      }
+      sprite(0, 0, 0, 68, Math.max(-0.35, Math.min(0.22, -Math.atan2(flight.vy, flight.vx) * 0.5)))
+    }
     else sprite(1, 0, 0, 62, flight.spin)
     ctx.restore()
   }
@@ -522,6 +614,21 @@ export async function mountFling(root: HTMLElement) {
     if (high > 0.2) {
       ctx.fillStyle = `rgba(255, 255, 255, ${(high - 0.2)})`
       for (let i = 0; i < 40; i++) ctx.fillRect((i * 97 - camX * 0.05 % VIEW_W + VIEW_W * 8) % VIEW_W, i * 53 % 320, 2, 2)
+    }
+    // Clouds hang at real heights, so rising, falling and speed all show with no ground in sight.
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.55 - high * 0.25})`
+    for (let row = Math.floor((lift - 300) / 210); row <= Math.floor((lift + VIEW_H) / 210); row++) {
+      if (row < 2) continue
+      for (let col = Math.floor((camX - 80) / 300); col <= Math.floor((camX + VIEW_W + 80) / 300); col++) {
+        const spot = Math.abs(Math.sin(row * 91.7 + col * 47.3) * 1000) % 1
+        const cx = col * 300 + spot * 220 - camX
+        const cy = SNOW + lift - row * 210 - spot * 130
+        const wide = 24 + spot * 22
+        ctx.beginPath()
+        ctx.ellipse(cx, cy, wide, wide * 0.32, 0, 0, Math.PI * 2)
+        ctx.ellipse(cx - wide * 0.25, cy - wide * 0.26, wide * 0.5, wide * 0.36, 0, 0, Math.PI * 2)
+        ctx.fill()
+      }
     }
     const snow = SNOW + lift
     drawStrip(ctx, hills!, camX * 0.18, SNOW + lift * 0.45 + 8, 118, VIEW_W)
@@ -598,7 +705,7 @@ export async function mountFling(root: HTMLElement) {
       ctx.fillStyle = '#ffffffcc'
       ctx.font = '800 13px "Outfit Variable", sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText(`${Math.round(flight.y / PER_METRE)} m up`, VIEW_W / 2, VIEW_H - 14)
+      ctx.fillText(`${flight.vy > 0 ? '▲' : '▼'} ${Math.round(flight.y / PER_METRE)} m up · ${Math.round(flight.vx / PER_METRE * 3.6)} km/h`, VIEW_W / 2, VIEW_H - 14)
     }
   }
 
@@ -616,12 +723,17 @@ export async function mountFling(root: HTMLElement) {
       : flight.phase === 'power' ? `${touch ? 'Tap' : 'Press Space'} again to fire`
       : 'Nice one!')
     shell.get<HTMLButtonElement>('[data-shop-open]').hidden = !aiming || daily
-    text('[data-shop-open]', camp.packed.length ? `Shop · ${camp.packed.length} ready` : 'Shop')
+    text('[data-shop-open]', camp.armed ? `Shop · ${EXTRAS.find(item => item.id === camp.armed)!.name}` : 'Shop')
     const flying = flight.phase === 'flight'
     shell.get('[data-hint]').hidden = flying
     const pad = shell.get('[data-glide]')
     pad.hidden = !flying
-    pad.classList.toggle('on', gliding() && !flight.boosting)
+    pad.classList.toggle('on', flight.gliding)
+    text('[data-glide] small', flight.gliding ? 'Gliding' : 'Hold anywhere')
+    const rockets = flying && !daily && camp.stock.rocket > 0
+    launcher.hidden = !rockets
+    shell.get('.fling-foot').classList.toggle('three', rockets)
+    text('[data-rocket] small', `×${camp.stock.rocket}`)
     booster.hidden = !flying
     booster.classList.toggle('on', flight.boosting)
     booster.classList.toggle('empty', flight.fuel <= 0)

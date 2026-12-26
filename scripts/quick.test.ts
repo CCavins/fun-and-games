@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { MAX_LEVEL, NO_LEVELS, UPGRADES, earnings, metres, price, startFlight, step as fly, tap, type Levels } from '../src/fling/game.ts'
+import { MAX_LEVEL, NO_LEVELS, NO_STOCK, UPGRADES, earnings, metres, price, rocket, startFlight, step as fly, tap, type Levels } from '../src/fling/game.ts'
 import { clearCamp, loadCamp, saveCamp } from '../src/fling/storage.ts'
 import { BRANCH, WATER, score, startSwing, step as swing, target } from '../src/swing/game.ts'
 import { loadSwinging, saveSwinging } from '../src/swing/storage.ts'
@@ -79,12 +79,43 @@ test('one-flight extras change that flight, and a second wind is used once', () 
   assert.equal(packed.phase, 'done')
 })
 
+test('holding glides at once, even while climbing, and carries the flight farther', () => {
+  const far = (glide: boolean) => Array.from({ length: 30 }, (_, i) => {
+    const run = startFlight(NO_LEVELS, i + 1)
+    run.swing = 0.65
+    tap(run)
+    run.swing = 0.8
+    tap(run)
+    fly(run, { boost: false, glide }, dt)
+    assert.equal(run.gliding, glide)
+    for (let time = 0; run.phase === 'flight' && time < 600; time += dt) fly(run, { boost: false, glide }, dt)
+    assert.equal(run.phase, 'done')
+    return metres(run)
+  }).reduce((a, b) => a + b, 0)
+  assert.ok(far(true) > far(false) * 1.3, `${far(true)} against ${far(false)}`)
+})
+
+test('a rescue rocket refills the tank and lifts a slide, but never a finished flight', () => {
+  const run = startFlight(NO_LEVELS, 4)
+  assert.deepEqual(rocket(run), [])
+  tap(run)
+  tap(run)
+  for (let time = 0; !run.sliding && time < 600; time += dt) fly(run, { boost: true, glide: false }, dt)
+  assert.equal(run.fuel, 0)
+  assert.equal(rocket(run).length, 1)
+  assert.equal(run.fuel, run.tank)
+  for (let i = 0; i < 30; i++) fly(run, { boost: false, glide: false }, dt)
+  assert.ok(run.y > 150)
+  run.phase = 'done'
+  assert.deepEqual(rocket(run), [])
+})
+
 test('upgrades carry the penguin much farther', () => {
   const full = Object.fromEntries(UPGRADES.map(item => [item.id, MAX_LEVEL])) as Levels
   const average = (levels: Levels) => Array.from({ length: 20 }, (_, i) => metres(flight(levels, i + 1))).reduce((a, b) => a + b, 0) / 20
   const bare = average(NO_LEVELS)
   const kitted = average(full)
-  assert.ok(bare >= 500 && bare < 1200, `bare ${bare}`)
+  assert.ok(bare >= 1000 && bare < 2600, `bare ${bare}`)
   assert.ok(kitted > bare * 3, `kitted ${kitted} against ${bare}`)
 })
 
@@ -99,17 +130,18 @@ test('the first flight earns enough for an upgrade, and milestones pay once', ()
   assert.equal(price(MAX_LEVEL), null)
 })
 
-test('workshop progress is saved, and a reset keeps only the record', () => {
+test('workshop progress is saved, and a reset keeps the record and the collection', () => {
   storage.clear()
-  saveCamp({ best: 420, coins: 90, levels: { ...NO_LEVELS, cannon: 3, magnet: 99 }, flights: 7, packed: ['wind'], trails: ['frost'], trail: 'frost' })
-  assert.deepEqual([loadCamp().packed, loadCamp().trails, loadCamp().trail], [['wind'], ['frost'], 'frost'])
+  saveCamp({ best: 420, coins: 90, levels: { ...NO_LEVELS, cannon: 3, magnet: 99 }, flights: 7, stock: { ...NO_STOCK, wind: 3 }, armed: 'wind', skins: ['penguin', 'fox'], skin: 'fox', trails: ['frost'], trail: 'frost' })
+  assert.deepEqual([loadCamp().stock.wind, loadCamp().armed, loadCamp().skins, loadCamp().skin, loadCamp().trail], [3, 'wind', ['penguin', 'fox'], 'fox', 'frost'])
   assert.equal(loadCamp().levels.magnet, MAX_LEVEL)
   assert.equal(loadCamp().levels.cannon, 3)
   clearCamp()
-  assert.deepEqual(loadCamp(), { best: 420, coins: 0, levels: NO_LEVELS, flights: 0, packed: [], trails: [], trail: null })
-  // Saves from before the shop had extras still load, and unknown items are dropped.
-  storage.set('fag.fling', JSON.stringify({ coins: 5, packed: ['rocket'], trail: 'gold' }))
-  assert.deepEqual([loadCamp().coins, loadCamp().packed, loadCamp().trail], [5, [], null])
+  assert.deepEqual(loadCamp(), { best: 420, coins: 0, levels: NO_LEVELS, flights: 0, stock: NO_STOCK, armed: null, skins: ['penguin', 'fox'], skin: 'fox', trails: ['frost'], trail: 'frost' })
+  // Extras packed under the old shop move into stock, and things never bought are not worn or armed.
+  storage.set('fag.fling', JSON.stringify({ coins: 5, packed: ['mega', 'rocket'], armed: 'tank', skin: 'dragon', trail: 'gold' }))
+  const old = loadCamp()
+  assert.deepEqual([old.coins, old.stock, old.armed, old.skin, old.trail], [5, { ...NO_STOCK, mega: 1 }, null, 'penguin', null])
 })
 
 test('the monkey waits on its branch, then grabs the circled vine', () => {

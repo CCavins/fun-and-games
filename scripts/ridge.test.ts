@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { meters, startRun, step, type Event, type Run } from '../src/ridge/game.ts'
-import { STOCK, activeGoals, buyPart, buyTruck, claimGoals, emptyGarage } from '../src/ridge/garage.ts'
+import { heartsOf, meters, rescue, startRun, step, type Event, type Run } from '../src/ridge/game.ts'
+import { NO_STOCK, STOCK, activeGoals, buyItem, buyPart, buyTruck, claimGoals, emptyGarage } from '../src/ridge/garage.ts'
 import { clearRidge, loadGarage, loadRidge, saveGarage, saveRidge } from '../src/ridge/storage.ts'
 import { enterDaily, leaveDaily, reseed, seeded } from '../src/slot.ts'
 
@@ -206,6 +206,29 @@ test('coins buy trucks and parts, goals pay out once and move up', () => {
   assert.ok(!activeGoals(garage).some(goal => goal.id === 'meters' && goal.tier === 0))
 })
 
+test('power-ups stack in stock, change one drive, and a rescue refuels and heals', () => {
+  const garage = emptyGarage()
+  assert.equal(buyItem(garage, 'fuel'), false)
+  garage.coins = 5000
+  assert.ok(buyItem(garage, 'fuel') && buyItem(garage, 'fuel') && !buyItem(garage, 'fuel'))
+  assert.deepEqual([garage.coins, garage.stock], [600, { ...NO_STOCK, fuel: 2 }])
+  const plain = startRun(seeded(3))
+  const long = startRun(seeded(3), STOCK, 'fuel')
+  const tough = startRun(seeded(3), STOCK, 'heart')
+  assert.equal(tough.lives, 4)
+  plain.props = long.props = []
+  play(plain, 120)
+  play(long, 120)
+  assert.ok(100 - long.fuel < (100 - plain.fuel) * 0.75)
+  plain.lives = 1
+  assert.equal(rescue(plain).length, 1)
+  assert.deepEqual([plain.fuel, plain.lives], [100, 2])
+  for (let i = 0; i < 5; i++) rescue(plain)
+  assert.equal(plain.lives, heartsOf(plain))
+  plain.over = true
+  assert.deepEqual(rescue(plain), [])
+})
+
 test('the rig goes with the drive, and an older save without one still loads', () => {
   const run = startRun(seeded(3), { ...STOCK, truck: 'bus', tank: 2 })
   assert.equal(run.lives, 4)
@@ -221,7 +244,7 @@ test('the rig goes with the drive, and an older save without one still loads', (
   } })
   const old = fresh()
   play(old, 200)
-  const { rig: _rig, coins: _coins, stars: _stars, doubles: _doubles, rocks: _rocks, ...legacy } = old
+  const { rig: _rig, coins: _coins, stars: _stars, doubles: _doubles, rocks: _rocks, pack: _pack, paid: _paid, ...legacy } = old
   slots.set('fag.ridge', JSON.stringify({ best: 9, saved: legacy }))
   assert.equal(loadRidge().saved?.rig.truck, 'bolt')
   const garage = emptyGarage()

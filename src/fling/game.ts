@@ -10,6 +10,11 @@ const CHUNK = 360
 const START_Y = 70
 /** Fast enough to feel wild, slow enough to still see what is coming. */
 const TOP_SPEED = 1500
+/** How fast a glide sinks, and the speed it stops adding to. */
+const SINK = 190
+const GLIDE_SPEED = 650
+/** How much of the fall a glide turns into forward speed. */
+const LIFT = 0.6
 /** A shove forward: strong when slow, gentle when already flying, so flights still end. */
 const push = (speed: number, most: number) => most * Math.max(0, 1 - speed / 1100)
 
@@ -19,7 +24,7 @@ export type Levels = Record<Upgrade, number>
 export const UPGRADES: readonly { id: Upgrade; name: string; does: string }[] = [
   { id: 'cannon', name: 'Cannon', does: 'Fires harder' },
   { id: 'jetpack', name: 'Jetpack', does: 'More boost' },
-  { id: 'glider', name: 'Scarf glider', does: 'Falls slower' },
+  { id: 'glider', name: 'Scarf glider', does: 'Glides farther' },
   { id: 'belly', name: 'Bouncy belly', does: 'Bounces and slides further' },
   { id: 'magnet', name: 'Coin magnet', does: 'Pulls in coins' },
 ]
@@ -28,12 +33,26 @@ export const PRICES = [20, 40, 75, 130, 210, 320, 470, 700] as const
 export const NO_LEVELS: Levels = { cannon: 0, jetpack: 0, glider: 0, belly: 0, magnet: 0 }
 export const price = (level: number) => level < MAX_LEVEL ? PRICES[level]! : null
 
-/** Bought for a single flight, so coins stay worth having once everything is maxed. */
+/** Power-ups that change one whole flight. They stack up in stock, but only one can be packed per launch. */
 export type Extra = 'mega' | 'tank' | 'wind'
+/** Everything kept in stock. Rockets are fired mid-flight, as many as the player has. */
+export type Item = Extra | 'rocket'
+export type Stock = Record<Item, number>
 export const EXTRAS: readonly { id: Extra; name: string; does: string; cost: number }[] = [
-  { id: 'mega', name: 'Mega shot', does: 'Huge launch', cost: 500 },
-  { id: 'tank', name: 'Double tank', does: 'Twice the boost', cost: 400 },
-  { id: 'wind', name: 'Second wind', does: 'One more go when you stop', cost: 600 },
+  { id: 'mega', name: 'Mega shot', does: 'A huge launch', cost: 4000 },
+  { id: 'tank', name: 'Double tank', does: 'Twice the boost', cost: 4500 },
+  { id: 'wind', name: 'Second wind', does: 'Back in the air when you stop', cost: 6000 },
+]
+export const ROCKET = { id: 'rocket', name: 'Rescue rocket', does: 'Fire it mid-flight: blast up with a full tank', cost: 12000 } as const
+export const NO_STOCK: Stock = { mega: 0, tank: 0, wind: 0, rocket: 0 }
+export const MAX_STOCK = 99
+
+/** Who gets fired. Looks only, and kept for good. */
+export type Skin = 'penguin' | 'bunny' | 'pig' | 'frog' | 'cat' | 'panda' | 'fox' | 'shark' | 'dragon'
+export const SKINS: readonly { id: Skin; name: string; cost: number }[] = [
+  { id: 'penguin', name: 'Penguin', cost: 0 }, { id: 'bunny', name: 'Bunny', cost: 5000 }, { id: 'pig', name: 'Pig', cost: 8000 },
+  { id: 'frog', name: 'Frog', cost: 12000 }, { id: 'cat', name: 'Cat', cost: 16000 }, { id: 'panda', name: 'Panda', cost: 22000 },
+  { id: 'fox', name: 'Fox', cost: 30000 }, { id: 'shark', name: 'Shark', cost: 45000 }, { id: 'dragon', name: 'Dragon', cost: 75000 },
 ]
 
 /** Colours that follow the penguin. Looks only, and kept for good. */
@@ -78,12 +97,13 @@ export interface Flight {
   spin: number
   sliding: boolean
   boosting: boolean
+  gliding: boolean
   extras: Extra[]
   /** A second wind still waiting to be used. */
   wind: boolean
 }
 
-export type Event = { type: 'launch' | 'coin' | 'balloon' | 'trampoline' | 'snowman' | 'bounce' | 'wind' | 'done'; x: number; y: number }
+export type Event = { type: 'launch' | 'coin' | 'balloon' | 'trampoline' | 'snowman' | 'bounce' | 'wind' | 'rocket' | 'done'; x: number; y: number }
 
 export const metres = (flight: Flight) => Math.max(0, Math.floor(flight.x / PER_METRE))
 /** What the needle and the meter read right now. */
@@ -95,7 +115,7 @@ export function startFlight(levels: Levels = NO_LEVELS, seed = Math.floor(random
   const flight: Flight = {
     phase: 'aim', levels: { ...levels }, seed, swing: 0, angle: 45, power: 1,
     x: 0, y: START_Y, vx: 0, vy: 0, fuel: tank, tank, coins: 0, things: [], made: 0,
-    time: 0, spin: 0, sliding: false, boosting: false, extras: [...extras], wind: extras.includes('wind'),
+    time: 0, spin: 0, sliding: false, boosting: false, gliding: false, extras: [...extras], wind: extras.includes('wind'),
   }
   extend(flight, 4)
   return flight
@@ -137,6 +157,16 @@ export function tap(flight: Flight): Event[] {
   return []
 }
 
+/** Fire a rescue rocket: up, onward, and a full tank. */
+export function rocket(flight: Flight): Event[] {
+  if (flight.phase !== 'flight') return []
+  flight.sliding = false
+  flight.fuel = flight.tank
+  flight.vy = Math.max(flight.vy, 0) + 700
+  flight.vx = Math.min(TOP_SPEED, Math.max(flight.vx + 150, 600))
+  return [{ type: 'rocket', x: flight.x, y: flight.y }]
+}
+
 /** What the player is holding: boost spends fuel whenever they like, glide is free. */
 export interface Hold { boost: boolean; glide: boolean }
 
@@ -149,7 +179,10 @@ export function step(flight: Flight, hold: Hold, dt: number): Event[] {
   if (flight.phase !== 'flight') return events
   const { levels } = flight
   flight.time += dt
+  // Bounces and glides are strongest early on and ease off in very long flights, so every flight ends.
+  const fresh = 1 - Math.min(1, Math.max(0, metres(flight) - 5000) / 7000)
   flight.boosting = hold.boost && flight.fuel > 0
+  flight.gliding = (hold.glide || hold.boost) && !flight.boosting && !flight.sliding
   if (flight.boosting) {
     // A saved boost can lift a slide back off the snow.
     flight.sliding = false
@@ -159,8 +192,13 @@ export function step(flight: Flight, hold: Hold, dt: number): Event[] {
   }
   if (!flight.sliding) {
     flight.vy -= GRAVITY * dt
-    // Holding spreads the scarf and slows the fall.
-    if ((hold.glide || hold.boost) && !flight.boosting && flight.vy < -60) flight.vy += GRAVITY * (0.44 + levels.glider * 0.055) * dt
+    if (flight.gliding) {
+      // The scarf levels the flight out at once, and turns height into forward speed.
+      const sink = -(SINK - levels.glider * 8)
+      const turned = flight.vy > 0 ? flight.vy * 0.4 * dt : Math.min(Math.max(0, sink - flight.vy), 1700 * dt)
+      flight.vy += flight.vy > 0 ? -turned : turned
+      flight.vx += turned * LIFT * fresh * Math.max(0, 1 - flight.vx / GLIDE_SPEED)
+    }
     const drag = Math.max(0.03, 0.095 - levels.glider * 0.007) * dt
     flight.vx -= flight.vx * drag
     flight.vy -= flight.vy * drag
@@ -171,8 +209,6 @@ export function step(flight: Flight, hold: Hold, dt: number): Event[] {
   flight.spin += flight.sliding ? 0 : dt * Math.min(9, flight.vx / 90)
   extend(flight, Math.floor(flight.x / CHUNK) + 4)
 
-  // Bounces are strongest early on and ease off in very long flights, so every flight ends.
-  const fresh = 1 - Math.min(1, Math.max(0, metres(flight) - 5000) / 7000)
   const reach = RADIUS + 8 + levels.magnet * 14
   for (const thing of flight.things) {
     if (thing.hit || Math.abs(thing.x - flight.x) > 160) continue
