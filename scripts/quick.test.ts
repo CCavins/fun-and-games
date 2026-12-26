@@ -64,6 +64,21 @@ test('gliding never spends boost, and saved boost lifts a slide back into the ai
   assert.equal(run.fuel, left)
 })
 
+test('one-flight extras change that flight, and a second wind is used once', () => {
+  const plain = startFlight(NO_LEVELS, 8)
+  const packed = startFlight(NO_LEVELS, 8, ['mega', 'tank', 'wind'])
+  assert.equal(packed.tank, plain.tank * 2)
+  for (const run of [plain, packed]) {
+    tap(run)
+    tap(run)
+  }
+  assert.ok(packed.vx > plain.vx * 1.25)
+  let winds = 0
+  for (let time = 0; packed.phase === 'flight' && time < 600; time += dt) winds += fly(packed, { boost: false, glide: false }, dt).filter(event => event.type === 'wind').length
+  assert.equal(winds, 1)
+  assert.equal(packed.phase, 'done')
+})
+
 test('upgrades carry the penguin much farther', () => {
   const full = Object.fromEntries(UPGRADES.map(item => [item.id, MAX_LEVEL])) as Levels
   const average = (levels: Levels) => Array.from({ length: 20 }, (_, i) => metres(flight(levels, i + 1))).reduce((a, b) => a + b, 0) / 20
@@ -86,11 +101,15 @@ test('the first flight earns enough for an upgrade, and milestones pay once', ()
 
 test('workshop progress is saved, and a reset keeps only the record', () => {
   storage.clear()
-  saveCamp({ best: 420, coins: 90, levels: { ...NO_LEVELS, cannon: 3, magnet: 99 }, flights: 7 })
+  saveCamp({ best: 420, coins: 90, levels: { ...NO_LEVELS, cannon: 3, magnet: 99 }, flights: 7, packed: ['wind'], trails: ['frost'], trail: 'frost' })
+  assert.deepEqual([loadCamp().packed, loadCamp().trails, loadCamp().trail], [['wind'], ['frost'], 'frost'])
   assert.equal(loadCamp().levels.magnet, MAX_LEVEL)
   assert.equal(loadCamp().levels.cannon, 3)
   clearCamp()
-  assert.deepEqual(loadCamp(), { best: 420, coins: 0, levels: NO_LEVELS, flights: 0 })
+  assert.deepEqual(loadCamp(), { best: 420, coins: 0, levels: NO_LEVELS, flights: 0, packed: [], trails: [], trail: null })
+  // Saves from before the shop had extras still load, and unknown items are dropped.
+  storage.set('fag.fling', JSON.stringify({ coins: 5, packed: ['rocket'], trail: 'gold' }))
+  assert.deepEqual([loadCamp().coins, loadCamp().packed, loadCamp().trail], [5, [], null])
 })
 
 test('the monkey waits on its branch, then grabs the circled vine', () => {

@@ -85,6 +85,7 @@ export function library() {
         'Hold Boost to fire the jetpack. It only has so much, so use it early or save it, even to lift off again from a slide. On a keyboard, glide with Space and boost with Shift.',
         'Trampolines and balloons send you on, snowmen slow you down, and coins are worth grabbing.',
         'Spend coins on a bigger cannon, more boost, a better glider, a bouncier belly or a coin magnet. Passing new distances pays a bonus.',
+        'The shop also sells extras that last one flight, and trails you keep.',
         'Your score is your longest flight in metres.',
       ],
     },
