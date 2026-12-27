@@ -17,19 +17,16 @@ const HINT = 'Swap the pieces. Matching edges stick together.'
 
 const starRow = (stars: number) => '★'.repeat(stars) + '☆'.repeat(3 - stars)
 
-/** The CSS transform that takes a w by h box to four corners, clockwise from the top left. */
-function warp(w: number, h: number, corners: [number, number][]): string {
-  const [[x0, y0], [x1, y1], [x2, y2], [x3, y3]] = corners
-  const sx = x0 - x1 + x2 - x3
-  const sy = y0 - y1 + y2 - y3
-  const det = (x1 - x2) * (y3 - y2) - (x3 - x2) * (y1 - y2)
-  const g = (sx * (y3 - y2) - (x3 - x2) * sy) / det
-  const k = ((x1 - x2) * sy - sx * (y1 - y2)) / det
-  const across = [(x1 - x0 + g * x1) / w, (y1 - y0 + g * y1) / w]
-  const down = [(x3 - x0 + k * x3) / h, (y3 - y0 + k * y3) / h]
-  // Most cards only need scaling, which stays sharper and cheaper without a 3D layer.
-  if (!sx && !sy) return `matrix(${[...across, ...down, x0, y0].map(value => value.toFixed(6))})`
-  return `matrix3d(${[...across, 0, g / w, ...down, 0, k / h, 0, 0, 1, 0, x0, y0, 0, 1].map(value => value.toFixed(9))})`
+type Point = [number, number]
+
+/**
+ * CSS transforms that take a w by h box to four corners, clockwise from the top left. One is for the
+ * half above the diagonal and one for the half below, so cards that share an edge agree all along it.
+ */
+function warp(w: number, h: number, [a, b, c, d]: Point[]): [string, string] {
+  const matrix = (from: Point, to: Point, top: Point, bottom: Point) =>
+    `matrix(${[(to[0] - from[0]) / w, (to[1] - from[1]) / w, (bottom[0] - top[0]) / h, (bottom[1] - top[1]) / h, a[0], a[1]].map(value => value.toFixed(6))})`
+  return [matrix(a, b, b, c), matrix(d, c, a, d)]
 }
 
 export function mountJigsaw(root: HTMLElement) {
@@ -118,11 +115,14 @@ export function mountJigsaw(root: HTMLElement) {
     const dpr = window.devicePixelRatio || 1
     const edge = 1 + Math.max(1, Math.floor(1.5 * dpr)) / dpr
     run.cards.forEach((card, cell) => {
-      const picture = cards[card]?.querySelector<HTMLElement>('.piece')
-      if (!picture) return
-      const corners = pulls(run, cell).map(([x, y], i): [number, number] =>
-        [(i === 1 || i === 2 ? w : 0) + x * edge, (i > 1 ? h : 0) + y * edge])
-      picture.style.transform = warp(w, h, corners)
+      const pieces = cards[card]?.querySelectorAll<HTMLElement>('.piece')
+      if (!pieces) return
+      const [upper, lower] = warp(w, h, pulls(run, cell).map(([x, y], i): Point =>
+        [(i === 1 || i === 2 ? w : 0) + x * edge, (i > 1 ? h : 0) + y * edge]))
+      pieces[0].style.transform = upper
+      pieces[1].style.transform = lower
+      // Only cards at a bend in a joined group need both halves.
+      pieces[1].hidden = upper === lower
     })
   }
   const watcher = new ResizeObserver(fit)
@@ -171,7 +171,7 @@ export function mountJigsaw(root: HTMLElement) {
     shell.main.style.setProperty('--size', String(size))
     fit()
     board.innerHTML = Array.from({ length: size * size }, (_, card) =>
-      `<button class="jig-card" data-card="${card}" style="--px:${card % size};--py:${Math.floor(card / size)}"><i class="face"><i class="piece"></i></i></button>`).join('')
+      `<button class="jig-card" data-card="${card}" style="--px:${card % size};--py:${Math.floor(card / size)}"><i class="face"><i class="piece"></i><i class="piece lower"></i></i></button>`).join('')
       + '<div class="jig-solved" aria-hidden="true"></div>'
     cards = [...board.querySelectorAll<HTMLButtonElement>('.jig-card')]
     paint()

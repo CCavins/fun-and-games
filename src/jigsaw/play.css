@@ -43,6 +43,9 @@
   transform-origin: 5px 5px;
   background: var(--picture) calc(var(--px) * var(--cw) * -1 + 5px) calc(var(--py) * var(--ch) * -1 + 5px) / calc(var(--cw) * var(--size)) calc(var(--ch) * var(--size)) no-repeat;
 }
+/* Everything below the diagonal from the card's top left to its bottom right, and on past both ends. */
+.jig-card .lower { clip-path: polygon(calc(5px - var(--cw)) calc(5px - var(--ch)), calc(5px + var(--cw) * 2) calc(5px + var(--ch) * 2), calc(5px - var(--cw)) calc(5px + var(--ch) * 2)); }
+.jig-card .lower[hidden] { display: none; }
 /* A light edge on every side that is not joined yet. */
 .jig-card::after {
   content: '';
