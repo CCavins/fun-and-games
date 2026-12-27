@@ -31,9 +31,17 @@
   transition: left .2s cubic-bezier(.2, .7, .3, 1), top .2s cubic-bezier(.2, .7, .3, 1), transform .2s cubic-bezier(.2, .7, .3, 1);
 }
 /* Half a pixel over each side, so joined cards never show a seam. */
-.jig-card i { position: absolute; inset: -.5px; clip-path: inset(calc(var(--t) * 1.5) calc(var(--r) * 1.5) calc(var(--b) * 1.5) calc(var(--l) * 1.5) round var(--tl) var(--tr) var(--br) var(--bl)); }
+.jig-card .face { position: absolute; inset: -.5px; clip-path: inset(calc(var(--t) * 1.5) calc(var(--r) * 1.5) calc(var(--b) * 1.5) calc(var(--l) * 1.5) round var(--tl) var(--tr) var(--br) var(--bl)); }
+/* The picture at full size, only seen through the frame. It keeps the picture's outer rim from fading to the board. */
 .jig-card .face {
   background: var(--picture) calc(var(--px) * var(--cw) * -1 + .5px) calc(var(--py) * var(--ch) * -1 + .5px) / calc(var(--cw) * var(--size)) calc(var(--ch) * var(--size));
+}
+/* The picture play.ts scales to fit inside the frame. It reaches 5px past the card to cover the joins. */
+.jig-card .piece {
+  position: absolute;
+  inset: -4.5px;
+  transform-origin: 5px 5px;
+  background: var(--picture) calc(var(--px) * var(--cw) * -1 + 5px) calc(var(--py) * var(--ch) * -1 + 5px) / calc(var(--cw) * var(--size)) calc(var(--ch) * var(--size)) no-repeat;
 }
 /* A light edge on every side that is not joined yet. */
 .jig-card::after {

@@ -291,6 +291,29 @@ export function groupOf(run: Run, cell: number): number[] {
   return group
 }
 
+/**
+ * Which way the picture is pulled at each corner of a cell (top left, top right,
+ * bottom right, bottom left) to clear the frame on open sides: -1, 0 or 1 across and down.
+ * Joined cards get the same pull at a corner they share, so the picture runs on unbroken.
+ */
+export function pulls(run: Run, cell: number): [number, number][] {
+  // A finished picture has no frames left to clear.
+  if (solved(run)) return [[0, 0], [0, 0], [0, 0], [0, 0]]
+  const own = joins(run, cell)
+  const sides = around(cell, run.size)
+  /** The pull along one axis, from the frame on `side`; `beside` is the corner's other side. */
+  const pull = (side: number, beside: number) => {
+    const inward = side === 0 || side === 3 ? 1 : -1
+    if (!own[side]) return inward
+    if (own[beside] && !joins(run, sides[beside])[side]) return inward
+    // An inner corner: the card diagonally across has its frame on the other side of the line.
+    const past = sides[side]
+    if (joins(run, past)[beside] && !joins(run, around(past, run.size)[beside])[(side + 2) % 4]) return -inward
+    return 0
+  }
+  return [[0, 3], [0, 1], [2, 1], [2, 3]].map(([down, across]) => [pull(across, down), pull(down, across)])
+}
+
 export interface Moved { run: Run; moved: boolean; solvedNow: boolean; gained: number }
 
 /**
