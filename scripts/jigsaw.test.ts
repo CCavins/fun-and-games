@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync } from 'node:fs'
 import test from 'node:test'
-import { BOARDS, HINTS, choosePicture, LEVELS, advance, deal, groupOf, hint, joins, move, solved, skipPicture, refill, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
+import { BOARDS, HINTS, choosePicture, LEVELS, advance, deal, groupOf, hint, joins, move, pulls, solved, skipPicture, refill, spendHint, startRun, type Level, type Run } from '../src/jigsaw/game.ts'
 import { PICTURES, SETS } from '../src/jigsaw/pictures.ts'
 import { addToAlbum, loadAlbum, loadJigsaw, loadResults, saveJigsaw } from '../src/jigsaw/storage.ts'
 import { MEDALS } from '../src/medals.ts'
@@ -77,6 +77,39 @@ test('a joined group moves as one, stops at the edge and swaps with what it cove
   assert.deepEqual(move(run, 0, 5).run.cards, [3, 2, 5, 7, 0, 1, 8, 6, 4])
   assert.equal(move(run, 1, 2).run.moves, 1)
   assert.equal(move(run, 0, 0).moved, false)
+})
+
+test('the picture clears the frame on open sides and stays unbroken across joined ones', () => {
+  const random = seeded(4)
+  let bent = 0
+  for (let round = 0; round < 40; round++) {
+    let run = startRun('classic', [], random)
+    assert.deepEqual(pulls(run, 0), [[1, 1], [-1, 1], [-1, -1], [1, -1]])
+    while (!solved(run)) {
+      const { from, to } = hint(run)!
+      run = move(run, from, to).run
+      if (solved(run)) break
+      run.cards.forEach((_, cell) => {
+        const [tl, tr, br, bl] = pulls(run, cell)
+        const [top, right, bottom, left] = joins(run, cell)
+        if (!top) assert.deepEqual([tl[1], tr[1]], [1, 1])
+        if (!right) assert.deepEqual([tr[0], br[0]], [-1, -1])
+        if (!bottom) assert.deepEqual([bl[1], br[1]], [-1, -1])
+        if (!left) assert.deepEqual([tl[0], bl[0]], [1, 1])
+        if (right) {
+          const next = pulls(run, cell + 1)
+          assert.deepEqual([tr, br], [next[0], next[3]])
+        }
+        if (bottom) {
+          const next = pulls(run, cell + run.size)
+          assert.deepEqual([bl, br], [next[0], next[1]])
+        }
+        if (tl[0] !== bl[0] || tl[1] !== tr[1]) bent++
+      })
+    }
+    assert.ok(run.cards.every((_, cell) => pulls(run, cell).flat().every(value => value === 0)))
+  }
+  assert.ok(bent > 0)
 })
 
 test('no move ever loses a card', () => {

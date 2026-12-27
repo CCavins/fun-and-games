@@ -3,7 +3,7 @@ import { buzz, comboNote, sfx } from '../game/audio.ts'
 import { dragCards } from '../cards/drag.ts'
 import { mountShell } from '../shell.ts'
 import { isDaily } from '../slot.ts'
-import { BOARDS, LEVELS, advance, choosePicture, groupOf, hint, joins, move, parFor, refill, skipPicture, solved, spendHint, starsFor, startRun, type Level, type Run, type Theme } from './game.ts'
+import { BOARDS, LEVELS, advance, choosePicture, groupOf, hint, joins, move, parFor, pulls, refill, skipPicture, solved, spendHint, starsFor, startRun, type Level, type Run, type Theme } from './game.ts'
 import { PICTURES, SETS } from './pictures.ts'
 import { addToAlbum, loadAlbum, loadJigsaw, loadLevel, loadResults, loadTheme, saveJigsaw, saveLevel, saveTheme, type Result } from './storage.ts'
 import thumbsUrl from './thumbs.webp'
@@ -17,6 +17,18 @@ const HINT = 'Swap the pieces. Matching edges stick together.'
 
 const starRow = (stars: number) => '★'.repeat(stars) + '☆'.repeat(3 - stars)
 
+type Point = [number, number]
+
+/**
+ * CSS transforms that take a w by h box to four corners, clockwise from the top left. One is for the
+ * half above the diagonal and one for the half below, so cards that share an edge agree all along it.
+ */
+function warp(w: number, h: number, [a, b, c, d]: Point[]): [string, string] {
+  const matrix = (from: Point, to: Point, top: Point, bottom: Point) =>
+    `matrix(${[(to[0] - from[0]) / w, (to[1] - from[1]) / w, (bottom[0] - top[0]) / h, (bottom[1] - top[1]) / h, a[0], a[1]].map(value => value.toFixed(6))})`
+  return [matrix(a, b, b, c), matrix(d, c, a, d)]
+}
+
 export function mountJigsaw(root: HTMLElement) {
   const daily = isDaily()
   const begin = () => daily ? startRun() : startRun(loadLevel(), loadAlbum(), undefined, loadTheme())
@@ -26,6 +38,7 @@ export function mountJigsaw(root: HTMLElement) {
   let previousBest = loaded.best
   let cards: HTMLButtonElement[] = []
   let picked = -1
+  let cardWidth = 0
   let ending = 0
 
   const shell = mountShell(root, {
@@ -87,9 +100,30 @@ export function mountJigsaw(root: HTMLElement) {
   /** Whole pixels, so joined cards meet without a seam. */
   function fit() {
     const area = board.parentElement!
-    const width = Math.floor(Math.min(area.clientWidth, area.clientHeight * 2 / 3) / run.size)
-    shell.main.style.setProperty('--cw', `${width}px`)
-    shell.main.style.setProperty('--ch', `${Math.floor(width * 1.5)}px`)
+    cardWidth = Math.floor(Math.min(area.clientWidth, area.clientHeight * 2 / 3) / run.size)
+    shell.main.style.setProperty('--cw', `${cardWidth}px`)
+    shell.main.style.setProperty('--ch', `${Math.floor(cardWidth * 1.5)}px`)
+    frame()
+  }
+
+  /** Scale each card's part of the picture to fit inside its frame, so none of it is cut off. */
+  function frame() {
+    const w = cardWidth
+    const h = Math.floor(w * 1.5)
+    if (w <= 0) return
+    // The 1px gap plus the 1.5px line in play.css, which browsers round down to whole device pixels.
+    const dpr = window.devicePixelRatio || 1
+    const edge = 1 + Math.max(1, Math.floor(1.5 * dpr)) / dpr
+    run.cards.forEach((card, cell) => {
+      const pieces = cards[card]?.querySelectorAll<HTMLElement>('.piece')
+      if (!pieces) return
+      const [upper, lower] = warp(w, h, pulls(run, cell).map(([x, y], i): Point =>
+        [(i === 1 || i === 2 ? w : 0) + x * edge, (i > 1 ? h : 0) + y * edge]))
+      pieces[0].style.transform = upper
+      pieces[1].style.transform = lower
+      // Only cards at a bend in a joined group need both halves.
+      pieces[1].hidden = upper === lower
+    })
   }
   const watcher = new ResizeObserver(fit)
   watcher.observe(board.parentElement!)
@@ -137,7 +171,7 @@ export function mountJigsaw(root: HTMLElement) {
     shell.main.style.setProperty('--size', String(size))
     fit()
     board.innerHTML = Array.from({ length: size * size }, (_, card) =>
-      `<button class="jig-card" data-card="${card}" style="--px:${card % size};--py:${Math.floor(card / size)}"><i class="face"></i></button>`).join('')
+      `<button class="jig-card" data-card="${card}" style="--px:${card % size};--py:${Math.floor(card / size)}"><i class="face"><i class="piece"></i><i class="piece lower"></i></i></button>`).join('')
       + '<div class="jig-solved" aria-hidden="true"></div>'
     cards = [...board.querySelectorAll<HTMLButtonElement>('.jig-card')]
     paint()
@@ -159,6 +193,7 @@ export function mountJigsaw(root: HTMLElement) {
       element.tabIndex = done ? -1 : 0
       element.ariaLabel = `Row ${Math.floor(cell / run.size) + 1}, column ${cell % run.size + 1}, piece ${card + 1}${cell === card ? ', in place' : ''}`
     })
+    frame()
     const group = picked < 0 ? [] : groupOf(run, run.cards.indexOf(picked)).map(cell => run.cards[cell])
     cards.forEach((element, card) => element.classList.toggle('picked', group.includes(card)))
     const picture = pictureOf(run.pictures[run.board])
